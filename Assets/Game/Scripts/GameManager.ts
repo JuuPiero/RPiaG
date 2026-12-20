@@ -1,18 +1,21 @@
 // The game: title screen, exploration (player, followers, NPCs, chests, shrines, wandering monsters, story
 // triggers), menus and battles. The story itself is data (Story/*.ink, Quests.json, Cast.json, World.json) played by
 // StoryRunner; quests are tracked by QuestBook; menus live in Menus.ts.
-import { Color, GameObject, Input, JsonAsset, Material, MonoBehaviour, QualitySettings, RenderSettings, Time, Vector3, destroy, field, instantiate } from '@pia/core';
+import { Color, GameObject, Input, JsonAsset, Material, MonoBehaviour, QualitySettings, RenderSettings, Terrain, Time, Vector3, destroy, field, instantiate } from '@pia/core';
 import { UIDocument } from 'com.pia.ui-toolkit';
+import { Volume } from 'com.pia.urp';
 import { Atmosphere } from './Atmosphere';
 import { Sfx } from './Audio';
 import { Battle, type BattleResult } from './Battle';
 import { CameraRig } from './CameraRig';
-import { CHESTS, ENCOUNTERS, ENEMIES, HEROES, ITEMS, REGION_MUSIC } from './Data';
+import { controls } from './Controls';
+import { CHESTS, ENCOUNTERS, ENEMIES, HEROES, ITEMS, REGION_ENCOUNTER, REGION_MUSIC } from './Data';
 import { Chest, EnemySpawn, EventTrigger, Gate, Npc, SavePoint } from './Entities';
 import { Fx } from './Fx';
 import { Menus } from './Menus';
 import { PixelActor } from './PixelActor';
-import { GameState, type Settings, statsOf } from './State';
+import { type MapMarker, MapView } from './MapView';
+import { AUTO_SLOT, DIFFICULTY, GameState, type Settings, statsOf } from './State';
 import { type GuideTarget, QuestGuide } from './QuestGuide';
 import { QuestBook } from './Quests';
 import type { CastFile, QuestsFile, WorldFile } from './StorySpec';
@@ -123,6 +126,10 @@ export class GameManager extends MonoBehaviour {
   private lastShrine: SavePoint | null = null;
   private titleT = 0;
   private firedTriggers = new Set<string>();
+  /** the parchment map (minimap + world map) */
+  map: MapView | null = null;
+  private hintsVer = -1;
+  private lastAutoSave = -1e9;
   private interactTarget: { kind: 'npc' | 'chest' | 'shrine'; obj: NpcRt | Chest | SavePoint } | null = null;
 
   awake() {
@@ -177,6 +184,10 @@ export class GameManager extends MonoBehaviour {
 
   private async boot() {
     await this.ui.ready;
+    this.map = new MapView();
+    this.map.attachMinimap(this.ui.q('#hud'));
+    this.applySettings();
+    this.refreshHints();
     await this.title();
   }
 
@@ -190,11 +201,36 @@ export class GameManager extends MonoBehaviour {
     const low = this.settings.shadows === 'Low';
     QualitySettings.shadowDistance = low ? 35 : 60;
     QualitySettings.shadowCascades = low ? 1 : 2;
+    // grass density, render scale (FSR upscaling of the URP camera), post-processing volumes
+    const t = Terrain.activeTerrain;
+    if (t) t.detailObjectDensity = this.settings.grass;
+    QualitySettings.renderScale = this.settings.renderScale;
+    for (const v of GameObject.findObjectsByType(Volume, true)) v.enabled = this.settings.post;
+    if (Battle.current === null) Battle.speed = this.settings.battleSpeed;
+    if (this.ui?.layer) this.ui.q('#minimap')?.classList.toggle('hidden', !this.settings.minimap);
+  }
+
+  /** Difficulty multipliers (BattleHost). */
+  difficulty() {
+    return DIFFICULTY[this.settings.difficulty] ?? DIFFICULTY.Normal;
+  }
+
+  /** Key hints on screen follow the device used last and the player's bindings. */
+  refreshHints() {
+    const c = controls();
+    this.hintsVer = c.version;
+    if (!this.ui?.layer) return;
+    this.ui.q('#keys').textContent = `${c.moveHint()} Move · ${c.hint('run')} Run · ${c.hint('ok')} Interact · ${c.hint('map')} Map · ${c.hint('menu')} / ${c.hint('back')} Menu`;
+    (this.ui.q('#prompt .key') as HTMLElement).textContent = c.hint('ok');
+    this.ui.q('.title-foot').textContent = `↑↓ Select · ${c.hint('ok')} Confirm · the mouse and gamepads work too`;
+    Battle.current?.refreshHelp();
   }
 
   // ---------------------------------------------------------------- helpers for scripts
   wait(seconds: number): Promise<void> {
-    return new Promise((resolve) => this.waits.push({ until: Time.unscaledTime + seconds, resolve }));
+    // battles run faster at Battle Speed ×2 (their waits shrink with the time scale)
+    const k = this.mode === 'battle' ? Battle.speed : 1;
+    return new Promise((resolve) => this.waits.push({ until: Time.unscaledTime + seconds / k, resolve }));
   }
 
   spawnActor(sheet: string, layout: 'character' | 'monster', size = 40): PixelActor {
@@ -331,7 +367,7 @@ export class GameManager extends MonoBehaviour {
       if (i === 1) return this.loadGame(last);
       if (i === 2) {
         const slot = await this.menus.slotList('Load Game', false);
-        if (slot > 0) return this.loadGame(slot);
+        if (slot >= 0) return this.loadGame(slot);
       }
       if (i === 3) await this.menus.settingsMenu(640, 380);
     }
@@ -457,6 +493,7 @@ export class GameManager extends MonoBehaviour {
       const result = await b.run(center);
       if (result !== 'lose') {
         this.afterBattle();
+        if (result === 'win') this.menus.notesRewards();
         await this.ui.fade(0, 0.4);
         this.mode = prevMode === 'battle' ? 'field' : prevMode;
         return result;
@@ -511,6 +548,15 @@ export class GameManager extends MonoBehaviour {
       }
     }
     if (!this.ui?.layer) return;
+    if (controls().version !== this.hintsVer) this.refreshHints();
+    if (this.mode === 'battle' && Battle.current) {
+      if (keyDown('speed')) {
+        Battle.current.toggleSpeed();
+        this.settings.battleSpeed = Battle.speed;
+        GameState.saveSettings(this.settings);
+      }
+      if (keyDown('auto')) Battle.current.toggleAuto();
+    }
     this.ui.update();
     this.fx.update();
     this.atmo.paused = this.mode !== 'field' || this.ui.busy;
@@ -528,6 +574,10 @@ export class GameManager extends MonoBehaviour {
       this.updateNpcs(dt);
       this.updateRegion();
       this.updateHud();
+      if (this.settings.minimap && this.map) {
+        const p = this.player.transform.position;
+        this.map.updateMinimap(p.x, p.z, this.mapMarkers(false));
+      }
     }
     if (this.guide && this.player) {
       const show = this.mode === 'field' && !this.ui.busy && this.settings.questGuide;
@@ -545,18 +595,27 @@ export class GameManager extends MonoBehaviour {
 
   private fieldInput(dt: number) {
     let x = 0, z = 0;
-    if (keyHeld('left')) x -= 1;
-    if (keyHeld('right')) x += 1;
-    if (keyHeld('up')) z -= 1;
-    if (keyHeld('down')) z += 1;
+    // the gamepad stick walks at any angle and speed; keys / the d-pad at full speed in 8 directions
+    const stick = controls().move();
+    let tilt = 1;
+    if (stick.x * stick.x + stick.y * stick.y > 0.04) {
+      x = stick.x;
+      z = -stick.y;
+      tilt = Math.min(1, Math.max(0.35, Math.hypot(x, z)));
+    } else {
+      if (keyHeld('left')) x -= 1;
+      if (keyHeld('right')) x += 1;
+      if (keyHeld('up')) z -= 1;
+      if (keyHeld('down')) z += 1;
+    }
     const pl = this.player;
     const p = pl.transform.position;
     // eased velocity: ~0.1 s to full speed, a short glide to a stop (no snapping between 0 and full speed)
     let wx = 0, wz = 0;
     if (x || z) {
       const len = Math.hypot(x, z);
-      const run = Input.getKey('LeftShift') || Input.getKey('RightShift');
-      const speed = run ? 7.2 : 4.4;
+      const run = keyHeld('run');
+      const speed = (run ? 7.2 : 4.4) * tilt;
       wx = (x / len) * speed;
       wz = (z / len) * speed;
       faceToward(pl, x, z);
@@ -595,10 +654,15 @@ export class GameManager extends MonoBehaviour {
       void this.runEvent(() => this.interact(t.kind, t.obj));
       return;
     }
-    if (keyDown('back') || Input.getKeyDown('Tab')) {
+    if (keyDown('back') || keyDown('menu')) {
       void this.openMenu();
       return;
     }
+    if (keyDown('map')) {
+      void this.fieldMap();
+      return;
+    }
+    this.discoverShrines();
     // story triggers
     for (const t of this.triggers) {
       const tp = t.transform.position, pp = pl.transform.position;
@@ -686,6 +750,7 @@ export class GameManager extends MonoBehaviour {
       const s = obj as SavePoint;
       this.lastShrine = s;
       this.state.data.shrine = s.shrineId;
+      this.visitShrine(s, false);
       this.state.healAll();
       Sfx.play('save');
       this.ui.toast('The lantern light warms the party. <b>HP / SP fully restored.</b>');
@@ -699,6 +764,7 @@ export class GameManager extends MonoBehaviour {
         }
         await this.wait(0.4);
         await this.ui.fade(0, 0.5);
+        this.autoSave(true);
       }
     }
   }
@@ -939,6 +1005,7 @@ export class GameManager extends MonoBehaviour {
     if (this.mode === 'field' || first) {
       if (!first || this.mode === 'field') this.ui.banner(name, this.story.regionKind(r));
     }
+    if (!first && this.mode === 'field') this.autoSave();
     Sfx.music(this.state.flag('ending') ? 'ending' : REGION_MUSIC[r] ?? 'field');
     this.fx.setAmbient(this.player.transform, r === 4 ? 'forest' : r >= 5 ? 'ruins' : r === 1 ? 'village' : 'meadow');
     this.atmo.setMood(MOODS[r] ?? MOODS[0]);
@@ -947,6 +1014,150 @@ export class GameManager extends MonoBehaviour {
 
   objective(): string {
     return this.quests.stepText('main');
+  }
+
+  // ---------------------------------------------------------------- map, shrines, auto-save
+  /** Markers of the minimap / world map: the party, the tracked target, visited shrines, the inn and shops. */
+  mapMarkers(world: boolean, selected = ''): MapMarker[] {
+    const out: MapMarker[] = [];
+    const visited = this.state.data.shrines ?? [];
+    for (const s of this.shrines) {
+      if (!visited.includes(s.shrineId)) continue;
+      const p = s.transform.position;
+      out.push({ x: p.x, z: p.z, kind: 'shrine', label: world ? s.label : undefined, selected: s.shrineId === selected });
+    }
+    const inn = World.places?.places.inn;
+    if (inn) out.push({ x: inn[0], z: inn[1], kind: 'inn', label: world ? 'Golden Goose Inn' : undefined });
+    for (const [id, kind, label] of [['hilda', 'shop', 'General Store'], ['smith', 'smith', 'Smithy']] as const) {
+      const n = this.npcs.find((x) => x.npc.npcId === id && x.npc.gameObject.activeSelf);
+      if (n) out.push({ x: n.home.x, z: n.home.z, kind, label: world ? label : undefined });
+    }
+    const t = this.settings.questGuide || world ? this.guideTarget() : null;
+    if (t) out.push({ x: t.x, z: t.z, kind: 'target' });
+    const p = this.player.transform.position;
+    const angle = ({ up: 0, right: Math.PI / 2, down: Math.PI, left: -Math.PI / 2 } as Record<string, number>)[this.player.facing] ?? 0;
+    out.push({ x: p.x, z: p.z, kind: 'player', angle });
+    return out;
+  }
+
+  /** The Map key in the field. */
+  private async fieldMap() {
+    this.setMode('menu');
+    Sfx.play('confirm');
+    await this.openMap();
+    if (this.mode === 'menu') this.mode = 'field';
+    this.ui.invalidateHud();
+  }
+
+  /**
+   * The world map: the parchment with markers and a list of visited shrines; picking one travels there.
+   * Returns true when the party travelled (the pause menu then closes).
+   */
+  async openMap(): Promise<boolean> {
+    if (!this.map) return false;
+    const box = document.createElement('div');
+    box.className = 'worldmap';
+    const canvas = document.createElement('canvas');
+    canvas.width = canvas.height = 620;
+    box.appendChild(canvas);
+    const legend = document.createElement('div');
+    legend.className = 'wm-legend';
+    legend.innerHTML = '<span><i class="lg lg-target"></i>Quest</span><span><i class="lg lg-shrine"></i>Shrine</span><span><i class="lg lg-inn"></i>Inn</span><span><i class="lg lg-shop"></i>Store</span><span><i class="lg lg-smith"></i>Smithy</span>';
+    box.appendChild(legend);
+    this.ui.layer.appendChild(box);
+    const regions: Record<number, string> = {};
+    for (let r = 1; r <= 6; r++) regions[r] = this.story.regionName(r);
+    const visited = this.shrines.filter((s) => (this.state.data.shrines ?? []).includes(s.shrineId));
+    let selected = '';
+    let raf = 0;
+    const draw = () => {
+      this.map!.render(canvas, this.mapMarkers(true, selected), regions);
+      raf = requestAnimationFrame(draw);
+    };
+    draw();
+    const here = this.player.transform.position;
+    let travelled = false;
+    try {
+      for (;;) {
+        const items = visited.map((s) => {
+          const p = s.transform.position;
+          return { label: s.label, right: `${Math.round(Math.hypot(p.x - here.x, p.z - here.z))} m`, desc: `${this.story.regionName(World.region(p.x, p.z))} · travel to this shrine.` };
+        });
+        items.push({ label: 'Close', right: '', desc: visited.length ? 'Shrines you have visited glow on the map.' : 'Visit a lantern shrine to travel back to it from here.' });
+        const i = await this.ui.list({
+          title: 'Fast Travel', x: 40, y: 70, width: 300, items, showDesc: true,
+          onMove: (k) => (selected = visited[k]?.shrineId ?? ''),
+        });
+        if (i < 0 || i >= visited.length) break;
+        const s = visited[i];
+        const c = await this.ui.list({ title: `Travel to ${s.label}?`, items: [{ label: 'Travel' }, { label: 'Cancel' }], x: 640, y: 360, anchor: 'c', width: 320 });
+        if (c !== 0) continue;
+        cancelAnimationFrame(raf);
+        box.remove();
+        Sfx.play('wind');
+        await this.ui.fade(1, 0.5);
+        const p = s.transform.position;
+        this.teleport(p.x, p.z + 2.2, 'down');
+        this.lastShrine = s;
+        await this.wait(0.35);
+        await this.ui.fade(0, 0.6);
+        this.ui.toast(`The lantern light carries the party to <b>${s.label}</b>.`);
+        travelled = true;
+        break;
+      }
+    } finally {
+      cancelAnimationFrame(raf);
+      box.remove();
+    }
+    return travelled;
+  }
+
+  /** Walking near a shrine discovers it (fast travel). */
+  private discoverShrines() {
+    const p = this.player.transform.position;
+    for (const s of this.shrines) {
+      const q = s.transform.position;
+      if (Math.abs(q.x - p.x) < 6 && Math.abs(q.z - p.z) < 6) this.visitShrine(s, true);
+    }
+  }
+
+  private visitShrine(s: SavePoint, toast: boolean) {
+    const list = (this.state.data.shrines ??= []);
+    if (list.includes(s.shrineId)) return;
+    list.push(s.shrineId);
+    if (toast) {
+      Sfx.play('save');
+      this.ui.toast(`Shrine found: <b>${s.label}</b>. Travel back to it from the map (${controls().hint('map')}).`);
+    }
+  }
+
+  /** Saves into the Auto slot (Settings ▸ Auto-Save): entering a region, after resting. */
+  autoSave(force = false) {
+    if (!this.settings.autoSave || this.state.flag('ending') > 0) return;
+    const now = Time.unscaledTime;
+    if (!force && now - this.lastAutoSave < 20) return;
+    this.lastAutoSave = now;
+    this.capturePosition();
+    this.state.save(AUTO_SLOT);
+    const el = this.ui.q('#autosave');
+    el.classList.remove('show');
+    void el.offsetWidth;
+    el.classList.add('show');
+  }
+
+  /** Where a monster lives (Monster Notes): the regions whose encounter tables list it, day / night. */
+  habitats(id: string): string {
+    const lairs: Record<string, number> = { alphawolf: 4, warden: 6 };
+    if (lairs[id]) return this.story.regionName(lairs[id]);
+    const out: string[] = [];
+    for (const [r, table] of Object.entries(REGION_ENCOUNTER)) {
+      const day = ENCOUNTERS[table]?.some((g) => g.includes(id));
+      const night = ENCOUNTERS[`${table}_night`]?.some((g) => g.includes(id));
+      if (!day && !night) continue;
+      const name = this.story.regionName(Number(r));
+      if (!out.some((s) => s.startsWith(name))) out.push(day && night ? name : day ? name : `${name} (night)`);
+    }
+    return out.join(', ');
   }
 
   /** The quest the guide follows: the one picked in Menu ▸ Quests, else the main quest, else any open one. */

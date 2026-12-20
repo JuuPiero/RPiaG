@@ -59,7 +59,7 @@ alden: Strange... Why is the Sacred Lantern so dim? I filled its oil only last n
 > wait 0.4
 alden: And there's a grey mist over the old castle on the mountain... I must tell Elder Edric at once.
 ~ set_step("main", 0)
-Tip: *WASD / arrow keys* to walk, hold *Shift* to run, *Space* to talk, *Esc* for the menu.
+Tip: *WASD / arrow keys* or a gamepad stick to walk, hold *Shift* to run, *Space* to talk, *M* for the map, *Esc* for the menu. Keys and buttons can be changed in Settings ▸ Controls.
 -> END
 
 // ------------------------------------------------------------------ chests

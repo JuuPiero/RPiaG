@@ -168,6 +168,8 @@ export const ITEMS: Record<string, ItemDef> = {
   ring: I({ id: 'ring', name: 'Wind Ring', kind: 'accessory', price: 200, bonus: { spd: 5 }, desc: '+5 Speed.' }),
   amulet: I({ id: 'amulet', name: 'Amber Amulet', kind: 'accessory', price: 160, bonus: { def: 5, mag: 3 }, desc: '+5 DEF, +3 MAG.' }),
   fireflycharm: I({ id: 'fireflycharm', name: 'Firefly Charm', kind: 'accessory', price: 0, bonus: { sp: 20, mag: 4 }, desc: '+20 SP, +4 MAG.' }),
+  naturalist: I({ id: 'naturalist', name: 'Naturalist\'s Badge', kind: 'accessory', price: 0, bonus: { atk: 3, mag: 3, spd: 2 }, desc: 'Half of the Monster Notes complete. +3 ATK, +3 MAG, +2 SPD.' }),
+  monocle: I({ id: 'monocle', name: 'Hunter\'s Monocle', kind: 'accessory', price: 0, bonus: { hp: 30, atk: 6, mag: 6, spd: 4 }, desc: 'Every Monster Notes page complete. +30 HP, +6 ATK, +6 MAG, +4 SPD.' }),
   // key items
   hairpin: I({ id: 'hairpin', name: 'Silver Hairpin', kind: 'key', price: 0, desc: 'The hairpin Old Agnes dropped.' }),
   moss: I({ id: 'moss', name: 'Glowmoss Stone', kind: 'key', price: 0, desc: 'A stone furred with glowing moss. The smith needs these.' }),

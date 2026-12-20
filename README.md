@@ -24,15 +24,20 @@ node scripts/pia.mjs build ../RpgPia            # → RpgPia/Build/web (mở ind
 
 ## Điều khiển
 
-| Phím | Tác dụng |
-|---|---|
-| WASD / mũi tên | Di chuyển, chọn trong menu |
-| Shift | Chạy |
-| Space / Enter | Nói chuyện, mở rương, xác nhận, lướt hội thoại |
-| Esc | Menu (Status, Items, Skills, Equipment, Quests, Save Journey, Settings, Return to Title) / quay lại |
-| ← / → (trong trận) | Dùng / trả lại Lantern Spirit (BP) để Boost |
+| Phím | Tay cầm | Tác dụng |
+|---|---|---|
+| WASD / mũi tên | Cần trái / D-Pad | Di chuyển (cần trái: nghiêng nhẹ = đi chậm), chọn trong menu |
+| Shift | X / RT | Chạy |
+| Space / Enter / Z | A | Nói chuyện, mở rương, xác nhận, lướt hội thoại |
+| Esc / X / Backspace | B | Quay lại; ngoài bản đồ: mở menu |
+| Tab | Start / Y | Menu (Status, Items, Skills, Equipment, Quests, Map, Monster Notes, Save Journey, Settings, Return to Title) |
+| M | Select | Bản đồ thế giới + dịch chuyển |
+| ← / → (trong trận) | D-Pad | Dùng / trả lại Lantern Spirit (BP) để Boost |
+| F (trong trận) | RB | Tốc độ trận ×1 / ×2 |
+| R (trong trận) | LB | Auto-battle bật / tắt |
 
-Chuột cũng dùng được trong mọi menu.
+Đổi phím / nút trong Settings ▸ Controls… (lưu vào PlayerPrefs `cloudvale.bindings`); gợi ý phím trên HUD và trong
+trận tự đổi theo thiết bị vừa dùng (bàn phím hay tay cầm). Chuột cũng dùng được trong mọi menu.
 
 ## Nội dung
 
@@ -51,7 +56,18 @@ Chuột cũng dùng được trong mọi menu.
 - **Thời tiết** theo vùng, chuyển mượt: Clear, Overcast, Rain, Thunderstorm (sấm chớp), Mist, Ashfall. Mưa có vệt mưa
   + vòng nước bắn trên đất, trời xám lại, âm thanh mưa / gió. Trong trận, thời tiết đổi sát thương (mưa làm lửa
   yếu đi, băng mạnh hơn; bão làm gió và ánh sáng mạnh hơn...).
-- **Lưu / tải**: 3 ô lưu + Continue. Lưu cả giờ và thời tiết.
+- **Lưu / tải**: 3 ô lưu + ô **Auto** (tự lưu khi sang vùng mới, sau 20 s trở lên, và khi nghỉ ở đền thờ) + Continue.
+  Lưu cả giờ và thời tiết.
+- **Bản đồ**: minimap tròn góc dưới phải (tắt được), Menu ▸ Map / phím M = bản đồ giấy da vẽ từ terrain (đường, cây,
+  sông, tên vùng), đánh dấu mục tiêu nhiệm vụ, đền thờ, quán trọ, cửa hàng.
+- **Dịch chuyển nhanh** giữa các đền thờ đã tìm thấy (đi tới gần là tìm thấy), chọn trên bản đồ.
+- **Trận nhanh**: tốc độ ×2 và Auto-battle (hồi máu / hồi sinh khi cần, nhắm điểm yếu đã biết, dồn BP vào quái
+  đang Break).
+- **Monster Notes**: trang mỗi loại quái đã gặp (HP, điểm yếu đã lộ, đồ rơi, vùng sống, số lần hạ); đủ nửa sổ được
+  Naturalist's Badge, đủ cả sổ được Hunter's Monocle.
+- **Độ khó** Story / Normal / Hard (HP / ATK quái, EXP, vàng), đổi bất cứ lúc nào trong Settings.
+- **Đồ họa** (Settings ▸ Graphics…): preset Quality / Balanced / Fast, bóng, mật độ cỏ, Render Scale, post-processing,
+  tilt-shift. Đo bản build ở 1920×1080 trên GTX 1650: Quality ~20 fps, Balanced ~28 fps, Fast ~72 fps (trung vị).
 
 ## Dữ liệu (sửa không cần đụng code)
 

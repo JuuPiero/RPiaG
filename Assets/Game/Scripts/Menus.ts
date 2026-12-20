@@ -1,8 +1,10 @@
-// Pause menu (status, items, skills, equipment, quests, save, settings), save slots, shops.
+// Pause menu (status, items, skills, equipment, quests, map, monster notes, save, settings + graphics + controls),
+// save slots, shops.
 import { Sfx } from './Audio';
-import { HEROES, ITEMS, type ItemDef, SHOPS, type StatKey, xpToNext } from './Data';
+import { type ActionId, controls } from './Controls';
+import { ENEMIES, HEROES, ITEMS, type ItemDef, SHOPS, type StatKey, TYPE_ICONS, TYPE_NAMES, xpToNext } from './Data';
 import type { GameManager } from './GameManager';
-import { GameState, type MemberState, SLOT_COUNT, formatTime, skillsOf, statsOf } from './State';
+import { AUTO_SLOT, type Difficulty, GameState, type MemberState, SLOT_COUNT, formatTime, skillsOf, statsOf } from './State';
 import { type ListItem, esc } from './Ui';
 import { World } from './World';
 
@@ -47,20 +49,22 @@ export class Menus {
         title: 'Menu', x: 40, y: 70, width: 230, index,
         items: [
           { label: 'Status' }, { label: 'Items' }, { label: 'Skills' }, { label: 'Equipment' }, { label: 'Quests' },
-          { label: 'Save Journey' }, { label: 'Settings' }, { label: 'Return to Title' }, { label: 'Close' },
+          { label: 'Map' }, { label: 'Monster Notes' }, { label: 'Save Journey' }, { label: 'Settings' }, { label: 'Return to Title' }, { label: 'Close' },
         ],
       });
       info.remove();
-      if (i < 0 || i === 8) return false;
+      if (i < 0 || i === 10) return false;
       index = i;
       if (i === 0) await this.statusMenu();
       if (i === 1) await this.itemMenu();
       if (i === 2) await this.skillMenu();
       if (i === 3) await this.equipMenu();
       if (i === 4) await this.questMenu();
-      if (i === 5) await this.saveMenu();
-      if (i === 6) await this.settingsMenu(155, 300);
-      if (i === 7) {
+      if (i === 5 && (await this.g.openMap())) return false;
+      if (i === 6) await this.monsterNotes();
+      if (i === 7) await this.saveMenu();
+      if (i === 8) await this.settingsMenu(640, 360);
+      if (i === 9) {
         const c = await this.ui.list({ title: 'Return to title?', items: [{ label: 'No' }, { label: 'Yes (unsaved progress is lost)' }], x: 640, y: 360, anchor: 'c', width: 320 });
         if (c === 1) return true;
       }
@@ -283,17 +287,20 @@ export class Menus {
   /** Lists the slots; returns the chosen slot (1-based) or -1. */
   async slotList(title: string, saving: boolean): Promise<number> {
     const items: ListItem[] = [];
-    for (let i = 1; i <= SLOT_COUNT; i++) {
+    // the Auto slot is listed for loading only
+    const first = saving ? 1 : AUTO_SLOT;
+    for (let i = first; i <= SLOT_COUNT; i++) {
       const d = GameState.summary(i);
-      if (!d) items.push({ label: `Slot ${i}: (empty)`, disabled: !saving });
+      const name = i === AUTO_SLOT ? 'Auto' : `Slot ${i}`;
+      if (!d) items.push({ label: `${name}: (empty)`, disabled: !saving });
       else {
         const lead = d.party[0];
         const where = this.g.story.regionName(World.region(d.pos[0], d.pos[1]));
-        items.push({ label: `Slot ${i}: ${HEROES[lead.id].name} Lv ${lead.level} · ${where}`, right: `${formatTime(d.playTime)}`, portrait: lead.id, desc: `${d.party.map((m) => HEROES[m.id].name).join(', ')} · ${d.gold} gold · ${new Date(d.savedAt).toLocaleString('en-GB')}` });
+        items.push({ label: `${name}: ${HEROES[lead.id].name} Lv ${lead.level} · ${where}`, right: `${formatTime(d.playTime)}`, portrait: lead.id, desc: `${d.party.map((m) => HEROES[m.id].name).join(', ')} · ${d.gold} gold · ${new Date(d.savedAt).toLocaleString('en-GB')}` });
       }
     }
     const i = await this.ui.list({ title, items, x: 640, y: 360, anchor: 'c', width: 560, showDesc: true });
-    return i < 0 ? -1 : i + 1;
+    return i < 0 ? -1 : i + first;
   }
 
   async saveMenu() {
@@ -310,57 +317,198 @@ export class Menus {
   }
 
   // ---------------------------------------------------------------- settings
-  async settingsMenu(x: number, y: number) {
-    const s = this.g.settings;
-    const bar = (v: number) => '▰'.repeat(Math.round(v * 10)) + '▱'.repeat(10 - Math.round(v * 10));
-    const items = (): ListItem[] => [
-      { label: 'Music', right: bar(s.music), desc: '←/→ music volume.' },
-      { label: 'Sound Effects', right: bar(s.sfx), desc: '←/→ sound effect volume.' },
-      { label: 'Text Speed', right: ['Slow', 'Normal', 'Fast', 'Instant'][[0.6, 1, 1.8, 99].indexOf(s.textSpeed)] ?? 'Normal', desc: '←/→ how fast dialogue text appears.' },
-      { label: 'Diorama Blur (tilt-shift)', right: s.tiltShift ? 'On' : 'Off', desc: 'Blurs the foreground / background like a miniature diorama.' },
-      { label: 'Field Monsters', right: s.encounterRate >= 1 ? 'Normal' : s.encounterRate > 0 ? 'Fewer chases' : 'Off', desc: 'Off = no random fights (story battles only).' },
-      { label: 'Quest Guide', right: s.questGuide ? 'On' : 'Off', desc: 'A trail of lantern light on the ground toward the tracked quest (Menu ▸ Quests picks which).' },
-      { label: 'Shadows', right: s.shadows, desc: 'Low = shorter, simpler sun shadows (faster on weak graphics cards).' },
-      { label: 'Done' },
-    ];
-    const change = (i: number, dir: number) => {
-      if (i === 0) s.music = Math.max(0, Math.min(1, Math.round((s.music + dir * 0.1) * 10) / 10));
-      if (i === 1) s.sfx = Math.max(0, Math.min(1, Math.round((s.sfx + dir * 0.1) * 10) / 10));
-      if (i === 2) {
-        const steps = [0.6, 1, 1.8, 99];
-        const k = steps.indexOf(s.textSpeed);
-        s.textSpeed = steps[k < 0 ? 1 : (k + dir + 4) % 4];
-      }
-      if (i === 3) s.tiltShift = !s.tiltShift;
-      if (i === 4) {
-        const steps = [0, 0.5, 1];
-        const k = steps.indexOf(s.encounterRate);
-        s.encounterRate = steps[k < 0 ? 2 : (k + dir + 3) % 3];
-      }
-      if (i === 5) s.questGuide = !s.questGuide;
-      if (i === 6) s.shadows = s.shadows === 'Low' ? 'High' : 'Low';
-      this.g.applySettings();
-    };
+  /** A list of options changed with ←/→ (or Confirm = next value); `rows` gives the items, `change(i, dir)` edits. */
+  private async optionList(title: string, x: number, y: number, rows: () => ListItem[], change: (i: number, dir: number) => boolean | 'open', open?: (i: number) => Promise<void>, width = 500) {
     let idx = 0;
     for (;;) {
       let handle: { setItems(items: ListItem[]): void } | null = null;
       const h = this.ui.listHandle({
-        title: 'Settings', x, y, anchor: 'c', width: 470, showDesc: true, items: items(), index: idx,
+        title, x, y, anchor: 'c', width, showDesc: true, items: rows(), index: idx, rows: 13,
         onSide: (i, dir) => {
-          if (i > 6) return false;
-          change(i, dir);
-          Sfx.play('cursor');
-          handle?.setItems(items());
+          const r = change(i, dir);
+          if (r === true) {
+            Sfx.play('cursor');
+            this.g.applySettings();
+            handle?.setItems(rows());
+          }
           return false;
         },
       });
       handle = h.widget;
       const i = await h.done;
-      if (i < 0 || i === 7) break;
-      change(i, 1);
+      if (i < 0) break;
+      idx = i;
+      const r = change(i, 1);
+      if (r === false) break;
+      if (r === 'open') await open?.(i);
+      this.g.applySettings();
+    }
+    GameState.saveSettings(this.g.settings);
+  }
+
+  async settingsMenu(x: number, y: number) {
+    const s = this.g.settings;
+    const bar = (v: number) => '▰'.repeat(Math.round(v * 10)) + '▱'.repeat(10 - Math.round(v * 10));
+    const DIFFS: Difficulty[] = ['Story', 'Normal', 'Hard'];
+    const cycle = <T,>(list: T[], v: T, dir: number) => list[(Math.max(0, list.indexOf(v)) + dir + list.length) % list.length];
+    const rows = (): ListItem[] => [
+      { label: 'Music', right: bar(s.music), desc: '←/→ music volume.' },
+      { label: 'Sound Effects', right: bar(s.sfx), desc: '←/→ sound effect volume.' },
+      { label: 'Text Speed', right: ['Slow', 'Normal', 'Fast', 'Instant'][[0.6, 1, 1.8, 99].indexOf(s.textSpeed)] ?? 'Normal', desc: '←/→ how fast dialogue text appears.' },
+      { label: 'Difficulty', right: s.difficulty, desc: { Story: 'Weaker foes (70% HP, 75% damage) and +25% EXP: for the story.', Normal: 'The intended balance.', Hard: 'Tougher foes (135% HP, 120% damage), +10% EXP and +25% gold.' }[s.difficulty] },
+      { label: 'Battle Speed', right: `×${s.battleSpeed}`, desc: `How fast battle animations play. The ${controls().hint('speed')} key switches it during a battle.` },
+      { label: 'Field Monsters', right: s.encounterRate >= 1 ? 'Normal' : s.encounterRate > 0 ? 'Fewer chases' : 'Off', desc: 'Off = no random fights (story battles only).' },
+      { label: 'Quest Guide', right: s.questGuide ? 'On' : 'Off', desc: 'A trail of lantern light on the ground toward the tracked quest (Menu ▸ Quests picks which).' },
+      { label: 'Minimap', right: s.minimap ? 'On' : 'Off', desc: `The round map in the corner. ${controls().hint('map')} opens the world map.` },
+      { label: 'Auto-Save', right: s.autoSave ? 'On' : 'Off', desc: 'Saves into the Auto slot when you enter a region, before a boss and after resting at a shrine.' },
+      { label: 'Graphics…', desc: 'Shadows, grass, render scale, post-processing.' },
+      { label: 'Controls…', desc: 'Keyboard keys and gamepad buttons.' },
+      { label: 'Done' },
+    ];
+    await this.optionList('Settings', x, y, rows, (i, dir) => {
+      if (i === 0) s.music = Math.max(0, Math.min(1, Math.round((s.music + dir * 0.1) * 10) / 10));
+      else if (i === 1) s.sfx = Math.max(0, Math.min(1, Math.round((s.sfx + dir * 0.1) * 10) / 10));
+      else if (i === 2) s.textSpeed = cycle([0.6, 1, 1.8, 99], s.textSpeed, dir);
+      else if (i === 3) s.difficulty = cycle(DIFFS, s.difficulty, dir);
+      else if (i === 4) s.battleSpeed = s.battleSpeed > 1 ? 1 : 2;
+      else if (i === 5) s.encounterRate = cycle([0, 0.5, 1], s.encounterRate, dir);
+      else if (i === 6) s.questGuide = !s.questGuide;
+      else if (i === 7) s.minimap = !s.minimap;
+      else if (i === 8) s.autoSave = !s.autoSave;
+      else if (i === 9 || i === 10) return 'open';
+      else return false;
+      return true;
+    }, (i) => (i === 9 ? this.graphicsMenu() : this.controlsMenu()));
+  }
+
+  /** Settings ▸ Graphics: a preset row + each option. */
+  async graphicsMenu() {
+    const s = this.g.settings;
+    const PRESETS = {
+      Quality: { shadows: 'High', grass: 1, renderScale: 1, post: true, tiltShift: true },
+      Balanced: { shadows: 'High', grass: 0.6, renderScale: 0.85, post: true, tiltShift: true },
+      Fast: { shadows: 'Low', grass: 0.3, renderScale: 0.67, post: false, tiltShift: false },
+    } as const;
+    const preset = () => (Object.keys(PRESETS) as (keyof typeof PRESETS)[]).find((k) => {
+      const p = PRESETS[k];
+      return p.shadows === s.shadows && p.grass === s.grass && p.renderScale === s.renderScale && p.post === s.post && p.tiltShift === s.tiltShift;
+    }) ?? 'Custom';
+    const cycle = <T,>(list: T[], v: T, dir: number) => list[(Math.max(0, list.indexOf(v)) + dir + list.length) % list.length];
+    const rows = (): ListItem[] => [
+      { label: 'Preset', right: preset(), desc: 'Quality = everything on. Balanced = less grass, 85% render scale. Fast = for weak graphics cards.' },
+      { label: 'Shadows', right: s.shadows, desc: 'Low = shorter, simpler sun shadows.' },
+      { label: 'Grass', right: `${Math.round(s.grass * 100)}%`, desc: 'How dense the grass on the ground is (grass costs the most on weak graphics cards).' },
+      { label: 'Render Scale', right: `${Math.round(s.renderScale * 100)}%`, desc: 'Draws fewer pixels and sharpens the image back up (FSR). Lower = faster.' },
+      { label: 'Post-Processing', right: s.post ? 'On' : 'Off', desc: 'Bloom, color grading and the soft glow of lights.' },
+      { label: 'Diorama Blur (tilt-shift)', right: s.tiltShift ? 'On' : 'Off', desc: 'Blurs the foreground / background like a miniature diorama.' },
+      { label: 'Done' },
+    ];
+    await this.optionList('Graphics', 640, 360, rows, (i, dir) => {
+      if (i === 0) {
+        const keys = Object.keys(PRESETS) as (keyof typeof PRESETS)[];
+        const cur = preset();
+        const k = keys[(Math.max(-1, keys.indexOf(cur as keyof typeof PRESETS)) + dir + keys.length) % keys.length];
+        Object.assign(s, PRESETS[k]);
+      } else if (i === 1) s.shadows = s.shadows === 'Low' ? 'High' : 'Low';
+      else if (i === 2) s.grass = cycle([0.3, 0.6, 1], s.grass, dir);
+      else if (i === 3) s.renderScale = cycle([0.5, 0.67, 0.85, 1], s.renderScale, dir);
+      else if (i === 4) s.post = !s.post;
+      else if (i === 5) s.tiltShift = !s.tiltShift;
+      else return false;
+      return true;
+    });
+  }
+
+  /** Settings ▸ Controls: rebinds the first keyboard key / gamepad button of each action. */
+  async controlsMenu() {
+    const c = controls();
+    let idx = 0;
+    for (;;) {
+      const defs = c.defs.filter((d) => d.rebind);
+      const items: ListItem[] = defs.map((d) => ({ label: d.label, right: `${c.name(d.id, 'Keyboard')}  ·  ${c.name(d.id, 'Gamepad')}`, desc: 'Confirm, then press the new key or button. Esc cancels.' }));
+      items.push({ label: 'Reset to Defaults', desc: 'Every key and button back to the default layout.' }, { label: 'Done' });
+      const i = await this.ui.list({ title: 'Controls · Keyboard · Gamepad', x: 640, y: 360, anchor: 'c', width: 560, showDesc: true, items, index: idx, rows: 14 });
+      if (i < 0 || i === items.length - 1) return;
+      idx = i;
+      if (i === defs.length) {
+        c.resetBindings();
+        this.ui.toast('Controls reset to the defaults.');
+        continue;
+      }
+      const d = defs[i];
+      const which = await this.ui.list({ title: d.label, x: 640, y: 360, anchor: 'c', width: 300, items: [{ label: `Keyboard key (${c.name(d.id, 'Keyboard')})` }, { label: `Gamepad button (${c.name(d.id, 'Gamepad')})` }] });
+      if (which < 0) continue;
+      const group = which === 0 ? 'Keyboard' : 'Gamepad';
+      const note = this.ui.info(`<h3>${esc(d.label)}</h3>Press a ${group === 'Keyboard' ? 'key' : 'gamepad button'}…<div class="dim">Esc cancels.</div>`, 640 - 160, 300, 320);
+      const ok = await c.rebind(d.id as ActionId, group);
+      note.remove();
+      Sfx.play(ok ? 'confirm' : 'cancel');
+      if (ok) this.ui.toast(`${esc(d.label)}: <b>${esc(c.name(d.id, group))}</b>`);
+      this.g.refreshHints();
+    }
+  }
+
+  // ---------------------------------------------------------------- monster notes
+  /** Every foe met: weaknesses found, defeats, where it lives; a reward for full pages. */
+  async monsterNotes() {
+    const ids = Object.keys(ENEMIES);
+    const st = this.st;
+    let idx = 0;
+    for (;;) {
+      let info: HTMLElement | null = null;
+      const seen = (id: string) => st.flag(`seen:${id}`) > 0;
+      const show = (k: number) => {
+        info?.remove();
+        const id = ids[k], e = ENEMIES[id];
+        if (!seen(id)) {
+          info = this.ui.info(`<h3>???</h3><div class="dim">Not met yet.</div>`, 420, 70, 440);
+          return;
+        }
+        const weak = e.weak.map((t) => (st.flag(`weak:${id}:${t}`) > 0 ? `<span class="wk">${TYPE_ICONS[t]} ${TYPE_NAMES[t]}</span>` : '<span class="wk unknown">?</span>')).join(' ');
+        const drops = (e.drops ?? []).map(([d, p]) => `${ITEMS[d].name} (${Math.round(p * 100)}%)`).join(', ') || '—';
+        const where = this.g.habitats(id);
+        info = this.ui.info(
+          `<div class="mon-card"><i class="mon mon-${e.sheet}"></i><div><h3>${esc(e.name)}${e.boss ? ' <span class="boss">BOSS</span>' : ''}</h3>
+           <div class="row"><span class="dim">HP</span><span>${e.stats.hp}</span></div><div class="row"><span class="dim">Shields</span><span>🛡 ${e.shields}</span></div>
+           <div class="row"><span class="dim">Defeated</span><span>${st.flag(`kills:${id}`)}</span></div></div></div>
+           <h3 style="margin-top:10px">Weaknesses</h3><div class="weaks">${weak}</div>
+           <h3 style="margin-top:10px">Spoils</h3><div>${esc(drops)} · ${e.xp} EXP · ${e.gold} gold</div>
+           <h3 style="margin-top:10px">Habitat</h3><div class="dim">${esc(where || 'Unknown')}</div>`,
+          420, 70, 460,
+        );
+      };
+      const done = ids.filter((id) => this.complete(id)).length;
+      const i = await this.ui.list({
+        title: `Monster Notes · ${done}/${ids.length}`, x: 40, y: 70, width: 360, index: idx, rows: 12,
+        items: ids.map((id) => ({ label: seen(id) ? ENEMIES[id].name : '???', right: this.complete(id) ? '★' : seen(id) ? '' : '', desc: '' })),
+        onMove: show,
+      });
+      (info as HTMLElement | null)?.remove();
+      if (i < 0) break;
       idx = i;
     }
-    GameState.saveSettings(s);
+    this.notesRewards();
+  }
+
+  /** A page is complete when the foe was defeated and every weakness found. */
+  complete(id: string) {
+    const e = ENEMIES[id];
+    return this.st.flag(`kills:${id}`) > 0 && e.weak.every((t) => this.st.flag(`weak:${id}:${t}`) > 0);
+  }
+
+  /** Rewards for complete pages (given once, checked after battles and when the notes close). */
+  notesRewards() {
+    const ids = Object.keys(ENEMIES).filter((id) => !ENEMIES[id].boss);
+    const n = ids.filter((id) => this.complete(id)).length;
+    const give = (flag: string, need: number, item: string) => {
+      if (n >= need && !this.st.flag(flag)) {
+        this.st.setFlag(flag);
+        this.g.give(item);
+        this.ui.toast(`Monster Notes: ${need} pages complete!`);
+      }
+    };
+    give('notes:half', Math.ceil(ids.length / 2), 'naturalist');
+    give('notes:all', ids.length, 'monocle');
   }
 
   // ---------------------------------------------------------------- shops

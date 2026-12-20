@@ -1,9 +1,10 @@
 // The whole UI of Cloudvale over one UIDocument (Game.html / Game.css): HUD, dialogue box, keyboard + mouse
 // lists (every menu is a list), banners, toasts, fades, the title screen, battle widgets and the credits.
 // Modal widgets are a stack: only the top one reads the input. Async API: `await ui.say(...)`, `await ui.list(...)`.
-import { Camera, Input, Screen, Time, Vector3 } from '@pia/core';
+import { Camera, Screen, Time, Vector3 } from '@pia/core';
 import type { UIDocument } from 'com.pia.ui-toolkit';
 import { Sfx } from './Audio';
+import { type ActionId, controls } from './Controls';
 
 export interface ListItem {
   label: string;
@@ -33,16 +34,9 @@ export interface ListOpts {
   className?: string;
 }
 
-const KEYS = {
-  up: ['UpArrow', 'W'],
-  down: ['DownArrow', 'S'],
-  left: ['LeftArrow', 'A'],
-  right: ['RightArrow', 'D'],
-  ok: ['Space', 'Return', 'Z', 'KeypadEnter'],
-  back: ['Escape', 'X', 'Backspace'],
-};
-export const keyDown = (k: keyof typeof KEYS) => KEYS[k].some((n) => Input.getKeyDown(n));
-export const keyHeld = (k: keyof typeof KEYS) => KEYS[k].some((n) => Input.getKey(n));
+/** Input actions (Controls.ts: keyboard + gamepad, rebindable). */
+export const keyDown = (k: ActionId) => controls().down(k);
+export const keyHeld = (k: ActionId) => controls().held(k);
 
 const esc = (s: string) => s.replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[c]!);
 /** *word* → emphasis */

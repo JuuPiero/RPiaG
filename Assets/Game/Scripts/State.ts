@@ -35,6 +35,8 @@ export interface SaveData {
   weather?: WeatherSave;
   /** the quest the guide trail leads to (missing = the main quest) */
   tracked?: string;
+  /** shrines visited (fast travel between them from the world map); missing in old saves */
+  shrines?: string[];
 }
 
 export interface Settings {
@@ -47,10 +49,34 @@ export interface Settings {
   questGuide: boolean;
   /** 'High' = sun shadows up to 60 m (2 cascades), 'Low' = 35 m (1 cascade) */
   shadows: 'High' | 'Low';
+  /** enemy strength: Story (weaker foes, more EXP) / Normal / Hard (stronger foes, more gold) */
+  difficulty: Difficulty;
+  /** battle animation speed (1 or 2) */
+  battleSpeed: number;
+  /** saves into the Auto slot when entering a region, before a boss and after resting */
+  autoSave: boolean;
+  /** terrain grass density (0.25 - 1) */
+  grass: number;
+  /** rendered pixels per screen pixel (0.5 - 1), upscaled with FSR */
+  renderScale: number;
+  /** URP post-processing (bloom, grading) on / off */
+  post: boolean;
+  /** the round map in the corner of the screen */
+  minimap: boolean;
 }
+
+export type Difficulty = 'Story' | 'Normal' | 'Hard';
+/** Enemy HP / ATK and reward multipliers per difficulty. */
+export const DIFFICULTY: Record<Difficulty, { hp: number; atk: number; xp: number; gold: number }> = {
+  Story: { hp: 0.7, atk: 0.75, xp: 1.25, gold: 1 },
+  Normal: { hp: 1, atk: 1, xp: 1, gold: 1 },
+  Hard: { hp: 1.35, atk: 1.2, xp: 1.1, gold: 1.25 },
+};
 
 const PREFIX = 'cloudvale.';
 export const SLOT_COUNT = 3;
+/** slot 0 = the Auto slot (written by the game, only loaded by the player) */
+export const AUTO_SLOT = 0;
 
 export class GameState {
   data: SaveData;
@@ -172,14 +198,17 @@ export class GameState {
   }
   static lastSlot(): number {
     let best = -1, t = -1;
-    for (let i = 1; i <= SLOT_COUNT; i++) {
+    for (let i = AUTO_SLOT; i <= SLOT_COUNT; i++) {
       const d = GameState.summary(i);
       if (d && d.savedAt > t) (t = d.savedAt), (best = i);
     }
     return best;
   }
   static loadSettings(): Settings {
-    const def: Settings = { music: 0.55, sfx: 0.7, textSpeed: 1, tiltShift: true, encounterRate: 1, questGuide: true, shadows: 'High' };
+    const def: Settings = {
+      music: 0.55, sfx: 0.7, textSpeed: 1, tiltShift: true, encounterRate: 1, questGuide: true, shadows: 'High',
+      difficulty: 'Normal', battleSpeed: 1, autoSave: true, grass: 1, renderScale: 1, post: true, minimap: true,
+    };
     try {
       return { ...def, ...JSON.parse(PlayerPrefs.getString(`${PREFIX}settings`, '{}')) };
     } catch {

@@ -5,6 +5,7 @@ import { Time, Vector3 } from '@pia/core';
 import type { Fx, FxKind } from './Fx';
 import { Sfx } from './Audio';
 import { CameraRig } from './CameraRig';
+import { controls } from './Controls';
 import { ENEMIES, type EnemyDef, ITEMS, SKILLS, STATUS_NAMES, type SkillDef, type StatusId, TYPE_ICONS, TYPE_NAMES, type DamageType, WARDEN_PHASE2_WEAK, HEROES } from './Data';
 import { PixelActor } from './PixelActor';
 import { GameState, type MemberState, gainXp, skillsOf, statsOf } from './State';
@@ -25,6 +26,8 @@ export interface BattleHost {
   onDefeat?(enemyId: string): void;
   /** the weather over the battlefield: damage multipliers per damage type (Data/Weather.json "damage") */
   weatherNow?(): { label: string; damage?: Partial<Record<string, number>> };
+  /** enemy HP / ATK and reward multipliers (Settings ▸ Difficulty) */
+  difficulty?(): { hp: number; atk: number; xp: number; gold: number };
 }
 
 export type BattleResult = 'win' | 'lose' | 'escape';
@@ -65,6 +68,13 @@ const FX_BURST: Record<string, FxKind> = { slash: 'hit', arrow: 'hit', fire: 'fi
 const FX_SOUND: Record<string, Parameters<typeof Sfx.play>[0]> = { fire: 'fire', ice: 'ice', light: 'light', wind: 'wind', heal: 'heal', buff: 'magic', dark: 'magic', poison: 'magic' };
 
 export class Battle {
+  /** animation speed of battles (Settings ▸ Battle Speed, the Speed key): the time scale while fighting */
+  static speed = 1;
+  /** the party fights by itself (the Auto key); stays on between battles until turned off */
+  static auto = false;
+  /** the battle being fought (the host forwards the Speed / Auto keys to it) */
+  static current: Battle | null = null;
+
   private fighters: Fighter[] = [];
   private round = 0;
   private center = new Vector3();
@@ -115,8 +125,10 @@ export class Battle {
       });
     });
     const n = this.enemyIds.length;
+    const diff = this.host.difficulty?.() ?? { hp: 1, atk: 1, xp: 1, gold: 1 };
     this.enemyIds.forEach((id, i) => {
       const d = ENEMIES[id];
+      this.st.setFlag(`seen:${id}`, 1);
       const a = this.host.spawnActor(d.sheet, 'monster', d.size);
       this.spawned.push(a);
       const big = d.size > 60;
@@ -128,7 +140,8 @@ export class Battle {
       const count = this.enemyIds.slice(0, i).filter((e) => e === id).length;
       const name = n > 1 && this.enemyIds.filter((e) => e === id).length > 1 ? `${d.name} ${'ABCD'[count]}` : d.name;
       this.fighters.push({
-        side: 'enemy', name, actor: a, def: d, hp: d.stats.hp, maxHp: d.stats.hp, sp: 0, maxSp: 0, atk: d.stats.atk, dfn: d.stats.def, mag: d.stats.mag, spd: d.stats.spd,
+        side: 'enemy', name, actor: a, def: d, hp: Math.round(d.stats.hp * diff.hp), maxHp: Math.round(d.stats.hp * diff.hp), sp: 0, maxSp: 0,
+        atk: Math.round(d.stats.atk * diff.atk), dfn: d.stats.def, mag: Math.round(d.stats.mag * diff.atk), spd: d.stats.spd,
         shields: d.shields, maxShields: d.shields, broken: 0, bp: 0, boostedThisRound: false, guarding: false, status: new Map(), weak: [...d.weak], home, key: `e${i}`, phase: 1,
       });
     });
@@ -148,9 +161,31 @@ export class Battle {
       tags.appendChild(el);
       f.tagEl = el;
     }
-    this.ui.q('#bhelp').textContent = '↑↓ Select · Space Confirm · Esc Back · ←/→ Spend Lantern Spirit (BP) to boost';
+    this.refreshHelp();
     this.renderTags();
     this.renderParty();
+  }
+
+  /** The key hints under the battle (they follow the device used last, the speed and auto state). */
+  refreshHelp() {
+    const c = controls();
+    this.ui.q('#bhelp').innerHTML =
+      `${c.hint('ok')} Confirm · ${c.hint('back')} Back · ←/→ Boost (BP) · ` +
+      `<b class="${Battle.speed > 1 ? 'on' : ''}">${c.hint('speed')} Speed ×${Battle.speed}</b> · <b class="${Battle.auto ? 'on' : ''}">${c.hint('auto')} Auto ${Battle.auto ? 'ON' : 'off'}</b>`;
+  }
+
+  /** The Speed key: ×1 ⇄ ×2 at once. */
+  toggleSpeed() {
+    Battle.speed = Battle.speed > 1 ? 1 : 2;
+    Time.timeScale = Battle.speed;
+    this.refreshHelp();
+  }
+
+  /** The Auto key: the party picks its own actions from the next command on. */
+  toggleAuto() {
+    Battle.auto = !Battle.auto;
+    this.refreshHelp();
+    this.ui.popup(this.headOf(this.fighters.find((f) => f.side === 'party')!), Battle.auto ? 'Auto ON' : 'Auto off', 'small');
   }
 
   private known(f: Fighter, t: DamageType) {
@@ -225,6 +260,8 @@ export class Battle {
 
   // ---------------------------------------------------------------- flow
   async run(center: Vector3): Promise<BattleResult> {
+    Battle.current = this;
+    Time.timeScale = Battle.speed;
     this.setup(center);
     this.buildUi();
     this.tick();
@@ -316,6 +353,11 @@ export class Battle {
   // ---------------------------------------------------------------- party turn
   private async partyTurn(f: Fighter) {
     f.actor.setPose('battle');
+    if (Battle.auto) {
+      await this.host.wait(0.25);
+      // (the player may have turned auto off during that short pause)
+      if (Battle.auto) return this.autoTurn(f);
+    }
     for (;;) {
       this.boost = 0;
       this.renderParty();
@@ -424,6 +466,61 @@ export class Battle {
         return;
       }
     }
+  }
+
+  /**
+   * Auto-battle: revive / heal when an ally is in danger, else the strongest hit on the best target — broken foes
+   * first (double damage), then known weaknesses, then the fewest shields. Boost is spent on broken foes, or one
+   * point when the gauge is full.
+   */
+  private async autoTurn(f: Fighter) {
+    const skills = skillsOf(f.member!).filter((s) => f.sp >= s.sp);
+    const allies = this.alive('party');
+    const fallen = this.fighters.filter((x) => x.side === 'party' && x.hp <= 0);
+    const reviveSk = skills.find((s) => s.revive);
+    if (fallen.length && reviveSk) return this.autoUse(f, reviveSk, [fallen[0]], 0);
+    const hurt = allies.filter((x) => x.hp < x.maxHp * 0.4).sort((a, b) => a.hp / a.maxHp - b.hp / b.maxHp);
+    if (hurt.length) {
+      const all = skills.find((s) => s.heal && s.target === 'allAllies');
+      const one = skills.find((s) => s.heal && s.target === 'ally');
+      if (all && hurt.length > 1) return this.autoUse(f, all, allies, 0);
+      if (one) return this.autoUse(f, one, [hurt[0]], 0);
+    }
+    const poisoned = allies.find((x) => x.status.has('poison'));
+    const cure = skills.find((s) => s.cure);
+    if (poisoned && cure && f.sp > f.maxSp * 0.5) return this.autoUse(f, cure, [poisoned], 0);
+    const enemies = this.alive('enemy');
+    if (!enemies.length) return;
+    // keep some SP for healing on the healer
+    const reserve = HEROES[f.member!.id].skills.some(([id]) => SKILLS[id].heal) ? f.maxSp * 0.35 : 0;
+    const weapon = HEROES[f.member!.id].weapon;
+    let best: { score: number; sk: SkillDef | null; t: Fighter } | null = null;
+    for (const t of enemies) {
+      const rank = (type: DamageType | undefined) => (t.broken > 0 ? 3 : type && this.known(t, type) && t.weak.includes(type) ? 2 : 1);
+      const base = (1 + (t.maxShields - t.shields) * 0.04) * (t.broken > 0 ? 2 : 1);
+      const atk = base * rank(weapon);
+      if (!best || atk > best.score) best = { score: atk, sk: null, t };
+      for (const s of skills) {
+        if (s.power === undefined || !s.type || f.sp - s.sp < reserve) continue;
+        const count = s.target === 'allEnemies' ? enemies.length : 1;
+        const sc = base * rank(s.type) * s.power * (s.hits ?? 1) * (count > 1 ? 0.8 * count : 1) * 0.92;
+        if (sc > best.score) best = { score: sc, sk: s, t };
+      }
+    }
+    const b = best!;
+    const boost = Math.min(3, b.t.broken > 0 ? f.bp : f.bp >= 5 ? 1 : 0);
+    if (!b.sk) {
+      this.spendBoost(f, boost);
+      return this.attack(f, b.t, boost);
+    }
+    const targets = b.sk.target === 'allEnemies' || b.sk.target === 'randomEnemies' ? enemies : [b.t];
+    return this.autoUse(f, b.sk, targets, boost);
+  }
+
+  private async autoUse(f: Fighter, sk: SkillDef, targets: Fighter[], boost: number) {
+    this.spendBoost(f, boost);
+    f.sp -= sk.sp;
+    await this.useSkill(f, sk, targets, boost);
   }
 
   private spendBoost(f: Fighter, b: number) {
@@ -576,7 +673,7 @@ export class Battle {
   /** A short freeze of the animations on impact. */
   private hitStop(seconds: number) {
     Time.timeScale = 0.03;
-    setTimeout(() => (Time.timeScale = 1), seconds * 1000);
+    setTimeout(() => (Time.timeScale = this.running ? Battle.speed : 1), (seconds * 1000) / Battle.speed);
   }
 
   /** The target is pushed away from the attacker, then eases back home. */
@@ -609,7 +706,10 @@ export class Battle {
       }
       a.gameObject.setActive(false);
     })();
-    if (t.def) this.host.onDefeat?.(t.def.id);
+    if (t.def) {
+      this.st.setFlag(`kills:${t.def.id}`, this.st.flag(`kills:${t.def.id}`) + 1);
+      this.host.onDefeat?.(t.def.id);
+    }
   }
 
   private async attack(f: Fighter, t: Fighter, boost: number) {
@@ -784,8 +884,9 @@ export class Battle {
     }
     if (result === 'win') {
       const enemies = this.fighters.filter((f) => f.side === 'enemy');
-      const xp = enemies.reduce((s, e) => s + e.def!.xp, 0);
-      const gold = enemies.reduce((s, e) => s + e.def!.gold, 0);
+      const diff = this.host.difficulty?.() ?? { hp: 1, atk: 1, xp: 1, gold: 1 };
+      const xp = Math.round(enemies.reduce((s, e) => s + e.def!.xp, 0) * diff.xp);
+      const gold = Math.round(enemies.reduce((s, e) => s + e.def!.gold, 0) * diff.gold);
       const drops: string[] = [];
       for (const e of enemies) for (const [id, p] of e.def!.drops ?? []) if (Math.random() < p) drops.push(id);
       Sfx.music('victory');
@@ -815,6 +916,8 @@ export class Battle {
       await this.host.wait(0.3);
     }
     this.running = false;
+    Time.timeScale = 1;
+    if (Battle.current === this) Battle.current = null;
     cancelAnimationFrame(this.tickHandle);
     await this.host.ui.fade(1, 0.35);
     this.cleanup();

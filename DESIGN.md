@@ -55,7 +55,17 @@ Tham khảo: Octopath Traveler (HD-2D, Break / Boost), Dragon Quest (làng, quá
   - Đường đi: A* trên lưới đi được, tránh sát tường, cổng đang đóng chặn đường; rồi kéo thẳng, bo góc và lấy mẫu
     mỗi 0,5 m. Tính lại khi người chơi lệch khỏi đường hoặc mục tiêu di chuyển.
   - Menu ▸ Quests chọn nhiệm vụ được theo dõi (mặc định: nhiệm vụ chính). Settings ▸ Quest Guide bật / tắt.
-- Nói chuyện với NPC, mở rương, đền thờ đèn (hồi máu + lưu).
+- Nói chuyện với NPC, mở rương, đền thờ đèn (hồi máu + lưu). Đi tới gần một đền thờ là tìm thấy nó
+  (`SaveData.shrines`): từ đó dịch chuyển nhanh được trên bản đồ (đáp xuống trước đền, camera theo ngay).
+- **Bản đồ** (`MapView.ts`): ảnh nền 360×360 vẽ một lần từ dữ liệu terrain — màu theo lớp alphamap, đổ bóng theo
+  độ dốc, nước dưới mực sông, vùng không đi được tối hơn, chấm cây, vân giấy, viền mờ. Minimap = cắt tròn quanh
+  người chơi (mục tiêu ở xa dính vào viền); bản đồ lớn thêm tên vùng ở tâm mỗi vùng. Dấu: người chơi (mũi tên theo
+  hướng), mục tiêu (nhấp nháy), đền đã / chưa tìm, quán trọ, cửa hàng, lò rèn.
+- **Điều khiển** (`Controls.ts`): một InputActionMap của com.pia.inputsystem (up / down / left / right / ok / back
+  / menu / run / map / speed / auto + stick), mỗi hành động có binding nhóm `kb` và `pad`. Đổi phím bằng
+  interactive rebinding (bỏ chuột / cảm ứng / thiết bị kia, Esc hủy, 8 s hết giờ), lưu overrides JSON. Thiết bị
+  vừa dùng quyết định gợi ý nút hiện trên UI.
+- **Auto-save** vào ô 0 ("Auto"): khi sang vùng khác (cách lần trước ≥ 20 s) và khi nghỉ ở đền; không lưu sau đoạn kết.
 - EventTrigger cho cutscene. Chướng ngại có điều kiện (cầu chỉ qua được khi Mira đã vào nhóm).
 - Quái đi lang thang trên bản đồ (chạm vào là vào trận). Bảng quái theo vùng, có bảng riêng cho ban đêm.
 
@@ -68,6 +78,13 @@ Tham khảo: Octopath Traveler (HD-2D, Break / Boost), Dragon Quest (làng, quá
 - Kỹ năng theo nhân vật, trạng thái (độc, ATK / DEF ↑↓), vật phẩm, Guard, Flee (không chạy được khỏi trùm).
 - **Thời tiết** nhân sát thương theo loại cho cả trận (Weather.json `damage`), báo ở đầu trận.
 - Trùm Morcant có 2 phase: đổi điểm yếu, gọi tro, Ember Rain.
+- **Tốc độ ×2** = `Time.timeScale` trong trận (hit-stop trả về đúng tốc độ trận). **Auto-battle**: hồi sinh trước,
+  hồi máu khi một đồng đội dưới 40 % (hồi cả nhóm nếu nhiều người bị thương), giải độc; còn lại chấm điểm mục tiêu
+  (đang Break ×3, điểm yếu đã biết ×2), healer giữ 35 % SP; dồn hết BP khi mục tiêu đang Break, BP đầy thì boost 1.
+- **Độ khó** (`DIFFICULTY` trong State.ts): Story HP ×0,7 / ATK ×0,75 / EXP ×1,25; Hard HP ×1,35 / ATK ×1,2 /
+  EXP ×1,1 / vàng ×1,25. Áp khi bắt đầu trận.
+- **Monster Notes**: gặp = flag `seen:<id>`, hạ = `kills:<id>`; trang hiện điểm yếu đã lộ, đồ rơi, vùng sống (từ
+  bảng chạm trán). Thưởng ở nửa / đủ số trang (không tính trùm).
 - Thắng: EXP, vàng, vật phẩm, lên cấp (kỹ năng mới), hiệu ứng level up. Thua: tỉnh dậy ở đền thờ gần nhất, mất 20% vàng (trận cốt truyện có thể không cho thua).
 
 ### Phát triển
@@ -137,4 +154,6 @@ Cốt truyện, nhiệm vụ, lời NPC và cutscene đều là **dữ liệu**.
 | `Audio.ts` | Nhạc + tiếng động sinh bằng Web Audio, âm nền thời tiết |
 | `CameraRig.ts` / `PlayerController.ts` / `World.ts` / `Entities.ts` | Camera, điều khiển, lưới đi / độ cao / vùng, component NPC / rương / trigger |
 | `State.ts` / `Data.ts` | Trạng thái lưu, dữ liệu nhân vật / kỹ năng / quái / đồ |
+| `Controls.ts` | Hành động + binding bàn phím / tay cầm (com.pia.inputsystem), đổi phím, tên phím cho gợi ý UI |
+| `MapView.ts` | Ảnh bản đồ vẽ từ terrain, minimap, bản đồ thế giới + dấu |
 | `QuestGuide.ts` / `GuidePath.ts` | Dải sáng chỉ đường: mesh dải sáng + cột sáng; tìm đường A* (không import engine, test được trong Node) |

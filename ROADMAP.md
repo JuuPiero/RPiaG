@@ -21,7 +21,12 @@ năng có test Node (`Tools~/*-test.mjs`) như `guide-test.mjs`.
 
 ---
 
-## Giai đoạn 1 — v1.1 "Dễ chơi hơn" (QoL + hiệu năng)
+## Giai đoạn 1 — v1.1 "Dễ chơi hơn" (QoL + hiệu năng) — ✅ xong
+
+Đã làm hết 1.1–1.8 (chi tiết trong README / DESIGN). Khác kế hoạch: điều khiển định nghĩa bằng code (`Controls.ts`)
+thay vì `.inputactions.json`; Auto-battle tự chọn lệnh theo tình huống thay vì lặp lệnh lượt trước; minimap vẽ từ
+dữ liệu terrain lúc chạy (không camera, không ảnh bake). Đo bản build 1920×1080, GTX 1650: Fast ~72 fps (p50),
+Balanced ~28, Quality ~20 (Quality / Balanced nghẽn GPU: cỏ + post + bóng).
 
 Làm trước vì rẻ, chạm tới mọi người chơi và mở đường cho bản mobile / desktop.
 
@@ -37,7 +42,8 @@ Làm trước vì rẻ, chạm tới mọi người chơi và mở đường cho
 | 1.8 | **Tùy chọn đồ họa** | M | Mật độ cỏ, Render Scale / Dynamic Resolution (engine đã có, FSR), tắt post-processing. Mục tiêu: 60 fps ở 1080p trên GPU tầm GTX 1650 (hiện ~29 fps ở 1600×900, nghẽn GPU bởi cỏ + post). |
 
 **Việc phía engine nên làm cùng lúc:** ThreeBackend đang sync lại mọi mesh dùng material asset mỗi frame (~20 % CPU
-của game): bỏ qua khi `Material._version` không đổi.
+của game): bỏ qua khi `Material._version` không đổi. ✅ PiaEngine 367378a (−23 % thời gian main thread) + 564182e
+(gốc scene three.js không tính lại mọi ma trận thế giới mỗi lần render).
 
 ---
 
