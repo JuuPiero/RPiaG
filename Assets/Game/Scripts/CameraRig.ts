@@ -10,6 +10,11 @@ export class CameraRig extends MonoBehaviour {
   yaw = 0;
   @field({ tooltip: 'Height above the target the camera aims at.' }) height = 1;
   @field({ tooltip: 'Follow sharpness (1/s).' }) sharpness = 6;
+  @field({ tooltip: 'Look ahead of the followed target (seconds of its velocity).' }) lookAhead = 0.22;
+
+  /** velocity of what is followed (m/s, set by the field each frame): the camera leads it a little */
+  readonly velocity = new Vector3();
+  private _lead = new Vector3();
 
   target: Transform | null = null;
   private _framePoint: Vector3 | null = null;
@@ -39,6 +44,7 @@ export class CameraRig extends MonoBehaviour {
 
   snap() {
     this._snapped = false;
+    this._lead.set(0, 0, 0);
   }
 
   lateUpdate() {
@@ -50,10 +56,14 @@ export class CameraRig extends MonoBehaviour {
       pitch = this._framePitch;
     } else if (this.target) want = this.target.position;
     if (!want) return;
+    // lead the walk a little (eased, so starting / stopping never jerks the view)
+    const lk = 1 - Math.exp(-2.2 * dt), lead = this._framePoint ? 0 : this.lookAhead;
+    this._lead.x += (this.velocity.x * lead - this._lead.x) * lk;
+    this._lead.z += (this.velocity.z * lead - this._lead.z) * lk;
     const k = this._snapped ? 1 - Math.exp(-this.sharpness * dt) : 1;
-    this._aim.x += (want.x - this._aim.x) * k;
+    this._aim.x += (want.x + this._lead.x - this._aim.x) * k;
     this._aim.y += (want.y + this.height - this._aim.y) * k;
-    this._aim.z += (want.z - this._aim.z) * k;
+    this._aim.z += (want.z + this._lead.z - this._aim.z) * k;
     this._dist += (dist - this._dist) * (this._snapped ? 1 - Math.exp(-3 * dt) : 1);
     this._pitchNow += (pitch - this._pitchNow) * (this._snapped ? 1 - Math.exp(-3 * dt) : 1);
     this._snapped = true;

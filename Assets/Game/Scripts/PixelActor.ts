@@ -34,6 +34,8 @@ export class PixelActor extends MonoBehaviour {
 
   pose: Pose = 'idle';
   moving = false;
+  /** walk cycle speed (1 = walking pace; the field sets it from the actual speed) */
+  animRate = 1;
   flash = 0;
   flipX = false;
   tint: [number, number, number, number] = [1, 1, 1, 1];
@@ -41,6 +43,8 @@ export class PixelActor extends MonoBehaviour {
   private _poseTime = 0;
   private _returnPose: Pose = 'idle';
   private _t = Math.random() * 10;
+  /** walk cycle phase in frames: advances with animRate, so a run or a glide to a stop keeps the feet in step */
+  private _walk = 0;
   private _renderer: MeshRenderer | null = null;
   private _sprite: Transform | null = null;
   private _mat: Material | null = null;
@@ -154,6 +158,7 @@ export class PixelActor extends MonoBehaviour {
   lateUpdate() {
     const dt = Time.deltaTime;
     this._t += dt;
+    if (this.moving || this.pose === 'walk') this._walk = (this._walk + dt * 8 * this.animRate) % 4;
     if (this._poseTime > 0) {
       this._poseTime -= dt;
       if (this._poseTime <= 0) {
@@ -217,7 +222,7 @@ export class PixelActor extends MonoBehaviour {
     const row = { down: 0, up: 1, left: 2, right: 3 }[this.facing as Facing] ?? 0;
     switch (this.pose) {
       case 'walk':
-        return [2 + (Math.floor(t * 8) % 4), row];
+        return [2 + (Math.floor(this._walk) % 4), row];
       case 'battle':
         return [Math.floor(t * 2.2) % 2, 4];
       case 'attack':
@@ -237,7 +242,7 @@ export class PixelActor extends MonoBehaviour {
       case 'kneel':
         return [6, 5];
       default:
-        return [this.moving ? 2 + (Math.floor(t * 8) % 4) : Math.floor(t * 1.6) % 2, row];
+        return [this.moving ? 2 + (Math.floor(this._walk) % 4) : Math.floor(t * 1.6) % 2, row];
     }
   }
 

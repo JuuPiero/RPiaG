@@ -10,13 +10,13 @@
       "main": true,
       "giver": "elder",
       "steps": [
-        { "text": "Visit Elder Edric's house (west of the square)." },
-        { "text": "Ask Mira to come along — she is standing by the Sacred Lantern." },
-        { "text": "Cross the bridge and climb the Windmere Hills to find where the ash mist comes from." },
-        { "text": "Take the left road at the crossroads into Glimmerwood and find the lantern mage." },
-        { "text": "Take the right road at the crossroads up to the ruined castle of Emberhold." },
-        { "text": "Enter the Sanctum and defeat whoever is spreading the ash mist." },
-        { "text": "Bring the light back to Thornbury." }
+        { "text": "Visit Elder Edric's house (west of the square).", "target": "npc:elder" },
+        { "text": "Ask Mira to come along — she is standing by the Sacred Lantern.", "target": "npc:mira_npc" },
+        { "text": "Cross the bridge and climb the Windmere Hills to find where the ash mist comes from.", "target": "trigger:meet_kael" },
+        { "text": "Take the left road at the crossroads into Glimmerwood and find the lantern mage.", "target": "trigger:forest_clearing" },
+        { "text": "Take the right road at the crossroads up to the ruined castle of Emberhold.", "target": "trigger:ruins_gate" },
+        { "text": "Enter the Sanctum and defeat whoever is spreading the ash mist.", "target": "trigger:sanctum" },
+        { "text": "Bring the light back to Thornbury.", "target": "place:lantern" }
       ],
       "doneText": "Your journey is complete. Enjoy the Cloudvale Valley!"
     },
@@ -24,8 +24,8 @@
       "title": "The Lost Hairpin",
       "giver": "granny",
       "steps": [
-        { "text": "Find the silver hairpin Old Agnes lost on the Windmere Hills (west of the path).", "objective": { "collect": "hairpin", "count": 1 } },
-        { "text": "Bring the hairpin back to Old Agnes." }
+        { "text": "Find the silver hairpin Old Agnes lost on the Windmere Hills (west of the path).", "objective": { "collect": "hairpin", "count": 1 }, "target": "chest:c_meadow2" },
+        { "text": "Bring the hairpin back to Old Agnes.", "target": "npc:granny" }
       ],
       "rewards": { "gold": 60, "items": { "charm": 1 } }
     },
@@ -33,8 +33,8 @@
       "title": "Stones for the Forge",
       "giver": "smith",
       "steps": [
-        { "text": "Find 3 Glowmoss Stones (riverbank, hills, forest) for Gorm the smith.", "objective": { "collect": "moss", "count": 3 } },
-        { "text": "Bring the Glowmoss Stones back to the forge." }
+        { "text": "Find 3 Glowmoss Stones (riverbank, hills, forest) for Gorm the smith.", "objective": { "collect": "moss", "count": 3 }, "target": ["chest:c_meadow3", "chest:c_river", "chest:c_forest2"] },
+        { "text": "Bring the Glowmoss Stones back to the forge.", "target": "npc:smith" }
       ],
       "rewards": { "items": { "emberblade": 1 } }
     },
@@ -43,8 +43,8 @@
       "giver": "kid",
       "requires": { "quest": "main", "step": 1 },
       "steps": [
-        { "text": "Little Pip wants a jar of fireflies from Glimmerwood.", "objective": { "collect": "firefly", "count": 1 } },
-        { "text": "Bring the Firefly Jar back to Little Pip." }
+        { "text": "Little Pip wants a jar of fireflies from Glimmerwood.", "objective": { "collect": "firefly", "count": 1 }, "target": "chest:c_forest3" },
+        { "text": "Bring the Firefly Jar back to Little Pip.", "target": "npc:kid" }
       ],
       "rewards": { "items": { "ring": 1, "phoenix": 1 } }
     },
@@ -52,8 +52,8 @@
       "title": "The Trampled Field",
       "giver": "farmer",
       "steps": [
-        { "text": "Defeat 6 Dew Slimes around the village and the hills.", "objective": { "defeat": "dewslime", "count": 6 } },
-        { "text": "Report back to Tobin the farmer." }
+        { "text": "Defeat 6 Dew Slimes around the village and the hills.", "objective": { "defeat": "dewslime", "count": 6 }, "target": "monster:dewslime" },
+        { "text": "Report back to Tobin the farmer.", "target": "npc:farmer" }
       ],
       "rewards": { "gold": 120, "items": { "tea": 3 } }
     }

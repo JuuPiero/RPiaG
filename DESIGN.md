@@ -23,6 +23,8 @@ Tham khảo: Octopath Traveler (HD-2D, Break / Boost), Dragon Quest (làng, quá
     màu, alpha-test trong pass bóng). Quad này chép frame hiện tại và xoay theo hướng mặt trời, nên bóng đổ có
     đúng hình sprite.
   - Bóng tiếp xúc: một blob mềm dưới chân (`BlobShadow.shader`), nhỏ và mờ đi khi nhân vật nhảy (victory hop).
+  - Tầm bóng mặt trời theo Settings ▸ Shadows: High = 60 m, 2 cascade; Low = 35 m, 1 cascade. Camera diorama không
+    nhìn xa hơn ~45 m; mức Ultra mặc định của engine (150 m, 4 cascade) chiếm ~80% draw call mỗi khung.
 - **Hậu kỳ** (com.pia.urp Volume): bloom, tonemapping ACES, color adjustments, white balance, vignette, tilt-shift
   diorama (tắt được trong Settings).
   - Volume "Time of Day" do script tạo, chồng lên profile gốc theo giờ / thời tiết.
@@ -39,7 +41,20 @@ Tham khảo: Octopath Traveler (HD-2D, Break / Boost), Dragon Quest (làng, quá
 
 ### Khám phá
 - Đi / chạy trên terrain; va chạm theo lưới đi được (`Data/Walk.json`, sinh cùng thế giới).
-- Đồng đội đi theo dấu chân người dẫn.
+  - Vận tốc có gia tốc: ~0,1 s đạt tốc độ, trượt nhẹ khi dừng; đâm vào tường thì không tích tốc độ.
+  - Hướng sprite có độ trễ: đi chéo không còn đổi hướng liên tục.
+  - Nhịp bước theo tốc độ thật (chạy nhanh hơn, chậm dần khi dừng).
+  - Camera nhìn trước một chút theo hướng đi (`CameraRig.lookAhead`).
+- Đồng đội đi đúng trên đường người dẫn đã đi, cách nhau 1,15 m theo chiều dài đường. Điểm họ nhắm tới trượt liên
+  tục theo người dẫn, nên không còn giật từng nấc; người dẫn dừng thì họ dừng.
+- **Dải sáng chỉ đường** (`QuestGuide.ts`, `GuidePath.ts`):
+  - Một dải ánh đèn vàng trên mặt đất dẫn tới mục tiêu của nhiệm vụ đang theo dõi, có xung sáng chạy về phía mục
+    tiêu, và một cột sáng ở mục tiêu khi còn cách dưới 30 m.
+  - Mục tiêu là dữ liệu: `target` của từng bước trong `Quests.json` (`npc:`, `chest:`, `trigger:`, `shrine:`,
+    `place:`, `monster:`; một danh sách = cái gần nhất còn hợp lệ, rương đã mở bị bỏ qua).
+  - Đường đi: A* trên lưới đi được, tránh sát tường, cổng đang đóng chặn đường; rồi kéo thẳng, bo góc và lấy mẫu
+    mỗi 0,5 m. Tính lại khi người chơi lệch khỏi đường hoặc mục tiêu di chuyển.
+  - Menu ▸ Quests chọn nhiệm vụ được theo dõi (mặc định: nhiệm vụ chính). Settings ▸ Quest Guide bật / tắt.
 - Nói chuyện với NPC, mở rương, đền thờ đèn (hồi máu + lưu).
 - EventTrigger cho cutscene. Chướng ngại có điều kiện (cầu chỉ qua được khi Mira đã vào nhóm).
 - Quái đi lang thang trên bản đồ (chạm vào là vào trận). Bảng quái theo vùng, có bảng riêng cho ban đêm.
@@ -122,3 +137,4 @@ Cốt truyện, nhiệm vụ, lời NPC và cutscene đều là **dữ liệu**.
 | `Audio.ts` | Nhạc + tiếng động sinh bằng Web Audio, âm nền thời tiết |
 | `CameraRig.ts` / `PlayerController.ts` / `World.ts` / `Entities.ts` | Camera, điều khiển, lưới đi / độ cao / vùng, component NPC / rương / trigger |
 | `State.ts` / `Data.ts` | Trạng thái lưu, dữ liệu nhân vật / kỹ năng / quái / đồ |
+| `QuestGuide.ts` / `GuidePath.ts` | Dải sáng chỉ đường: mesh dải sáng + cột sáng; tìm đường A* (không import engine, test được trong Node) |

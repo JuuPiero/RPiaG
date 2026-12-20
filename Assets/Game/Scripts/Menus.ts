@@ -265,7 +265,17 @@ export class Menus {
       })
       .join('');
     const info = this.ui.info(`<h3>Quests</h3>${html || '<div class="dim">No quests yet.</div>'}`, 300, 70, 560);
-    await this.ui.list({ title: 'Quests', x: 40, y: 70, width: 230, items: [{ label: 'Back' }] });
+    // pick the quest the guide trail leads to
+    const open = qs.filter(([, q]) => !q.done);
+    for (;;) {
+      const tracked = this.g.trackedQuest();
+      const items: ListItem[] = open.map(([id]) => ({ label: book.def(id)!.title, right: id === tracked ? '◆ Tracked' : '', desc: 'Space: the quest guide leads to this quest.' }));
+      items.push({ label: 'Back' });
+      const i = await this.ui.list({ title: 'Track Quest', x: 40, y: 70, width: 230, items, showDesc: true, index: Math.max(0, open.findIndex(([id]) => id === tracked)) });
+      if (i < 0 || i >= open.length) break;
+      this.st.data.tracked = open[i][0];
+      Sfx.play('confirm');
+    }
     info.remove();
   }
 
@@ -309,6 +319,8 @@ export class Menus {
       { label: 'Text Speed', right: ['Slow', 'Normal', 'Fast', 'Instant'][[0.6, 1, 1.8, 99].indexOf(s.textSpeed)] ?? 'Normal', desc: '←/→ how fast dialogue text appears.' },
       { label: 'Diorama Blur (tilt-shift)', right: s.tiltShift ? 'On' : 'Off', desc: 'Blurs the foreground / background like a miniature diorama.' },
       { label: 'Field Monsters', right: s.encounterRate >= 1 ? 'Normal' : s.encounterRate > 0 ? 'Fewer chases' : 'Off', desc: 'Off = no random fights (story battles only).' },
+      { label: 'Quest Guide', right: s.questGuide ? 'On' : 'Off', desc: 'A trail of lantern light on the ground toward the tracked quest (Menu ▸ Quests picks which).' },
+      { label: 'Shadows', right: s.shadows, desc: 'Low = shorter, simpler sun shadows (faster on weak graphics cards).' },
       { label: 'Done' },
     ];
     const change = (i: number, dir: number) => {
@@ -325,6 +337,8 @@ export class Menus {
         const k = steps.indexOf(s.encounterRate);
         s.encounterRate = steps[k < 0 ? 2 : (k + dir + 3) % 3];
       }
+      if (i === 5) s.questGuide = !s.questGuide;
+      if (i === 6) s.shadows = s.shadows === 'Low' ? 'High' : 'Low';
       this.g.applySettings();
     };
     let idx = 0;
@@ -333,7 +347,7 @@ export class Menus {
       const h = this.ui.listHandle({
         title: 'Settings', x, y, anchor: 'c', width: 470, showDesc: true, items: items(), index: idx,
         onSide: (i, dir) => {
-          if (i > 4) return false;
+          if (i > 6) return false;
           change(i, dir);
           Sfx.play('cursor');
           handle?.setItems(items());
@@ -342,7 +356,7 @@ export class Menus {
       });
       handle = h.widget;
       const i = await h.done;
-      if (i < 0 || i === 5) break;
+      if (i < 0 || i === 7) break;
       change(i, 1);
       idx = i;
     }

@@ -33,9 +33,21 @@ export interface SaveData {
   /** time of day (0-24) and the weather (Sky.ts); missing in old saves */
   hour?: number;
   weather?: WeatherSave;
+  /** the quest the guide trail leads to (missing = the main quest) */
+  tracked?: string;
 }
 
-export interface Settings { music: number; sfx: number; textSpeed: number; tiltShift: boolean; encounterRate: number }
+export interface Settings {
+  music: number;
+  sfx: number;
+  textSpeed: number;
+  tiltShift: boolean;
+  encounterRate: number;
+  /** the light trail toward the tracked quest's target */
+  questGuide: boolean;
+  /** 'High' = sun shadows up to 60 m (2 cascades), 'Low' = 35 m (1 cascade) */
+  shadows: 'High' | 'Low';
+}
 
 const PREFIX = 'cloudvale.';
 export const SLOT_COUNT = 3;
@@ -167,7 +179,7 @@ export class GameState {
     return best;
   }
   static loadSettings(): Settings {
-    const def: Settings = { music: 0.55, sfx: 0.7, textSpeed: 1, tiltShift: true, encounterRate: 1 };
+    const def: Settings = { music: 0.55, sfx: 0.7, textSpeed: 1, tiltShift: true, encounterRate: 1, questGuide: true, shadows: 'High' };
     try {
       return { ...def, ...JSON.parse(PlayerPrefs.getString(`${PREFIX}settings`, '{}')) };
     } catch {

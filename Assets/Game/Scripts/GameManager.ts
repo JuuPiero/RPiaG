@@ -1,7 +1,7 @@
 // The game: title screen, exploration (player, followers, NPCs, chests, shrines, wandering monsters, story
 // triggers), menus and battles. The story itself is data (Story/*.ink, Quests.json, Cast.json, World.json) played by
 // StoryRunner; quests are tracked by QuestBook; menus live in Menus.ts.
-import { Color, GameObject, Input, JsonAsset, Material, MonoBehaviour, RenderSettings, Time, Vector3, destroy, field, instantiate } from '@pia/core';
+import { Color, GameObject, Input, JsonAsset, Material, MonoBehaviour, QualitySettings, RenderSettings, Time, Vector3, destroy, field, instantiate } from '@pia/core';
 import { UIDocument } from 'com.pia.ui-toolkit';
 import { Atmosphere } from './Atmosphere';
 import { Sfx } from './Audio';
@@ -13,6 +13,7 @@ import { Fx } from './Fx';
 import { Menus } from './Menus';
 import { PixelActor } from './PixelActor';
 import { GameState, type Settings, statsOf } from './State';
+import { type GuideTarget, QuestGuide } from './QuestGuide';
 import { QuestBook } from './Quests';
 import type { CastFile, QuestsFile, WorldFile } from './StorySpec';
 import { type ClockFile, type WeatherFile, hoursUntil } from './Sky';
@@ -42,6 +43,20 @@ interface NpcRt {
   wait: number;
 }
 
+/** Distance between party members along the leader's footsteps (m). */
+const FOLLOW_GAP = 1.15;
+
+/**
+ * Turns a sprite toward a direction, keeping its current axis until the other one clearly wins: walking
+ * diagonally no longer flips the sprite between two facings every frame.
+ */
+function faceToward(a: PixelActor, dx: number, dz: number) {
+  const ax = Math.abs(dx), az = Math.abs(dz);
+  const horizontal = a.facing === 'left' || a.facing === 'right';
+  const useX = horizontal ? ax * 1.3 >= az : ax > az * 1.3;
+  a.facing = useX ? (dx > 0 ? 'right' : 'left') : dz > 0 ? 'down' : 'up';
+}
+
 /** Region fog / light moods (fog colour, near, far). */
 const MOODS: Record<number, [number[], number, number]> = {
   0: [[0.86, 0.84, 0.78, 1], 70, 420],
@@ -68,6 +83,7 @@ export class GameManager extends MonoBehaviour {
   @field(() => Material) shadowMaterial: Material | null = null;
   @field(() => Material) glowSacred: Material | null = null;
   @field(() => Material) sealMaterial: Material | null = null;
+  @field(() => Material) guideMaterial: Material | null = null;
 
   static instance: GameManager | null = null;
 
@@ -86,7 +102,14 @@ export class GameManager extends MonoBehaviour {
   atmo!: Atmosphere;
   private clockShown = '';
   private template: GameObject | null = null;
-  private trail: Vector3[] = [];
+  /** the leader's footsteps: positions and distance walked (followers walk the same line FOLLOW_GAP apart) */
+  private trailX: number[] = [];
+  private trailZ: number[] = [];
+  private trailS: number[] = [];
+  /** the leader's eased velocity (m/s) */
+  private velX = 0;
+  private velZ = 0;
+  private guide: QuestGuide | null = null;
   private npcs: NpcRt[] = [];
   private battleHidden: NpcRt[] = [];
   private chests: Chest[] = [];
@@ -138,6 +161,7 @@ export class GameManager extends MonoBehaviour {
     for (const s of GameObject.findObjectsByType(EnemySpawn, true))
       this.monsters.push({ spawn: s, actor: null, group: [], home: s.transform.position.clone(), respawnAt: 0, stunUntil: 0, wanderTo: null, wait: 0 });
     this.fx = new Fx();
+    this.guide = new QuestGuide(this.guideMaterial);
     this.atmo = new Atmosphere(this.clock, this.weatherData!.json as WeatherFile, this.clock.startHour);
     this.atmo.setFollow(this.player.transform);
     this.quests = new QuestBook(this.questsData!.json as QuestsFile, () => this.state, {
@@ -162,6 +186,10 @@ export class GameManager extends MonoBehaviour {
     const cam = GameObject.find('Main Camera');
     const pe = cam?.getComponents('PostEffect')[0] as unknown as { enabled: boolean } | undefined;
     if (pe) pe.enabled = this.settings.tiltShift;
+    // the diorama camera never sees farther than ~45 m: the default level's 150 m / 4 cascades cost most of the frame
+    const low = this.settings.shadows === 'Low';
+    QualitySettings.shadowDistance = low ? 35 : 60;
+    QualitySettings.shadowCascades = low ? 1 : 2;
   }
 
   // ---------------------------------------------------------------- helpers for scripts
@@ -194,15 +222,13 @@ export class GameManager extends MonoBehaviour {
   syncFollowers() {
     const ids = this.state.party.slice(1).map((m) => m.id);
     for (const f of this.followers.splice(0)) this.despawn(f);
-    const p = this.player.transform.position;
     for (const id of ids) {
       const a = this.spawnActor(id, 'character');
-      a.transform.position = p.clone();
       a.facing = this.player.facing;
       this.followers.push(a);
     }
     this.player.setSheet(this.state.party[0].id, 'character', 32, 40);
-    this.trail = [];
+    this.lineUpFollowers();
   }
 
   /** A line of dialogue (already translated); speaker '' = narration. Names / portraits from Cast.json. */
@@ -263,6 +289,8 @@ export class GameManager extends MonoBehaviour {
     this.mode = m;
     this.player.moving = false;
     for (const f of this.followers) f.moving = false;
+    this.velX = this.velZ = 0;
+    this.rig?.velocity.set(0, 0, 0);
     this.ui.show('#prompt', false);
   }
 
@@ -270,11 +298,9 @@ export class GameManager extends MonoBehaviour {
     const y = World.groundY(x, z);
     this.player.transform.position = new Vector3(x, y, z);
     this.player.facing = facing;
-    this.trail = [];
-    this.followers.forEach((f, i) => {
-      f.transform.position = new Vector3(x + 0.6 * (i + 1) * 0, World.groundY(x, z + 0.9 * (i + 1)), z + 0.9 * (i + 1));
-      f.facing = facing;
-    });
+    this.velX = this.velZ = 0;
+    this.lineUpFollowers();
+    this.guide?.reset();
     this.rig.follow(this.player.transform);
     this.rig.snap();
     this.region = -1;
@@ -468,7 +494,8 @@ export class GameManager extends MonoBehaviour {
 
   // ---------------------------------------------------------------- per frame
   update() {
-    const dt = Math.min(Time.deltaTime, 0.05);
+    // (a 0.05 s clamp slowed every move below 20 fps: steps came out uneven whenever the frame time wobbled)
+    const dt = Math.min(Time.deltaTime, 0.1);
     if (Input.anyKeyDown || Input.getMouseButtonDown(0)) Sfx.unlock();
     Sfx.update();
     // resolve waits
@@ -494,10 +521,14 @@ export class GameManager extends MonoBehaviour {
       this.updateMonsters(dt);
     }
     if (this.mode === 'field' || this.mode === 'event') {
-      this.updateFollowers();
+      this.updateFollowers(dt);
       this.updateNpcs(dt);
       this.updateRegion();
       this.updateHud();
+    }
+    if (this.guide && this.player) {
+      const show = this.mode === 'field' && !this.ui.busy && this.settings.questGuide;
+      this.guide.update(dt, Time.unscaledTime, show, this.player.transform.position, show ? this.guideTarget() : null, this.closedGates());
     }
   }
 
@@ -517,15 +548,31 @@ export class GameManager extends MonoBehaviour {
     if (keyHeld('down')) z += 1;
     const pl = this.player;
     const p = pl.transform.position;
+    // eased velocity: ~0.1 s to full speed, a short glide to a stop (no snapping between 0 and full speed)
+    let wx = 0, wz = 0;
     if (x || z) {
       const len = Math.hypot(x, z);
       const run = Input.getKey('LeftShift') || Input.getKey('RightShift');
-      const sp = (run ? 7.2 : 4.4) * dt;
-      const [nx, nz] = World.slide(p.x, p.z, (x / len) * sp, (z / len) * sp, 0.3);
-      pl.facing = Math.abs(x) > Math.abs(z) ? (x > 0 ? 'right' : 'left') : z > 0 ? 'down' : 'up';
+      const speed = run ? 7.2 : 4.4;
+      wx = (x / len) * speed;
+      wz = (z / len) * speed;
+      faceToward(pl, x, z);
+    }
+    const k = 1 - Math.exp(-(x || z ? 16 : 12) * dt);
+    this.velX += (wx - this.velX) * k;
+    this.velZ += (wz - this.velZ) * k;
+    if (!(x || z) && Math.hypot(this.velX, this.velZ) < 0.15) this.velX = this.velZ = 0;
+    let speedNow = 0;
+    if ((this.velX || this.velZ) && dt > 0) {
+      const [nx, nz] = World.slide(p.x, p.z, this.velX * dt, this.velZ * dt, 0.3);
       const moved = Math.hypot(nx - p.x, nz - p.z);
-      pl.moving = moved > 0.0001;
-      if (pl.moving) {
+      // against a wall: keep only what really moved (no speed stored up while pushing into it)
+      if (moved < Math.hypot(this.velX, this.velZ) * dt * 0.98) {
+        this.velX = (nx - p.x) / dt;
+        this.velZ = (nz - p.z) / dt;
+      }
+      speedNow = moved / dt;
+      if (moved > 0) {
         pl.transform.position = new Vector3(nx, World.groundY(nx, nz), nz);
         this.stepT += moved;
         if (this.stepT > 1.4) {
@@ -533,7 +580,10 @@ export class GameManager extends MonoBehaviour {
           Sfx.play('step');
         }
       }
-    } else pl.moving = false;
+    }
+    pl.moving = speedNow > 0.35;
+    pl.animRate = Math.min(1.7, Math.max(0.55, speedNow / 4.4));
+    this.rig.velocity.set(this.velX, 0, this.velZ);
     // interactions
     this.findInteract();
     if (keyDown('ok') && this.interactTarget) {
@@ -686,26 +736,72 @@ export class GameManager extends MonoBehaviour {
     this.state.data.weather = this.atmo.weather.save();
   }
 
-  private updateFollowers() {
+  /** Restarts the footstep trail with the followers lined up behind the leader (spawn, teleport). */
+  private lineUpFollowers() {
     const p = this.player.transform.position;
-    const last = this.trail[0];
-    if (!last || Math.hypot(last.x - p.x, last.z - p.z) > 0.22) {
-      this.trail.unshift(p.clone());
-      if (this.trail.length > 40) this.trail.length = 40;
-    }
+    const back = ({ down: [0, -1], up: [0, 1], left: [1, 0], right: [-1, 0] } as Record<string, number[]>)[this.player.facing] ?? [0, 1];
+    // the line goes behind the leader when that ground is walkable, else straight down the screen
+    const reach = FOLLOW_GAP * (this.followers.length + 1);
+    const dir = World.walkable(p.x + back[0] * reach, p.z + back[1] * reach, 0.3) ? back : [0, 1];
+    this.trailX.length = this.trailZ.length = this.trailS.length = 0;
+    for (let s = reach; s >= 0; s -= 0.25) this.addCrumb(p.x + dir[0] * s, p.z + dir[1] * s);
     this.followers.forEach((f, i) => {
-      const idx = (i + 1) * 5;
-      const target = this.trail[Math.min(idx, this.trail.length - 1)];
-      if (!target) return;
+      const d = FOLLOW_GAP * (i + 1), x = p.x + dir[0] * d, z = p.z + dir[1] * d;
+      f.transform.position = new Vector3(x, World.groundY(x, z), z);
+      f.facing = this.player.facing;
+      f.moving = false;
+    });
+  }
+
+  private addCrumb(x: number, z: number) {
+    const n = this.trailS.length;
+    const s = n ? this.trailS[n - 1] + Math.hypot(x - this.trailX[n - 1], z - this.trailZ[n - 1]) : 0;
+    this.trailX.push(x);
+    this.trailZ.push(z);
+    this.trailS.push(s);
+    if (n + 1 > 400) {
+      this.trailX.shift();
+      this.trailZ.shift();
+      this.trailS.shift();
+    }
+  }
+
+  /**
+   * Followers walk the leader's own line, FOLLOW_GAP metres apart along it: the point they aim for slides
+   * continuously as the leader moves (no hopping between sparse footprints), and they stop when the leader stops.
+   */
+  private updateFollowers(dt: number) {
+    const p = this.player.transform.position;
+    const n = this.trailS.length;
+    if (!n || Math.hypot(p.x - this.trailX[n - 1], p.z - this.trailZ[n - 1]) >= 0.1) this.addCrumb(p.x, p.z);
+    const last = this.trailS.length - 1;
+    // the trail ends at the leader itself (not at the last footprint): the followers' goal slides continuously
+    const tail = Math.hypot(p.x - this.trailX[last], p.z - this.trailZ[last]);
+    const head = this.trailS[last] + tail;
+    const k = 1 - Math.exp(-25 * dt);
+    let j = last;
+    this.followers.forEach((f, i) => {
+      const want = head - FOLLOW_GAP * (i + 1);
+      if (want < this.trailS[0]) return;
+      let tx: number, tz: number;
+      if (want >= this.trailS[last]) {
+        const t = tail > 0 ? (want - this.trailS[last]) / tail : 0;
+        tx = this.trailX[last] + (p.x - this.trailX[last]) * t;
+        tz = this.trailZ[last] + (p.z - this.trailZ[last]) * t;
+      } else {
+        while (j > 0 && this.trailS[j - 1] > want) j--;
+        const a = Math.max(0, j - 1), s0 = this.trailS[a], s1 = this.trailS[j];
+        const t = s1 > s0 ? (want - s0) / (s1 - s0) : 0;
+        tx = this.trailX[a] + (this.trailX[j] - this.trailX[a]) * t;
+        tz = this.trailZ[a] + (this.trailZ[j] - this.trailZ[a]) * t;
+      }
       const q = f.transform.position;
-      const dx = target.x - q.x, dz = target.z - q.z, d = Math.hypot(dx, dz);
-      if (this.trail.length > idx && d > 0.05) {
-        const k = Math.min(1, (this.player.moving ? 12 : 6) * Time.deltaTime);
-        const nx = q.x + dx * k, nz = q.z + dz * k;
-        f.transform.position = new Vector3(nx, World.groundY(nx, nz), nz);
-        f.moving = d > 0.08;
-        if (d > 0.08) f.facing = Math.abs(dx) > Math.abs(dz) ? (dx > 0 ? 'right' : 'left') : dz > 0 ? 'down' : 'up';
-      } else f.moving = false;
+      const nx = q.x + (tx - q.x) * k, nz = q.z + (tz - q.z) * k;
+      const dx = nx - q.x, dz = nz - q.z, speed = dt > 0 ? Math.hypot(dx, dz) / dt : 0;
+      if (Math.abs(dx) + Math.abs(dz) > 1e-5) f.transform.position = new Vector3(nx, World.groundY(nx, nz), nz);
+      f.moving = speed > 0.35;
+      f.animRate = Math.min(1.7, Math.max(0.55, speed / 4.4));
+      if (f.moving) faceToward(f, dx, dz);
     });
   }
 
@@ -848,6 +944,80 @@ export class GameManager extends MonoBehaviour {
 
   objective(): string {
     return this.quests.stepText('main');
+  }
+
+  /** The quest the guide follows: the one picked in Menu ▸ Quests, else the main quest, else any open one. */
+  trackedQuest(): string | null {
+    const book = this.quests;
+    const open = (id: string | undefined) => !!id && !!book.def(id) && book.step(id) >= 0 && !book.done(id);
+    const t = this.state.data.tracked;
+    if (open(t)) return t!;
+    if (open('main')) return 'main';
+    return Object.keys(this.state.data.quests).find((id) => open(id)) ?? null;
+  }
+
+  /** Where the tracked quest's current step leads (Quests.json `target`), the nearest valid one of a list. */
+  private guideTarget(): GuideTarget | null {
+    const id = this.trackedQuest();
+    if (!id) return null;
+    const step = this.quests.step(id);
+    const spec = this.quests.def(id)!.steps[step]?.target;
+    if (!spec) return null;
+    const p = this.player.transform.position;
+    let best: GuideTarget | null = null, bestD = Infinity;
+    for (const s of Array.isArray(spec) ? spec : [spec]) {
+      const at = this.resolveTarget(s);
+      if (!at) continue;
+      const d = Math.hypot(at[0] - p.x, at[1] - p.z);
+      if (d < bestD) (bestD = d), (best = { x: at[0], z: at[1], key: `${id}:${step}:${s}` });
+    }
+    return best;
+  }
+
+  /** One target of Quests.json (see StorySpec QuestTarget) → world (x, z), null when it no longer applies. */
+  resolveTarget(spec: string): [number, number] | null {
+    const colon = spec.indexOf(':');
+    const kind = spec.slice(0, colon), name = spec.slice(colon + 1);
+    const at = (t: { position: Vector3 }): [number, number] => [t.position.x, t.position.z];
+    switch (kind) {
+      case 'npc': {
+        const n = this.npcs.find((x) => x.npc.npcId === name && x.npc.gameObject.activeSelf);
+        return n ? at(n.actor.transform) : null;
+      }
+      case 'chest': {
+        if (this.state.data.chests.includes(name)) return null;
+        const c = this.chests.find((x) => x.chestId === name);
+        return c ? at(c.transform) : null;
+      }
+      case 'trigger': {
+        const t = this.triggers.find((x) => x.eventId === name);
+        return t ? at(t.transform) : null;
+      }
+      case 'shrine': {
+        const s = this.shrines.find((x) => x.shrineId === name);
+        return s ? at(s.transform) : null;
+      }
+      case 'place':
+        return World.places?.places[name] ?? null;
+      case 'monster': {
+        const p = this.player.transform.position;
+        let best: [number, number] | null = null, bestD = Infinity;
+        for (const m of this.monsters) {
+          if (!m.actor || !m.actor.gameObject.activeSelf || !m.group.includes(name)) continue;
+          const q = m.actor.transform.position, d = Math.hypot(q.x - p.x, q.z - p.z);
+          if (d < bestD) (bestD = d), (best = [q.x, q.z]);
+        }
+        return best;
+      }
+    }
+    return null;
+  }
+
+  /** Closed gates block the guide's path too. */
+  private closedGates(): Blocker[] {
+    const out: Blocker[] = [];
+    for (const g of this.gates) if (g.blocker.active) out.push(g.blocker);
+    return out;
   }
 
   private updateHud() {

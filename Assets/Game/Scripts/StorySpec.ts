@@ -149,7 +149,13 @@ export function compare(a: number, op: string, b: number) {
 
 // ---- data file shapes
 export interface QuestObjective { collect?: string; defeat?: string; count: number }
-export interface QuestStepDef { text: string; objective?: QuestObjective }
+/**
+ * Where a step leads (the quest guide trail): `npc:<npcId>`, `chest:<chestId>` (skipped once opened),
+ * `trigger:<eventId>`, `shrine:<shrineId>`, `place:<Places.json name>`, `monster:<enemyId>` (the nearest
+ * wandering monster whose group has it). A list = the nearest one still valid.
+ */
+export type QuestTarget = string | string[];
+export interface QuestStepDef { text: string; objective?: QuestObjective; target?: QuestTarget }
 export interface QuestDef {
   title: string;
   main?: boolean;

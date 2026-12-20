@@ -288,6 +288,7 @@
             "placesData": "99396634d834922df7561eeb801d8316",
             "glowSacred": "cf4d82a351ee9527f504ac482c2225be",
             "sealMaterial": "d1cad0367ce7fc8b67dfe5e4bbdc3f2d",
+            "guideMaterial": "8e10f3783e993bf5ed8cb1547ef4f81b",
             "quadMesh": "01f4735d116f97194fc7469c0076c73b#mesh:SpriteQuad",
             "groundMesh": "01f4735d116f97194fc7469c0076c73b#mesh:GroundQuad",
             "shadowMaterial": "4d43a2a464c41e73b9cdcd122e96775b",

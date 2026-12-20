@@ -58,7 +58,7 @@ Chuột cũng dùng được trong mọi menu.
 | File | Nội dung |
 |---|---|
 | `Assets/Game/Story/Story.ink` (+ `Village.ink`, `Journey.ink`) | Toàn bộ hội thoại, lựa chọn, cutscene |
-| `Assets/Game/Story/Quests.json` | Flag, nhiệm vụ (bước, mục tiêu, phần thưởng) |
+| `Assets/Game/Story/Quests.json` | Flag, nhiệm vụ (bước, mục tiêu, phần thưởng, `target` = nơi dải sáng chỉ đường dẫn tới) |
 | `Assets/Game/Story/Cast.json` | Người nói (tên hiển thị, chân dung), NPC ẩn / hiện theo điều kiện |
 | `Assets/Game/Story/World.json` | Tên vùng, chướng ngại theo điều kiện, credits |
 | `Assets/Game/Data/Clock.json` | Đồng hồ: tốc độ, giờ bắt đầu, khoảng đêm, giờ thức dậy, các key ánh sáng trong ngày |
@@ -92,6 +92,7 @@ The wind smells of ash.                    // dẫn truyện
 node Tools~/story.mjs            # biên dịch Story.ink → Story.ink.json rồi kiểm tra
 node Tools~/story.mjs --check    # chỉ kiểm tra (exit 1 nếu có lỗi)
 node Tools~/sky-test.mjs         # đồng hồ + thời tiết: quay vòng nửa đêm, blend, seed, lưu / tải
+node Tools~/guide-test.mjs       # dải sáng chỉ đường: mọi target của Quests.json có thật, tới được, đường mượt
 ```
 
 `story.mjs` kiểm tra: lỗi biên dịch ink, mọi tham chiếu (flag, vật phẩm, nhiệm vụ, nhân vật, người nói, cửa hàng,
