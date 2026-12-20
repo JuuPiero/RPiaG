@@ -1,0 +1,26 @@
+{
+  "speakers": {
+    "alden": { "name": "Alden", "portrait": "alden" },
+    "mira": { "name": "Mira", "portrait": "mira" },
+    "kael": { "name": "Kael", "portrait": "kael" },
+    "vivienne": { "name": "Vivienne", "portrait": "vivienne" },
+    "elder": { "name": "Elder Edric", "portrait": "elder" },
+    "hilda": { "name": "Hilda the Shopkeeper", "portrait": "hilda" },
+    "bram": { "name": "Bram the Innkeeper", "portrait": "bram" },
+    "smith": { "name": "Gorm the Smith", "portrait": "smith" },
+    "farmer": { "name": "Tobin the Farmer", "portrait": "farmer" },
+    "guard": { "name": "Sir Roland of the Bridge", "portrait": "guard" },
+    "kid": { "name": "Little Pip", "portrait": "kid" },
+    "girl": { "name": "Little Nell", "portrait": "girl" },
+    "granny": { "name": "Old Agnes", "portrait": "granny" },
+    "traveler": { "name": "The Wandering Minstrel", "portrait": "traveler" },
+    "ranger": { "name": "Wystan the Ranger", "portrait": "ranger" },
+    "warden": { "name": "Morcant, the Ashen Warden" },
+    "alphawolf": { "name": "Grimfang" }
+  },
+  "npcs": {
+    "mira_npc": { "hideWhen": "member:mira" },
+    "kael_npc": { "hideWhen": "member:kael" },
+    "vivienne_npc": { "hideWhen": "member:vivienne" }
+  }
+}

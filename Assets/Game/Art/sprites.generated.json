@@ -1,0 +1,30 @@
+{
+  "characters": {
+    "alden": "5d6b6cce760ae0f166f2830395fbe45e",
+    "mira": "80532b75aba7690bde3834eb53ea0923",
+    "kael": "f8a06ac51dfd4b97cd96b03ffb5eafeb",
+    "vivienne": "758f0950450181e430efc6ee37aa306b",
+    "elder": "a3307b1834b1c8b9a9d3870f03f485ba",
+    "hilda": "57c05c76f4690b9e89cad4cb30802ce9",
+    "bram": "459d6f78c157b48df9598a370d63d230",
+    "smith": "2377769cab04af5cf0f2725b55448469",
+    "farmer": "de8f09b438877253db9214dd4c9c9f61",
+    "guard": "245db77df157ade238ccfd86fc84de38",
+    "kid": "a2fbe7ff9a2d3024c41a9132648d4b41",
+    "girl": "cc94da382bd790a7138ca133f36f6f40",
+    "granny": "a26e20c7c6b66303e492b3d0f43b1e79",
+    "traveler": "fb44992f53d2db0ddd2fd210dd94ad1c",
+    "ranger": "54345b52afda4d23e3d9c59793350316"
+  },
+  "monsters": {
+    "dewslime": "faca054c0153a51a2d708eb7a6088ede",
+    "emberslime": "ad588879719536a829b4853fbd9942a6",
+    "ashcap": "b9242e815fc33ab16ddfad8492f272b6",
+    "thornwolf": "1891b0d9f102ab664595870aea51c215",
+    "alphawolf": "d0938a6496c46cbc9fd68f12cd5d3c31",
+    "shadebat": "1fe19f9a824b47226895b3afae731bca",
+    "wisp": "a27b5de5005f6b6b5f209f768a42136b",
+    "sentinel": "2b91f645678c6874159819d7191b14a5",
+    "warden": "36f04351a2be849d8564ffb6b0d493ca"
+  }
+}

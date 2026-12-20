@@ -1,0 +1,13 @@
+{
+  "version": 1,
+  "type": "Material",
+  "data": {
+    "shader": "7cc75007257f7bfc708407f9134a862c",
+    "properties": {
+      "_Center": 0.42,
+      "_Band": 0.16,
+      "_Blur": 3.2,
+      "_Warmth": 0.1
+    }
+  }
+}

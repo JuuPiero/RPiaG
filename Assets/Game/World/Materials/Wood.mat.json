@@ -1,0 +1,19 @@
+{
+  "version": 1,
+  "type": "Material",
+  "data": {
+    "shader": "6ded7e0dc11139d712129fa639aea9fa",
+    "properties": {
+      "_Color": [
+        0.58,
+        0.4,
+        0.25,
+        1
+      ],
+      "_Ramp": "e3150ca14b7a86f88f1a50c2a89f9f52",
+      "_PaintTex": "a28fe7f6f1cb49ebb5ebdc2e4d8cc9a9",
+      "_PaintAmount": 0.18,
+      "_PaintScale": 1.2
+    }
+  }
+}

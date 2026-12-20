@@ -1,0 +1,834 @@
+// The game: title screen, exploration (player, followers, NPCs, chests, shrines, wandering monsters, story
+// triggers), menus and battles. The story itself is data (Story/*.ink, Quests.json, Cast.json, World.json) played by
+// StoryRunner; quests are tracked by QuestBook; menus live in Menus.ts.
+import { Color, GameObject, Input, JsonAsset, Material, MonoBehaviour, RenderSettings, Time, Vector3, destroy, field, instantiate } from '@pia/core';
+import { UIDocument } from 'com.pia.ui-toolkit';
+import { Sfx } from './Audio';
+import { Battle, type BattleResult } from './Battle';
+import { CameraRig } from './CameraRig';
+import { CHESTS, ENCOUNTERS, ENEMIES, HEROES, ITEMS, REGION_MUSIC } from './Data';
+import { Chest, EnemySpawn, EventTrigger, Gate, Npc, SavePoint } from './Entities';
+import { Fx } from './Fx';
+import { Menus } from './Menus';
+import { PixelActor } from './PixelActor';
+import { GameState, type Settings, statsOf } from './State';
+import { QuestBook } from './Quests';
+import type { CastFile, QuestsFile, WorldFile } from './StorySpec';
+import { StoryRunner } from './StoryRunner';
+import { Ui, keyDown, keyHeld } from './Ui';
+import { type Blocker, type PlacesData, World } from './World';
+
+type Mode = 'boot' | 'title' | 'field' | 'event' | 'menu' | 'battle';
+
+interface FieldMonster {
+  spawn: EnemySpawn;
+  actor: PixelActor | null;
+  group: string[];
+  home: Vector3;
+  respawnAt: number;
+  stunUntil: number;
+  wanderTo: Vector3 | null;
+  wait: number;
+}
+
+interface NpcRt {
+  npc: Npc;
+  actor: PixelActor;
+  home: Vector3;
+  blocker: Blocker;
+  target: Vector3 | null;
+  wait: number;
+}
+
+/** Region fog / light moods (fog colour, near, far). */
+const MOODS: Record<number, [number[], number, number]> = {
+  0: [[0.86, 0.84, 0.78, 1], 70, 420],
+  1: [[0.9, 0.84, 0.74, 1], 80, 430],
+  2: [[0.84, 0.86, 0.82, 1], 70, 400],
+  3: [[0.86, 0.85, 0.78, 1], 70, 420],
+  4: [[0.5, 0.6, 0.5, 1], 30, 170],
+  5: [[0.62, 0.58, 0.56, 1], 30, 200],
+  6: [[0.5, 0.42, 0.42, 1], 22, 150],
+};
+
+export class GameManager extends MonoBehaviour {
+  @field(JsonAsset) walkData: JsonAsset | null = null;
+  @field(JsonAsset) placesData: JsonAsset | null = null;
+  @field({ type: JsonAsset, header: 'Story data' }) storyInk: JsonAsset | null = null;
+  @field(JsonAsset) questsData: JsonAsset | null = null;
+  @field(JsonAsset) castData: JsonAsset | null = null;
+  @field(JsonAsset) worldData: JsonAsset | null = null;
+  @field([() => Material]) spriteMaterials: Material[] = [];
+  quadMesh = '';
+  groundMesh = '';
+  @field(() => Material) shadowMaterial: Material | null = null;
+  @field(() => Material) glowSacred: Material | null = null;
+  @field(() => Material) sealMaterial: Material | null = null;
+
+  static instance: GameManager | null = null;
+
+  mode: Mode = 'boot';
+  state = new GameState();
+  settings: Settings = GameState.loadSettings();
+  ui!: Ui;
+  rig!: CameraRig;
+  player!: PixelActor;
+  followers: PixelActor[] = [];
+  story!: StoryRunner;
+  quests!: QuestBook;
+  fx!: Fx;
+  menus!: Menus;
+  private template: GameObject | null = null;
+  private trail: Vector3[] = [];
+  private npcs: NpcRt[] = [];
+  private battleHidden: NpcRt[] = [];
+  private chests: Chest[] = [];
+  private shrines: SavePoint[] = [];
+  private triggers: EventTrigger[] = [];
+  private gates: { gate: Gate; blocker: Blocker }[] = [];
+  private monsters: FieldMonster[] = [];
+  private region = -1;
+  private waits: { until: number; resolve: () => void }[] = [];
+  private stepT = 0;
+  private lastShrine: SavePoint | null = null;
+  private titleT = 0;
+  private firedTriggers = new Set<string>();
+  private interactTarget: { kind: 'npc' | 'chest' | 'shrine'; obj: NpcRt | Chest | SavePoint } | null = null;
+
+  awake() {
+    GameManager.instance = this;
+    // sheet id = the material's name after "Sprite_" (an untyped empty string[] field isn't serialized)
+    for (const m of this.spriteMaterials) {
+      const id = m?.name?.replace(/^Sprite_/, '');
+      if (id) PixelActor.materials.set(id, m);
+    }
+  }
+
+  start() {
+    const doc = GameObject.find('UI')?.getComponent(UIDocument);
+    this.ui = new Ui(doc!);
+    this.rig = GameObject.find('Main Camera')!.getComponent(CameraRig)!;
+    this.player = GameObject.find('Player')!.getComponent(PixelActor)!;
+    this.template = GameObject.find('Characters/Actor Template') ?? null;
+    if (!this.template) {
+      for (const a of GameObject.findObjectsByType(PixelActor, true)) if (a.gameObject.name === 'Actor Template') this.template = a.gameObject;
+    }
+    World.load(this.walkData!.json, this.placesData!.json as PlacesData);
+    for (const n of GameObject.findObjectsByType(Npc, true)) {
+      const actor = n.getComponent(PixelActor)!;
+      const p = n.transform.position.clone();
+      this.npcs.push({ npc: n, actor, home: p, blocker: World.addBlocker(p.x, p.z, 0.45), target: null, wait: 1 + Math.random() * 3 });
+    }
+    this.chests = GameObject.findObjectsByType(Chest, true);
+    this.shrines = GameObject.findObjectsByType(SavePoint, true);
+    this.triggers = GameObject.findObjectsByType(EventTrigger, true);
+    for (const g of GameObject.findObjectsByType(Gate, true)) {
+      const p = g.transform.position;
+      this.gates.push({ gate: g, blocker: World.addBlocker(p.x, p.z, g.radius) });
+    }
+    for (const s of GameObject.findObjectsByType(EnemySpawn, true))
+      this.monsters.push({ spawn: s, actor: null, group: [], home: s.transform.position.clone(), respawnAt: 0, stunUntil: 0, wanderTo: null, wait: 0 });
+    this.fx = new Fx();
+    this.quests = new QuestBook(this.questsData!.json as QuestsFile, () => this.state, {
+      toast: (h) => this.ui.toast(h),
+      give: (item, n) => this.give(item, n),
+      tr: (t) => this.story.tr(t),
+    });
+    this.story = new StoryRunner(this, this.storyInk!.json, this.castData!.json as CastFile, this.worldData!.json as WorldFile, this.quests);
+    this.menus = new Menus(this);
+    this.applySettings();
+    void this.boot();
+  }
+
+  private async boot() {
+    await this.ui.ready;
+    await this.title();
+  }
+
+  applySettings() {
+    Sfx.setVolumes(this.settings.music * 0.7, this.settings.sfx);
+    this.ui.textSpeed = this.settings.textSpeed;
+    const cam = GameObject.find('Main Camera');
+    const pe = cam?.getComponents('PostEffect')[0] as unknown as { enabled: boolean } | undefined;
+    if (pe) pe.enabled = this.settings.tiltShift;
+  }
+
+  // ---------------------------------------------------------------- helpers for scripts
+  wait(seconds: number): Promise<void> {
+    return new Promise((resolve) => this.waits.push({ until: Time.unscaledTime + seconds, resolve }));
+  }
+
+  spawnActor(sheet: string, layout: 'character' | 'monster', size = 40): PixelActor {
+    const go = instantiate(this.template!);
+    go.name = `Actor ${sheet}`;
+    go.setActive(true);
+    const a = go.getComponent(PixelActor)!;
+    a.setSheet(sheet, layout, layout === 'monster' ? size : 32, layout === 'monster' ? size : 40);
+    if (layout === 'monster') {
+      const k = size / 40;
+      a.setBlobScale(0.9 * k * (size > 60 ? 1.4 : 1), 0.55 * k);
+    }
+    return a;
+  }
+
+  despawn(a: PixelActor) {
+    destroy(a.gameObject);
+  }
+
+  partyActors(): PixelActor[] {
+    return [this.player, ...this.followers];
+  }
+
+  /** Recreates the follower actors to match the party. */
+  syncFollowers() {
+    const ids = this.state.party.slice(1).map((m) => m.id);
+    for (const f of this.followers.splice(0)) this.despawn(f);
+    const p = this.player.transform.position;
+    for (const id of ids) {
+      const a = this.spawnActor(id, 'character');
+      a.transform.position = p.clone();
+      a.facing = this.player.facing;
+      this.followers.push(a);
+    }
+    this.player.setSheet(this.state.party[0].id, 'character', 32, 40);
+    this.trail = [];
+  }
+
+  /** A line of dialogue (already translated); speaker '' = narration. Names / portraits from Cast.json. */
+  say(id: string, text: string) {
+    return this.ui.say(id ? this.story.speakerName(id) : '', id ? this.story.portrait(id) : null, text);
+  }
+
+  npcActor(id: string): PixelActor | null {
+    return this.npcs.find((n) => n.npc.npcId === id)?.actor ?? null;
+  }
+
+  removeNpc(id: string) {
+    const n = this.npcs.find((x) => x.npc.npcId === id);
+    if (!n) return;
+    n.blocker.active = false;
+    n.npc.gameObject.setActive(false);
+  }
+
+  /** A hero joins: the NPC version disappears, a follower appears. */
+  join(id: string) {
+    this.state.addMember(id);
+    this.removeNpc(`${id}_npc`);
+    this.syncFollowers();
+    Sfx.play('levelup');
+    this.ui.toast(`<b>${HEROES[id].name}</b> joins the party!`);
+  }
+
+  give(id: string, n = 1, silent = false) {
+    this.state.give(id, n);
+    this.quests.refresh();
+    if (!silent) this.ui.toast(`Received <b>${this.menus.itemName(id)}</b>${n > 1 ? ` ×${n}` : ''}`);
+  }
+
+  /** Walks an actor to (x, z) at `speed` m/s (cutscenes). */
+  async walk(a: PixelActor, x: number, z: number, speed = 3) {
+    const p0 = a.transform.position.clone();
+    const dx = x - p0.x, dz = z - p0.z, len = Math.hypot(dx, dz);
+    if (len < 0.01) return;
+    a.facing = Math.abs(dx) > Math.abs(dz) ? (dx > 0 ? 'right' : 'left') : dz > 0 ? 'down' : 'up';
+    a.moving = true;
+    const t0 = Time.unscaledTime, dur = len / speed;
+    for (;;) {
+      const t = Math.min(1, (Time.unscaledTime - t0) / dur);
+      const px = p0.x + dx * t, pz = p0.z + dz * t;
+      a.transform.position = new Vector3(px, World.groundY(px, pz), pz);
+      if (t >= 1) break;
+      await this.wait(0);
+    }
+    a.moving = false;
+  }
+
+  face(a: PixelActor, b: PixelActor) {
+    const d = b.transform.position.sub(a.transform.position);
+    a.facing = Math.abs(d.x) > Math.abs(d.z) ? (d.x > 0 ? 'right' : 'left') : d.z > 0 ? 'down' : 'up';
+  }
+
+  setMode(m: Mode) {
+    this.mode = m;
+    this.player.moving = false;
+    for (const f of this.followers) f.moving = false;
+    this.ui.show('#prompt', false);
+  }
+
+  teleport(x: number, z: number, facing = 'down') {
+    const y = World.groundY(x, z);
+    this.player.transform.position = new Vector3(x, y, z);
+    this.player.facing = facing;
+    this.trail = [];
+    this.followers.forEach((f, i) => {
+      f.transform.position = new Vector3(x + 0.6 * (i + 1) * 0, World.groundY(x, z + 0.9 * (i + 1)), z + 0.9 * (i + 1));
+      f.facing = facing;
+    });
+    this.rig.follow(this.player.transform);
+    this.rig.snap();
+    this.region = -1;
+  }
+
+  // ---------------------------------------------------------------- title + new game / load
+  async title() {
+    this.setMode('title');
+    this.ui.closeAll();
+    this.ui.show('#hud', false);
+    this.ui.show('#battle', false);
+    this.ui.show('#ending', false);
+    this.player.gameObject.setActive(false);
+    this.fx.setAmbient(null, 'none');
+    for (const f of this.followers.splice(0)) this.despawn(f);
+    for (const m of this.monsters) this.hideMonster(m);
+    Sfx.music('title');
+    this.titleT = 0;
+    this.ui.show('#title', true);
+    void this.ui.fade(0, 1.2);
+    for (;;) {
+      const last = GameState.lastSlot();
+      const i = await this.ui.list({
+        items: [{ label: 'New Journey' }, { label: 'Continue', disabled: last < 0 }, { label: 'Load Game', disabled: last < 0 }, { label: 'Settings' }],
+        x: 0, y: 0, cancel: false, parent: this.ui.q('.title-menu'), index: last >= 0 ? 1 : 0,
+      });
+      if (i === 0) return this.newGame();
+      if (i === 1) return this.loadGame(last);
+      if (i === 2) {
+        const slot = await this.menus.slotList('Load Game', false);
+        if (slot > 0) return this.loadGame(slot);
+      }
+      if (i === 3) await this.menus.settingsMenu(640, 380);
+    }
+  }
+
+  private async enterWorld() {
+    this.ui.show('#title', false);
+    this.player.gameObject.setActive(true);
+    this.syncFollowers();
+    this.applyWorldState();
+    this.ui.show('#hud', true);
+    this.ui.invalidateHud();
+  }
+
+  async newGame() {
+    Sfx.play('confirm');
+    await this.ui.fade(1, 0.8);
+    this.state = new GameState();
+    this.firedTriggers.clear();
+    const [sx, sz] = World.places!.start;
+    await this.enterWorld();
+    this.teleport(sx, sz, 'down');
+    this.setMode('event');
+    await this.story.run('intro');
+    this.setMode('field');
+  }
+
+  async loadGame(slot: number) {
+    const s = GameState.load(slot);
+    if (!s) return;
+    Sfx.play('confirm');
+    await this.ui.fade(1, 0.6);
+    this.state = s;
+    this.firedTriggers.clear();
+    await this.enterWorld();
+    this.teleport(s.data.pos[0], s.data.pos[1], s.data.facing);
+    await this.wait(0.3);
+    await this.ui.fade(0, 0.6);
+    this.ui.toast('Journey loaded.');
+    this.setMode('field');
+  }
+
+  /** Chests, gates, NPCs that left, the lantern: from the state. */
+  applyWorldState() {
+    for (const c of this.chests) this.setChestOpen(c, this.state.data.chests.includes(c.chestId));
+    for (const g of this.gates) {
+      const open = this.state.flag(g.gate.flag) > 0;
+      g.blocker.active = !open;
+      g.gate.gameObject.setActive(!open);
+    }
+    for (const n of this.npcs) {
+      const id = n.npc.npcId;
+      const gone = this.story.npcHidden(id);
+      n.npc.gameObject.setActive(!gone);
+      n.blocker.active = !gone;
+      if (!gone) {
+        n.actor.transform.position = n.home.clone();
+        n.blocker.x = n.home.x;
+        n.blocker.z = n.home.z;
+      }
+    }
+    this.setLanternLit(this.state.flag('ending') > 0);
+    this.story.refreshBlockers();
+    for (const m of this.monsters) {
+      this.hideMonster(m);
+      m.respawnAt = 0;
+    }
+  }
+
+  setChestOpen(c: Chest, open: boolean) {
+    const t = c.transform;
+    t.find('lidClosed')?.gameObject.setActive(!open);
+    t.find('lidOpen')?.gameObject.setActive(open);
+  }
+
+  setLanternLit(lit: boolean) {
+    this.glowSacred?.setColor('_Color', lit ? [5, 3.2, 1.3, 1] : [1.2, 0.75, 0.35, 1]);
+  }
+
+  // ---------------------------------------------------------------- battles
+  async battle(group: string[], opts: { boss?: boolean; noEscape?: boolean; music?: string; intro?: string; noGameOver?: boolean } = {}): Promise<BattleResult> {
+    const prevMode = this.mode;
+    this.setMode('battle');
+    this.ui.show('#prompt', false);
+    for (const m of this.monsters) if (m.actor) m.actor.gameObject.setActive(false);
+    // villagers standing on the battlefield step out of it for the fight
+    const here = this.player.transform.position;
+    this.battleHidden = this.npcs.filter((n) => n.actor.gameObject.activeSelf && Math.hypot(n.actor.transform.position.x - here.x, n.actor.transform.position.z - here.z) < 11);
+    for (const n of this.battleHidden) n.actor.gameObject.setActive(false);
+    const snapshot = JSON.stringify(this.state.data);
+    Sfx.play('encounter');
+    this.rig.shake(0.3);
+    const center = this.player.transform.position.clone();
+    for (;;) {
+      const b = new Battle(this, group, opts);
+      const result = await b.run(center);
+      if (result !== 'lose') {
+        this.afterBattle();
+        await this.ui.fade(0, 0.4);
+        this.mode = prevMode === 'battle' ? 'field' : prevMode;
+        return result;
+      }
+      // defeat: retry or go back to the last shrine
+      this.ui.show('#hud', false);
+      Sfx.music('');
+      await this.ui.fade(0.75, 0.6);
+      const i = await this.ui.list({ title: 'The party has fallen...', items: [{ label: 'Retry the battle' }, { label: 'Return to the last shrine' }], x: 640, y: 360, anchor: 'c', cancel: false, width: 340 });
+      this.state = new GameState(JSON.parse(snapshot));
+      if (i === 0) {
+        await this.ui.fade(1, 0.3);
+        await this.ui.fade(0, 0.3);
+        continue;
+      }
+      this.afterBattle();
+      const s = this.shrines.find((x) => x.shrineId === this.state.data.shrine) ?? this.shrines[0];
+      this.state.healAll();
+      this.state.data.gold = Math.floor(this.state.data.gold * 0.8);
+      const p = s.transform.position;
+      this.teleport(p.x, p.z + 2.2, 'down');
+      await this.ui.fade(0, 0.6);
+      this.ui.toast('The party wakes beside the shrine. (Lost 20% of your gold)');
+      this.mode = 'field';
+      return 'lose';
+    }
+  }
+
+  private afterBattle() {
+    this.ui.show('#hud', true);
+    this.ui.invalidateHud();
+    this.rig.follow(this.player.transform);
+    for (const m of this.monsters) if (m.actor) m.actor.gameObject.setActive(true);
+    for (const n of this.battleHidden) n.actor.gameObject.setActive(true);
+    this.battleHidden = [];
+    this.region = -1;
+  }
+
+  // ---------------------------------------------------------------- per frame
+  update() {
+    const dt = Math.min(Time.deltaTime, 0.05);
+    if (Input.anyKeyDown || Input.getMouseButtonDown(0)) Sfx.unlock();
+    Sfx.update();
+    // resolve waits
+    if (this.waits.length) {
+      const now = Time.unscaledTime;
+      const due = this.waits.filter((w) => w.until <= now);
+      if (due.length) {
+        this.waits = this.waits.filter((w) => w.until > now);
+        for (const w of due) w.resolve();
+      }
+    }
+    if (!this.ui?.layer) return;
+    this.ui.update();
+    this.fx.update();
+    if (this.mode === 'title') this.titleCamera(dt);
+    if (this.mode === 'field' || this.mode === 'event') this.state.data.playTime += dt;
+    if (this.mode === 'field') {
+      if (!this.ui.busy) this.fieldInput(dt);
+      this.updateMonsters(dt);
+    }
+    if (this.mode === 'field' || this.mode === 'event') {
+      this.updateFollowers();
+      this.updateNpcs(dt);
+      this.updateRegion();
+      this.updateHud();
+    }
+  }
+
+  private titleCamera(dt: number) {
+    this.titleT += dt;
+    const [lx, lz] = World.place('lantern');
+    const a = this.titleT * 0.05;
+    const p = new Vector3(lx + Math.sin(a) * 6, World.groundY(lx, lz) + 2, lz - 6 + Math.cos(a) * 4);
+    this.rig.frame(p, 30, 24);
+  }
+
+  private fieldInput(dt: number) {
+    let x = 0, z = 0;
+    if (keyHeld('left')) x -= 1;
+    if (keyHeld('right')) x += 1;
+    if (keyHeld('up')) z -= 1;
+    if (keyHeld('down')) z += 1;
+    const pl = this.player;
+    const p = pl.transform.position;
+    if (x || z) {
+      const len = Math.hypot(x, z);
+      const run = Input.getKey('LeftShift') || Input.getKey('RightShift');
+      const sp = (run ? 7.2 : 4.4) * dt;
+      const [nx, nz] = World.slide(p.x, p.z, (x / len) * sp, (z / len) * sp, 0.3);
+      pl.facing = Math.abs(x) > Math.abs(z) ? (x > 0 ? 'right' : 'left') : z > 0 ? 'down' : 'up';
+      const moved = Math.hypot(nx - p.x, nz - p.z);
+      pl.moving = moved > 0.0001;
+      if (pl.moving) {
+        pl.transform.position = new Vector3(nx, World.groundY(nx, nz), nz);
+        this.stepT += moved;
+        if (this.stepT > 1.4) {
+          this.stepT = 0;
+          Sfx.play('step');
+        }
+      }
+    } else pl.moving = false;
+    // interactions
+    this.findInteract();
+    if (keyDown('ok') && this.interactTarget) {
+      const t = this.interactTarget;
+      this.interactTarget = null;
+      void this.runEvent(() => this.interact(t.kind, t.obj));
+      return;
+    }
+    if (keyDown('back') || Input.getKeyDown('Tab')) {
+      void this.openMenu();
+      return;
+    }
+    // story triggers
+    for (const t of this.triggers) {
+      const tp = t.transform.position, pp = pl.transform.position;
+      const d = Math.hypot(tp.x - pp.x, tp.z - pp.z);
+      if (d < t.radius) {
+        if (this.firedTriggers.has(t.eventId)) continue;
+        this.firedTriggers.add(t.eventId);
+        void this.runEvent(() => this.story.run(`trigger_${t.eventId}`));
+        return;
+      } else if (d > t.radius + 3) this.firedTriggers.delete(t.eventId);
+    }
+  }
+
+  /** Runs an event script with the field paused. */
+  async runEvent(fn: () => Promise<unknown>) {
+    this.setMode('event');
+    try {
+      await fn();
+    } catch (e) {
+      console.error(e);
+    }
+    this.ui.closeAll();
+    if (this.mode === 'event') this.mode = 'field';
+    if (this.mode === 'battle') this.mode = 'field';
+    this.ui.invalidateHud();
+  }
+
+  private async openMenu() {
+    this.setMode('menu');
+    Sfx.play('confirm');
+    const toTitle = await this.menus.pauseMenu();
+    this.ui.closeAll();
+    if (toTitle) {
+      await this.ui.fade(1, 0.6);
+      void this.title();
+      return;
+    }
+    this.mode = 'field';
+    this.ui.invalidateHud();
+  }
+
+  private findInteract() {
+    const p = this.player.transform.position;
+    const f = { down: [0, 1], up: [0, -1], left: [-1, 0], right: [1, 0] }[this.player.facing as 'down'] ?? [0, 1];
+    const probe = (x: number, z: number, r: number) => {
+      const dx = x - p.x, dz = z - p.z, d = Math.hypot(dx, dz);
+      if (d > r) return Infinity;
+      const facing = d < 0.01 ? 1 : (dx * f[0] + dz * f[1]) / d;
+      return facing < -0.2 ? Infinity : d - facing * 0.5;
+    };
+    let best = Infinity;
+    let t: typeof this.interactTarget = null;
+    for (const n of this.npcs) {
+      if (!n.npc.gameObject.activeSelf) continue;
+      const q = n.actor.transform.position, s = probe(q.x, q.z, 1.9);
+      if (s < best) (best = s), (t = { kind: 'npc', obj: n });
+    }
+    for (const c of this.chests) {
+      if (this.state.data.chests.includes(c.chestId)) continue;
+      const q = c.transform.position, s = probe(q.x, q.z, 1.8);
+      if (s < best) (best = s), (t = { kind: 'chest', obj: c });
+    }
+    for (const sp of this.shrines) {
+      const q = sp.transform.position, s = probe(q.x, q.z, 2.3);
+      if (s < best) (best = s), (t = { kind: 'shrine', obj: sp });
+    }
+    this.interactTarget = t;
+    const pr = this.ui.q('#prompt');
+    pr.classList.toggle('hidden', !t);
+    if (t) (pr.querySelector('.prompt-text') as HTMLElement).textContent = t.kind === 'npc' ? 'Talk' : t.kind === 'chest' ? 'Open' : 'Shrine: Save / Rest';
+  }
+
+  private async interact(kind: 'npc' | 'chest' | 'shrine', obj: NpcRt | Chest | SavePoint) {
+    this.ui.show('#prompt', false);
+    if (kind === 'npc') {
+      const n = obj as NpcRt;
+      this.face(n.actor, this.player);
+      this.face(this.player, n.actor);
+      n.target = null;
+      n.actor.moving = false;
+      await this.story.run(`npc_${n.npc.npcId}`);
+    } else if (kind === 'chest') {
+      await this.openChest(obj as Chest);
+    } else {
+      const s = obj as SavePoint;
+      this.lastShrine = s;
+      this.state.data.shrine = s.shrineId;
+      this.state.healAll();
+      Sfx.play('save');
+      this.ui.toast('The lantern light warms the party. <b>HP / SP fully restored.</b>');
+      const i = await this.ui.list({ title: s.label, items: [{ label: 'Save Journey' }, { label: 'Rest (monsters return)' }, { label: 'Leave' }], x: 640, y: 380, anchor: 'c', width: 360 });
+      if (i === 0) await this.menus.saveMenu();
+      if (i === 1) {
+        await this.ui.fade(1, 0.5);
+        for (const m of this.monsters) {
+          this.hideMonster(m);
+          m.respawnAt = 0;
+        }
+        await this.wait(0.4);
+        await this.ui.fade(0, 0.5);
+      }
+    }
+  }
+
+  /** Opens a chest: its content (Data.ts CHESTS), then the story's reaction (ink knot found(item)). */
+  private async openChest(c: Chest) {
+    const st = this.state;
+    if (st.data.chests.includes(c.chestId)) return;
+    st.data.chests.push(c.chestId);
+    Sfx.play('chest');
+    this.setChestOpen(c, true);
+    this.fx.burst(c.transform.position.add(new Vector3(0, 0.6, 0)), 'sparkle');
+    await this.wait(0.35);
+    const [id, n] = (CHESTS[c.chestId] ?? 'gold:10').split(':');
+    if (id === 'gold') {
+      st.data.gold += Number(n);
+      Sfx.play('coin');
+      this.ui.toast(`The chest holds <b>${n} gold</b>`);
+      return;
+    }
+    this.give(id, Number(n ?? 1));
+    await this.story.run('found', id);
+    const kind = ITEMS[id]?.kind;
+    if (kind !== 'key' && kind !== 'consumable') await this.say('', `*${ITEMS[id].name}*: ${ITEMS[id].desc} (Equip it from Menu ▸ Equipment)`);
+  }
+
+  /** A monster fell in battle (quest objectives). */
+  onDefeat(enemyId: string) {
+    this.quests.onDefeat(enemyId);
+  }
+
+  /** Writes position into the state (before saving). */
+  capturePosition() {
+    const p = this.player.transform.position;
+    this.state.data.pos = [p.x, p.z];
+    this.state.data.facing = this.player.facing;
+  }
+
+  private updateFollowers() {
+    const p = this.player.transform.position;
+    const last = this.trail[0];
+    if (!last || Math.hypot(last.x - p.x, last.z - p.z) > 0.22) {
+      this.trail.unshift(p.clone());
+      if (this.trail.length > 40) this.trail.length = 40;
+    }
+    this.followers.forEach((f, i) => {
+      const idx = (i + 1) * 5;
+      const target = this.trail[Math.min(idx, this.trail.length - 1)];
+      if (!target) return;
+      const q = f.transform.position;
+      const dx = target.x - q.x, dz = target.z - q.z, d = Math.hypot(dx, dz);
+      if (this.trail.length > idx && d > 0.05) {
+        const k = Math.min(1, (this.player.moving ? 12 : 6) * Time.deltaTime);
+        const nx = q.x + dx * k, nz = q.z + dz * k;
+        f.transform.position = new Vector3(nx, World.groundY(nx, nz), nz);
+        f.moving = d > 0.08;
+        if (d > 0.08) f.facing = Math.abs(dx) > Math.abs(dz) ? (dx > 0 ? 'right' : 'left') : dz > 0 ? 'down' : 'up';
+      } else f.moving = false;
+    });
+  }
+
+  private updateNpcs(dt: number) {
+    const pp = this.player.transform.position;
+    for (const n of this.npcs) {
+      if (!n.npc.gameObject.activeSelf || n.npc.wander <= 0 || this.mode !== 'field') continue;
+      const q = n.actor.transform.position;
+      if (Math.hypot(pp.x - q.x, pp.z - q.z) < 2.5) {
+        n.actor.moving = false;
+        continue;
+      }
+      if (!n.target) {
+        n.wait -= dt;
+        n.actor.moving = false;
+        if (n.wait <= 0) {
+          const a = Math.random() * Math.PI * 2, r = Math.random() * n.npc.wander;
+          n.target = new Vector3(n.home.x + Math.cos(a) * r, 0, n.home.z + Math.sin(a) * r);
+        }
+        continue;
+      }
+      const dx = n.target.x - q.x, dz = n.target.z - q.z, d = Math.hypot(dx, dz);
+      if (d < 0.1) {
+        n.target = null;
+        n.wait = 2 + Math.random() * 4;
+        continue;
+      }
+      const s = Math.min(d, 1.6 * dt);
+      const [nx, nz] = World.slide(q.x, q.z, (dx / d) * s, (dz / d) * s, 0.3, n.blocker);
+      if (nx === q.x && nz === q.z) {
+        n.target = null;
+        n.wait = 1;
+        continue;
+      }
+      n.actor.transform.position = new Vector3(nx, World.groundY(nx, nz), nz);
+      n.actor.moving = true;
+      n.actor.facing = Math.abs(dx) > Math.abs(dz) ? (dx > 0 ? 'right' : 'left') : dz > 0 ? 'down' : 'up';
+      n.blocker.x = nx;
+      n.blocker.z = nz;
+    }
+  }
+
+  // ---------------------------------------------------------------- wandering monsters
+  private hideMonster(m: FieldMonster) {
+    if (m.actor) this.despawn(m.actor);
+    m.actor = null;
+  }
+
+  private updateMonsters(dt: number) {
+    const pp = this.player.transform.position;
+    const now = Time.time;
+    const off = this.settings.encounterRate <= 0;
+    for (const m of this.monsters) {
+      const h = m.home;
+      const far = Math.hypot(h.x - pp.x, h.z - pp.z) > 70;
+      if (!m.actor) {
+        if (off || far || now < m.respawnAt || Math.hypot(h.x - pp.x, h.z - pp.z) < 14) continue;
+        const table = ENCOUNTERS[m.spawn.region];
+        m.group = table[Math.floor(Math.random() * table.length)];
+        const d = ENEMIES[m.group[0]];
+        m.actor = this.spawnActor(d.sheet, 'monster', d.size);
+        m.actor.transform.position = h.clone();
+        m.wanderTo = null;
+        m.wait = Math.random() * 2;
+        continue;
+      }
+      if (off || far) {
+        this.hideMonster(m);
+        continue;
+      }
+      const a = m.actor;
+      const q = a.transform.position;
+      const stunned = now < m.stunUntil;
+      a.tint = stunned ? [0.6, 0.6, 0.8, 1] : [1, 1, 1, 1];
+      if (stunned) continue;
+      const dxp = pp.x - q.x, dzp = pp.z - q.z, dp = Math.hypot(dxp, dzp);
+      if (dp < 1.15) {
+        void this.runEvent(async () => {
+          const res = await this.battle(m.group);
+          if (res === 'win') {
+            this.hideMonster(m);
+            m.respawnAt = Time.time + 150;
+          } else if (res === 'escape') m.stunUntil = Time.time + 6;
+          else {
+            this.hideMonster(m);
+            m.respawnAt = Time.time + 20;
+          }
+        });
+        return;
+      }
+      const chase = dp < 7 * Math.max(0.5, this.settings.encounterRate) && Math.hypot(q.x - h.x, q.z - h.z) < 16;
+      let tx: number, tz: number, speed: number;
+      if (chase) {
+        tx = pp.x;
+        tz = pp.z;
+        speed = 3.6;
+      } else {
+        if (!m.wanderTo) {
+          m.wait -= dt;
+          a.moving = false;
+          if (m.wait > 0) continue;
+          const ang = Math.random() * Math.PI * 2, r = 1 + Math.random() * 5;
+          m.wanderTo = new Vector3(h.x + Math.cos(ang) * r, 0, h.z + Math.sin(ang) * r);
+        }
+        tx = m.wanderTo.x;
+        tz = m.wanderTo.z;
+        speed = 1.3;
+      }
+      const dx = tx - q.x, dz = tz - q.z, d = Math.hypot(dx, dz);
+      if (d < 0.15) {
+        m.wanderTo = null;
+        m.wait = 1 + Math.random() * 3;
+        continue;
+      }
+      const s = Math.min(d, speed * dt);
+      const [nx, nz] = World.slide(q.x, q.z, (dx / d) * s, (dz / d) * s, 0.35);
+      if (nx === q.x && nz === q.z) m.wanderTo = null;
+      a.transform.position = new Vector3(nx, World.groundY(nx, nz), nz);
+      a.moving = true;
+      a.flipX = dx > 0;
+    }
+  }
+
+  // ---------------------------------------------------------------- regions + HUD
+  private updateRegion() {
+    const p = this.player.transform.position;
+    const r = World.region(p.x, p.z);
+    if (r === this.region || r === 0) return;
+    const first = this.region < 0;
+    this.region = r;
+    const name = this.story.regionName(r);
+    if (this.mode === 'field' || first) {
+      if (!first || this.mode === 'field') this.ui.banner(name, this.story.regionKind(r));
+    }
+    Sfx.music(this.state.flag('ending') ? 'ending' : REGION_MUSIC[r] ?? 'field');
+    this.fx.setAmbient(this.player.transform, r === 4 ? 'forest' : r >= 5 ? 'ruins' : r === 1 ? 'village' : 'meadow');
+    const mood = MOODS[r] ?? MOODS[0];
+    RenderSettings.fogColor = new Color(mood[0][0], mood[0][1], mood[0][2], 1);
+    RenderSettings.fogStartDistance = mood[1];
+    RenderSettings.fogEndDistance = mood[2];
+    this.ui.invalidateHud();
+  }
+
+  objective(): string {
+    return this.quests.stepText('main');
+  }
+
+  private updateHud() {
+    const st = this.state;
+    const key = `${this.region}|${st.data.gold}|${this.objective()}|${st.party.map((m) => `${m.id}${m.level}:${m.hp}:${m.sp}:${m.poison}`).join(',')}`;
+    this.ui.hud(key, () => {
+      this.ui.q('#party').innerHTML = st.party
+        .map((m) => {
+          const s = statsOf(m);
+          return `<div class="pm${m.hp <= 0 ? ' ko' : ''}"><i class="pt pt-${m.id}"></i><div class="pm-info"><div class="pm-top"><span class="pm-lv">Lv ${m.level}</span><span class="pm-name">${HEROES[m.id].name}</span>${m.poison ? '<span class="poison">PSN</span>' : ''}</div>
+            <div class="bar hp${m.hp < s.hp * 0.3 ? ' low' : ''}"><i style="width:${(100 * m.hp) / s.hp}%"></i></div><div class="bar sp"><i style="width:${(100 * m.sp) / s.sp}%"></i></div>
+            <div class="pm-nums"><span>HP ${m.hp}/${s.hp}</span><span>SP ${m.sp}/${s.sp}</span></div></div></div>`;
+        })
+        .join('');
+      this.ui.q('#area .area-name').textContent = this.story.regionName(this.region);
+      this.ui.q('#gold .gold-value').textContent = String(st.data.gold);
+      this.ui.q('#objective .obj-text').textContent = this.objective();
+    });
+  }
+}
+
+

@@ -1,0 +1,17 @@
+{
+  "version": 1,
+  "type": "Material",
+  "data": {
+    "shader": "fac79d6e44e4e05f054295a24616d2a4",
+    "properties": {
+      "_MainTex": "8531ffd8ea94e3e90b131893a85cb140",
+      "_Ramp": "67d9b438a254775e8b21fdcbb44e66d0",
+      "_Color": [
+        1.25,
+        0.95,
+        0.55,
+        1
+      ]
+    }
+  }
+}

@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="vi">
+  <head>
+    <meta charset="utf-8" />
+    <link rel="stylesheet" href="Game.css" />
+  </head>
+  <body>
+    <div id="world-tags"></div>
+    <div id="popups"></div>
+
+    <div id="hud" class="hidden">
+      <div id="party"></div>
+      <div id="objective"><div class="obj-label">Objective</div><div class="obj-text"></div></div>
+      <div id="gold"><span class="coin"></span><span class="gold-value">0</span></div>
+      <div id="area"><span class="area-deco">❖</span><span class="area-name"></span></div>
+      <div id="prompt" class="hidden"><span class="key">Space</span><span class="prompt-text">Talk</span></div>
+      <div id="keys">WASD / ←↑↓→ Move · Shift Run · Space Interact · Esc Menu</div>
+    </div>
+
+    <div id="battle" class="hidden">
+      <div id="timeline"><div class="tl-label">Turn</div><div class="tl-list"></div></div>
+      <div id="bparty"></div>
+      <div id="bmsg" class="hidden"></div>
+      <div id="bhelp"></div>
+    </div>
+
+    <div id="layer"></div>
+
+    <div id="dialog" class="hidden">
+      <div class="dlg-portrait"></div>
+      <div class="dlg-body">
+        <div class="dlg-name"></div>
+        <div class="dlg-text"></div>
+      </div>
+      <div class="dlg-next">▼</div>
+    </div>
+
+    <div id="banner" class="hidden"><div class="banner-line"></div><div class="banner-text"></div><div class="banner-sub"></div><div class="banner-line"></div></div>
+    <div id="toasts"></div>
+
+    <div id="title" class="hidden">
+      <div class="title-logo">
+        <div class="title-small">Cloudvale</div>
+        <div class="title-big">The Lantern at Season's End</div>
+        <div class="title-sub">Cloudvale Valley · an HD-2D tale</div>
+      </div>
+      <div class="title-menu"></div>
+      <div class="title-foot">↑↓ Select · Space / Enter Confirm · the mouse works too</div>
+    </div>
+
+    <div id="ending" class="hidden"><div class="ending-scroll"></div></div>
+    <div id="fade"></div>
+
+    <!-- every portrait, referenced here so game builds ship the images -->
+    <div id="portrait-preload">
+      <i class="pt-alden"></i><i class="pt-mira"></i><i class="pt-kael"></i><i class="pt-vivienne"></i><i class="pt-elder"></i><i class="pt-hilda"></i>
+      <i class="pt-bram"></i><i class="pt-smith"></i><i class="pt-farmer"></i><i class="pt-guard"></i><i class="pt-kid"></i><i class="pt-girl"></i>
+      <i class="pt-granny"></i><i class="pt-traveler"></i><i class="pt-ranger"></i>
+    </div>
+  </body>
+</html>

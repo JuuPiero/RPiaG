@@ -1,0 +1,17 @@
+{
+  "version": 1,
+  "type": "Material",
+  "data": {
+    "shader": "builtin:Skybox/Panoramic",
+    "properties": {
+      "_MainTex": "2c9a5c85467f9230faf6f8c22e53f8f3",
+      "_Exposure": 1,
+      "_Tint": [
+        0.5,
+        0.5,
+        0.5,
+        0.5
+      ]
+    }
+  }
+}

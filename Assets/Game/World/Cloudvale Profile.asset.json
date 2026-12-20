@@ -1,0 +1,94 @@
+{
+  "version": 1,
+  "type": "VolumeProfile",
+  "data": {
+    "tonemapping": {
+      "added": true,
+      "active": true,
+      "overrides": [
+        "mode"
+      ],
+      "mode": "ACES"
+    },
+    "bloom": {
+      "added": true,
+      "active": true,
+      "overrides": [
+        "threshold",
+        "intensity",
+        "scatter",
+        "tint",
+        "highQualityFiltering"
+      ],
+      "threshold": 0.95,
+      "intensity": 0.55,
+      "scatter": 0.72,
+      "tint": [
+        1,
+        0.9,
+        0.75,
+        1
+      ],
+      "highQualityFiltering": true
+    },
+    "colorAdjustments": {
+      "added": true,
+      "active": true,
+      "overrides": [
+        "postExposure",
+        "contrast",
+        "saturation"
+      ],
+      "postExposure": 0.25,
+      "contrast": 10,
+      "saturation": 14
+    },
+    "whiteBalance": {
+      "added": true,
+      "active": true,
+      "overrides": [
+        "temperature",
+        "tint"
+      ],
+      "temperature": 12,
+      "tint": 2
+    },
+    "vignette": {
+      "added": true,
+      "active": true,
+      "overrides": [
+        "intensity",
+        "smoothness"
+      ],
+      "intensity": 0.3,
+      "smoothness": 0.45
+    },
+    "shadowsMidtonesHighlights": {
+      "added": true,
+      "active": true,
+      "overrides": [
+        "shadows",
+        "midtones",
+        "highlights"
+      ],
+      "shadows": [
+        0.92,
+        0.95,
+        1.12,
+        1
+      ],
+      "midtones": [
+        1.02,
+        1,
+        0.97,
+        1
+      ],
+      "highlights": [
+        1.06,
+        1,
+        0.9,
+        1
+      ]
+    }
+  }
+}

@@ -1,0 +1,132 @@
+{
+  "version": 2,
+  "name": "Round Tree Dark",
+  "objects": [
+    {
+      "id": "tp150",
+      "name": "Round Tree Dark",
+      "active": true,
+      "tag": "Untagged",
+      "layer": 0,
+      "parent": null,
+      "components": [
+        {
+          "type": "Transform",
+          "data": {
+            "position": [
+              0,
+              0,
+              0
+            ],
+            "rotation": [
+              0,
+              0,
+              0
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "tp151",
+      "name": "Trunk",
+      "active": true,
+      "tag": "Untagged",
+      "layer": 0,
+      "parent": "tp150",
+      "components": [
+        {
+          "type": "Transform",
+          "data": {
+            "position": [
+              0,
+              0,
+              0
+            ],
+            "rotation": [
+              0,
+              0,
+              0
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          }
+        },
+        {
+          "type": "MeshFilter",
+          "enabled": true,
+          "data": {
+            "mesh": "e475bd660a7ea2f36c9c52daaf520dd8#mesh:Trunk"
+          }
+        },
+        {
+          "type": "MeshRenderer",
+          "enabled": true,
+          "data": {
+            "sharedMaterials": [
+              "a7792af21d0550fa4c77aca02a6d1e62"
+            ],
+            "castShadows": true,
+            "receiveShadows": true
+          }
+        }
+      ]
+    },
+    {
+      "id": "tp152",
+      "name": "Crown",
+      "active": true,
+      "tag": "Untagged",
+      "layer": 0,
+      "parent": "tp150",
+      "components": [
+        {
+          "type": "Transform",
+          "data": {
+            "position": [
+              0,
+              0,
+              0
+            ],
+            "rotation": [
+              0,
+              0,
+              0
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          }
+        },
+        {
+          "type": "MeshFilter",
+          "enabled": true,
+          "data": {
+            "mesh": "e475bd660a7ea2f36c9c52daaf520dd8#mesh:Crown"
+          }
+        },
+        {
+          "type": "MeshRenderer",
+          "enabled": true,
+          "data": {
+            "sharedMaterials": [
+              "e5debc05dbfa9500908f73e87775cf48"
+            ],
+            "castShadows": true,
+            "receiveShadows": true
+          }
+        }
+      ]
+    }
+  ]
+}

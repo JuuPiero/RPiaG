@@ -1,0 +1,8 @@
+{
+  "name": "Cloudvale",
+  "dimension": "3d",
+  "version": "0.1.0",
+  "scenes": [
+    "Assets/Game/Scenes/Cloudvale.scene.json"
+  ]
+}

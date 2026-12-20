@@ -1,0 +1,12 @@
+{
+  "version": 1,
+  "type": "Material",
+  "data": {
+    "shader": "46dc61794b29d5d2d822f7a673bb42ef",
+    "properties": {
+      "_NoiseTex": "5a152caf5d1239a8cd6a19606fa16a88",
+      "_Ramp": "e3150ca14b7a86f88f1a50c2a89f9f52",
+      "_Flow": 0.05
+    }
+  }
+}

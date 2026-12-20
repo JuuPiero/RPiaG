@@ -1,0 +1,431 @@
+// Pause menu (status, items, skills, equipment, quests, save, settings), save slots, shops.
+import { Sfx } from './Audio';
+import { HEROES, ITEMS, type ItemDef, SHOPS, type StatKey, xpToNext } from './Data';
+import type { GameManager } from './GameManager';
+import { GameState, type MemberState, SLOT_COUNT, formatTime, skillsOf, statsOf } from './State';
+import { type ListItem, esc } from './Ui';
+import { World } from './World';
+
+const STAT_NAMES: Record<StatKey, string> = { hp: 'HP', sp: 'SP', atk: 'ATK', def: 'DEF', mag: 'MAG', spd: 'SPD' };
+const SLOT_NAMES = { weapon: 'Weapon', armor: 'Armor', accessory: 'Trinket' } as const;
+type Slot = keyof typeof SLOT_NAMES;
+
+export class Menus {
+  constructor(private g: GameManager) {}
+
+  private get st() {
+    return this.g.state;
+  }
+  private get ui() {
+    return this.g.ui;
+  }
+
+  itemName(id: string) {
+    return ITEMS[id]?.name ?? id;
+  }
+
+  private memberCard(m: MemberState, extra = '') {
+    const s = statsOf(m), h = HEROES[m.id];
+    return `<div class="card"><i class="pt pt-${m.id}"></i><div style="flex:1"><div class="card-name">${h.name} <span class="pm-lv">Lv ${m.level}</span></div><div class="card-title">${h.title}</div>
+      <div class="bar hp"><i style="width:${(100 * m.hp) / s.hp}%"></i></div><div class="pm-nums"><span>HP ${m.hp}/${s.hp}</span><span>SP ${m.sp}/${s.sp}</span></div>
+      <div class="bar xp"><i style="width:${(100 * m.xp) / xpToNext(m.level)}%"></i></div><div class="pm-nums"><span>EXP</span><span>${xpToNext(m.level) - m.xp} to next level</span></div>${extra}</div></div>`;
+  }
+
+  private summaryHtml() {
+    const p = this.g.player.transform.position;
+    return `<h3>Party</h3>${this.st.party.map((m) => this.memberCard(m)).join('')}
+      <div class="row" style="margin-top:8px"><span class="gold-line"><span class="coin"></span>${this.st.data.gold} gold</span><span>⌛ ${formatTime(this.st.data.playTime)}</span></div>
+      <div class="dim">${esc(this.g.story.regionName(World.region(p.x, p.z)))}</div>`;
+  }
+
+  /** Returns true when the player chose to go back to the title screen. */
+  async pauseMenu(): Promise<boolean> {
+    let index = 0;
+    for (;;) {
+      const info = this.ui.info(this.summaryHtml(), 300, 70, 520);
+      const i = await this.ui.list({
+        title: 'Menu', x: 40, y: 70, width: 230, index,
+        items: [
+          { label: 'Status' }, { label: 'Items' }, { label: 'Skills' }, { label: 'Equipment' }, { label: 'Quests' },
+          { label: 'Save Journey' }, { label: 'Settings' }, { label: 'Return to Title' }, { label: 'Close' },
+        ],
+      });
+      info.remove();
+      if (i < 0 || i === 8) return false;
+      index = i;
+      if (i === 0) await this.statusMenu();
+      if (i === 1) await this.itemMenu();
+      if (i === 2) await this.skillMenu();
+      if (i === 3) await this.equipMenu();
+      if (i === 4) await this.questMenu();
+      if (i === 5) await this.saveMenu();
+      if (i === 6) await this.settingsMenu(155, 300);
+      if (i === 7) {
+        const c = await this.ui.list({ title: 'Return to title?', items: [{ label: 'No' }, { label: 'Yes (unsaved progress is lost)' }], x: 640, y: 360, anchor: 'c', width: 320 });
+        if (c === 1) return true;
+      }
+    }
+  }
+
+  private async pickMember(title: string, filter: (m: MemberState) => boolean = () => true, x = 300, y = 70): Promise<MemberState | null> {
+    const list = this.st.party;
+    const i = await this.ui.list({
+      title, x, y, width: 300,
+      items: list.map((m) => {
+        const s = statsOf(m);
+        return { label: HEROES[m.id].name, portrait: m.id, right: `HP ${m.hp}/${s.hp}`, disabled: !filter(m) };
+      }),
+    });
+    return i < 0 ? null : list[i];
+  }
+
+  private async statusMenu() {
+    let idx = 0;
+    for (;;) {
+      let info: HTMLElement | null = null;
+      const show = (k: number) => {
+        info?.remove();
+        const m = this.st.party[k];
+        const s = statsOf(m);
+        const eq = (['weapon', 'armor', 'accessory'] as Slot[]).map((sl) => `<div class="row"><span class="dim">${SLOT_NAMES[sl]}</span><span>${m.equip[sl] ? ITEMS[m.equip[sl]].name : '—'}</span></div>`).join('');
+        const stats = (Object.keys(STAT_NAMES) as StatKey[]).map((k2) => `<span>${STAT_NAMES[k2]} <b>${s[k2]}</b></span>`).join('');
+        info = this.ui.info(
+          `${this.memberCard(m)}<div class="stats">${stats}</div><h3 style="margin-top:12px">Equipment</h3>${eq}
+           <h3 style="margin-top:12px">Skills</h3>${skillsOf(m).map((sk) => `<div class="row"><span>${sk.name}</span><span class="dim">${sk.sp} SP</span></div>`).join('')}
+           <div class="dim" style="margin-top:10px">${esc(HEROES[m.id].bio)}</div>`,
+          360, 70, 480,
+        );
+      };
+      const i = await this.ui.list({ title: 'Status', x: 40, y: 70, width: 290, index: idx, items: this.st.party.map((m) => ({ label: HEROES[m.id].name, portrait: m.id })), onMove: show });
+      (info as HTMLElement | null)?.remove();
+      if (i < 0) return;
+      idx = i;
+    }
+  }
+
+  private useOnMember(m: MemberState, it: ItemDef): boolean {
+    const s = statsOf(m);
+    let used = false;
+    if (it.revive && m.hp <= 0) {
+      m.hp = Math.round(s.hp * it.revive);
+      used = true;
+    }
+    if (it.heal && m.hp > 0 && m.hp < s.hp) {
+      m.hp = Math.min(s.hp, m.hp + it.heal);
+      used = true;
+    }
+    if (it.sp && m.hp > 0 && m.sp < s.sp) {
+      m.sp = Math.min(s.sp, m.sp + it.sp);
+      used = true;
+    }
+    if (it.cure && m.poison) {
+      m.poison = 0;
+      used = true;
+    }
+    return used;
+  }
+
+  private async itemMenu() {
+    let idx = 0;
+    for (;;) {
+      const ids = Object.keys(this.st.data.inventory).sort((a, b) => order(ITEMS[a]) - order(ITEMS[b]));
+      if (!ids.length) {
+        this.ui.toast('Your satchel is empty.');
+        return;
+      }
+      const i = await this.ui.list({
+        title: 'Items', x: 40, y: 70, width: 420, index: idx, showDesc: true, rows: 12,
+        items: ids.map((id) => ({ label: ITEMS[id].name, right: `×${this.st.count(id)}`, desc: ITEMS[id].desc, tag: kindTag(ITEMS[id]) })),
+      });
+      if (i < 0) return;
+      idx = i;
+      const it = ITEMS[ids[i]];
+      if (it.kind !== 'consumable' || it.escape) {
+        if (it.kind !== 'consumable') this.ui.toast(it.kind === 'key' ? 'A key item.' : 'Equip it from the Equipment menu.');
+        continue;
+      }
+      if (it.all) {
+        let any = false;
+        for (const m of this.st.party) any = this.useOnMember(m, it) || any;
+        if (any) {
+          this.st.take(it.id);
+          Sfx.play('heal');
+        } else Sfx.play('buzz');
+        continue;
+      }
+      for (;;) {
+        if (!this.st.count(it.id)) break;
+        const m = await this.pickMember(`Use ${it.name} on`, () => true, 480, 70);
+        if (!m) break;
+        if (this.useOnMember(m, it)) {
+          this.st.take(it.id);
+          Sfx.play('heal');
+          this.ui.invalidateHud();
+        } else Sfx.play('buzz');
+      }
+    }
+  }
+
+  private async skillMenu() {
+    const m = await this.pickMember('Skills of', (x) => x.hp > 0, 40, 70);
+    if (!m) return;
+    for (;;) {
+      const skills = skillsOf(m);
+      const i = await this.ui.list({
+        title: `${HEROES[m.id].name} · SP ${m.sp}`, x: 360, y: 70, width: 420, showDesc: true,
+        items: skills.map((sk) => ({ label: sk.name, right: `${sk.sp} SP`, desc: sk.desc + (sk.heal || sk.revive || sk.cure ? ' (usable outside battle)' : ''), disabled: !(sk.heal || sk.revive || sk.cure) || m.sp < sk.sp })),
+      });
+      if (i < 0) return;
+      const sk = skills[i];
+      const targets = sk.target === 'allAllies' ? this.st.party.filter((x) => x.hp > 0) : [];
+      if (!targets.length) {
+        const t = await this.pickMember(`${sk.name} cho`, () => true, 800, 70);
+        if (!t) continue;
+        targets.push(t);
+      }
+      const s = statsOf(m);
+      let any = false;
+      for (const t of targets) {
+        const ts = statsOf(t);
+        if (sk.revive && t.hp <= 0) (t.hp = Math.round(ts.hp * sk.revive)), (any = true);
+        if (sk.heal && t.hp > 0 && t.hp < ts.hp) (t.hp = Math.min(ts.hp, t.hp + Math.round(s.mag * sk.heal * 2.2 + 10))), (any = true);
+        if (sk.cure && t.poison) (t.poison = 0), (any = true);
+      }
+      if (any) {
+        m.sp -= sk.sp;
+        Sfx.play('heal');
+        this.ui.invalidateHud();
+      } else Sfx.play('buzz');
+    }
+  }
+
+  private async equipMenu() {
+    const m = await this.pickMember('Equip', () => true, 40, 70);
+    if (!m) return;
+    let slotIdx = 0;
+    for (;;) {
+      const slots: Slot[] = ['weapon', 'armor', 'accessory'];
+      const info = this.ui.info(this.statsHtml(m, null, null), 820, 70, 300);
+      const si = await this.ui.list({
+        title: HEROES[m.id].name, x: 360, y: 70, width: 430, index: slotIdx,
+        items: slots.map((sl) => ({ label: SLOT_NAMES[sl], right: m.equip[sl] ? ITEMS[m.equip[sl]].name : '—' })),
+      });
+      info.remove();
+      if (si < 0) return;
+      slotIdx = si;
+      const slot = slots[si];
+      const ids = Object.keys(this.st.data.inventory).filter((id) => ITEMS[id]?.kind === slot && (!ITEMS[id].weaponType || ITEMS[id].weaponType === HEROES[m.id].weapon));
+      const options = ['', ...ids];
+      let info2: HTMLElement | null = null;
+      const pick = await this.ui.list({
+        title: SLOT_NAMES[slot], x: 360, y: 230, width: 430, showDesc: true,
+        items: options.map((id) => (id ? { label: ITEMS[id].name, right: `×${this.st.count(id)}`, desc: ITEMS[id].desc } : { label: '(Empty)', desc: 'Remove the equipped item.' })),
+        onMove: (k) => {
+          info2?.remove();
+          info2 = this.ui.info(this.statsHtml(m, slot, options[k]), 820, 70, 300);
+        },
+      });
+      (info2 as HTMLElement | null)?.remove();
+      if (pick < 0) continue;
+      const id = options[pick];
+      if (id === m.equip[slot]) continue;
+      this.st.equip(m, slot, id);
+      Sfx.play('confirm');
+      this.ui.invalidateHud();
+    }
+  }
+
+  private statsHtml(m: MemberState, slot: Slot | null, id: string | null) {
+    const now = statsOf(m);
+    let next = now;
+    if (slot) {
+      const copy: MemberState = { ...m, equip: { ...m.equip, [slot]: id ?? '' } };
+      next = statsOf(copy);
+    }
+    return `<h3>Stats</h3>${(Object.keys(STAT_NAMES) as StatKey[])
+      .map((k) => {
+        const d = next[k] - now[k];
+        return `<div class="row"><span class="dim">${STAT_NAMES[k]}</span><span>${now[k]}${d ? ` → <span class="${d > 0 ? 'up' : 'down'}">${next[k]}</span>` : ''}</span></div>`;
+      })
+      .join('')}`;
+  }
+
+  private async questMenu() {
+    const book = this.g.quests;
+    const qs = Object.entries(this.st.data.quests)
+      .filter(([id]) => book.def(id))
+      .sort((a, b) => Number(!!book.def(b[0])!.main) - Number(!!book.def(a[0])!.main) || Number(a[1].done) - Number(b[1].done));
+    const html = qs
+      .map(([id, q]) => {
+        const d = book.def(id)!;
+        const o = d.steps[q.step]?.objective;
+        const count = !q.done && o ? ` (${Math.min(o.count, book.progress(id))}/${o.count})` : '';
+        const steps = q.done ? `<div class="qstep">Completed.</div>` : `<div class="qstep">▸ ${esc(book.stepText(id))}${count}</div>`;
+        return `<div class="quest${q.done ? ' done' : ''}"><div class="qname${d.main ? ' main' : ''}">${d.main ? '★ ' : ''}${esc(d.title)}</div>${steps}</div>`;
+      })
+      .join('');
+    const info = this.ui.info(`<h3>Quests</h3>${html || '<div class="dim">No quests yet.</div>'}`, 300, 70, 560);
+    await this.ui.list({ title: 'Quests', x: 40, y: 70, width: 230, items: [{ label: 'Back' }] });
+    info.remove();
+  }
+
+  // ---------------------------------------------------------------- saves
+  /** Lists the slots; returns the chosen slot (1-based) or -1. */
+  async slotList(title: string, saving: boolean): Promise<number> {
+    const items: ListItem[] = [];
+    for (let i = 1; i <= SLOT_COUNT; i++) {
+      const d = GameState.summary(i);
+      if (!d) items.push({ label: `Slot ${i}: (empty)`, disabled: !saving });
+      else {
+        const lead = d.party[0];
+        const where = this.g.story.regionName(World.region(d.pos[0], d.pos[1]));
+        items.push({ label: `Slot ${i}: ${HEROES[lead.id].name} Lv ${lead.level} · ${where}`, right: `${formatTime(d.playTime)}`, portrait: lead.id, desc: `${d.party.map((m) => HEROES[m.id].name).join(', ')} · ${d.gold} gold · ${new Date(d.savedAt).toLocaleString('en-GB')}` });
+      }
+    }
+    const i = await this.ui.list({ title, items, x: 640, y: 360, anchor: 'c', width: 560, showDesc: true });
+    return i < 0 ? -1 : i + 1;
+  }
+
+  async saveMenu() {
+    const slot = await this.slotList('Save Journey', true);
+    if (slot < 0) return;
+    if (GameState.summary(slot)) {
+      const c = await this.ui.list({ title: 'Overwrite this slot?', items: [{ label: 'Overwrite' }, { label: 'Cancel' }], x: 640, y: 360, anchor: 'c', width: 280 });
+      if (c !== 0) return;
+    }
+    this.g.capturePosition();
+    this.st.save(slot);
+    Sfx.play('save');
+    this.ui.toast(`Saved to <b>slot ${slot}</b>.`);
+  }
+
+  // ---------------------------------------------------------------- settings
+  async settingsMenu(x: number, y: number) {
+    const s = this.g.settings;
+    const bar = (v: number) => '▰'.repeat(Math.round(v * 10)) + '▱'.repeat(10 - Math.round(v * 10));
+    const items = (): ListItem[] => [
+      { label: 'Music', right: bar(s.music), desc: '←/→ music volume.' },
+      { label: 'Sound Effects', right: bar(s.sfx), desc: '←/→ sound effect volume.' },
+      { label: 'Text Speed', right: ['Slow', 'Normal', 'Fast', 'Instant'][[0.6, 1, 1.8, 99].indexOf(s.textSpeed)] ?? 'Normal', desc: '←/→ how fast dialogue text appears.' },
+      { label: 'Diorama Blur (tilt-shift)', right: s.tiltShift ? 'On' : 'Off', desc: 'Blurs the foreground / background like a miniature diorama.' },
+      { label: 'Field Monsters', right: s.encounterRate >= 1 ? 'Normal' : s.encounterRate > 0 ? 'Fewer chases' : 'Off', desc: 'Off = no random fights (story battles only).' },
+      { label: 'Done' },
+    ];
+    const change = (i: number, dir: number) => {
+      if (i === 0) s.music = Math.max(0, Math.min(1, Math.round((s.music + dir * 0.1) * 10) / 10));
+      if (i === 1) s.sfx = Math.max(0, Math.min(1, Math.round((s.sfx + dir * 0.1) * 10) / 10));
+      if (i === 2) {
+        const steps = [0.6, 1, 1.8, 99];
+        const k = steps.indexOf(s.textSpeed);
+        s.textSpeed = steps[k < 0 ? 1 : (k + dir + 4) % 4];
+      }
+      if (i === 3) s.tiltShift = !s.tiltShift;
+      if (i === 4) {
+        const steps = [0, 0.5, 1];
+        const k = steps.indexOf(s.encounterRate);
+        s.encounterRate = steps[k < 0 ? 2 : (k + dir + 3) % 3];
+      }
+      this.g.applySettings();
+    };
+    let idx = 0;
+    for (;;) {
+      let handle: { setItems(items: ListItem[]): void } | null = null;
+      const h = this.ui.listHandle({
+        title: 'Settings', x, y, anchor: 'c', width: 470, showDesc: true, items: items(), index: idx,
+        onSide: (i, dir) => {
+          if (i > 4) return false;
+          change(i, dir);
+          Sfx.play('cursor');
+          handle?.setItems(items());
+          return false;
+        },
+      });
+      handle = h.widget;
+      const i = await h.done;
+      if (i < 0 || i === 5) break;
+      change(i, 1);
+      idx = i;
+    }
+    GameState.saveSettings(s);
+  }
+
+  // ---------------------------------------------------------------- shops
+  async shop(id: string, title: string) {
+    for (;;) {
+      const c = await this.ui.list({ title, items: [{ label: 'Buy' }, { label: 'Sell' }, { label: 'Leave' }], x: 1090, y: 560, anchor: 'br', width: 220 });
+      if (c === 0) await this.buy(id, title);
+      else if (c === 1) await this.sell();
+      else return;
+    }
+  }
+
+  private goldInfo() {
+    return this.ui.info(`<div class="gold-line"><span class="coin"></span> ${this.st.data.gold} gold</div>`, 1240, 70, 200, 'tr');
+  }
+
+  private async buy(id: string, title: string) {
+    let idx = 0;
+    for (;;) {
+      const ids = SHOPS[id];
+      let gold = this.goldInfo();
+      let stat: HTMLElement | null = null;
+      const i = await this.ui.list({
+        title: `${title} · Buy`, x: 40, y: 70, width: 480, index: idx, showDesc: true, rows: 12,
+        items: ids.map((k) => ({ label: ITEMS[k].name, right: `${ITEMS[k].price} gold`, desc: `${ITEMS[k].desc}  (Owned: ${this.st.owned(k)})`, disabled: ITEMS[k].price > this.st.data.gold, tag: kindTag(ITEMS[k]) })),
+        onMove: (k) => {
+          stat?.remove();
+          stat = null;
+          const it = ITEMS[ids[k]];
+          if (it.kind === 'weapon' || it.kind === 'armor' || it.kind === 'accessory') {
+            const rows = this.st.party
+              .map((m) => {
+                if (it.weaponType && it.weaponType !== HEROES[m.id].weapon) return `<div class="row"><span>${HEROES[m.id].name}</span><span class="dim">can't equip</span></div>`;
+                const now = statsOf(m), next = statsOf({ ...m, equip: { ...m.equip, [it.kind]: it.id } });
+                const diff = (Object.keys(STAT_NAMES) as StatKey[]).filter((s) => next[s] !== now[s]).map((s) => `${STAT_NAMES[s]} <span class="${next[s] > now[s] ? 'up' : 'down'}">${next[s] - now[s] > 0 ? '+' : ''}${next[s] - now[s]}</span>`);
+                return `<div class="row"><span>${HEROES[m.id].name}</span><span>${diff.join(' ') || '<span class="dim">=</span>'}</span></div>`;
+              })
+              .join('');
+            stat = this.ui.info(`<h3>Compare</h3>${rows}`, 540, 70, 360);
+          }
+        },
+      });
+      gold.remove();
+      (stat as HTMLElement | null)?.remove();
+      if (i < 0) return;
+      idx = i;
+      const it = ITEMS[ids[i]];
+      if (this.st.data.gold < it.price) continue;
+      this.st.data.gold -= it.price;
+      this.st.give(it.id);
+      Sfx.play('coin');
+      this.ui.toast(`Bought <b>${it.name}</b>`);
+      gold = this.goldInfo();
+      gold.remove();
+    }
+  }
+
+  private async sell() {
+    let idx = 0;
+    for (;;) {
+      const ids = Object.keys(this.st.data.inventory).filter((k) => ITEMS[k] && ITEMS[k].kind !== 'key');
+      if (!ids.length) return;
+      const gold = this.goldInfo();
+      const price = (k: string) => Math.max(5, Math.floor((ITEMS[k].price || 300) / 2));
+      const i = await this.ui.list({ title: 'Sell', x: 40, y: 70, width: 480, index: idx, showDesc: true, items: ids.map((k) => ({ label: ITEMS[k].name, right: `×${this.st.count(k)} · ${price(k)} gold`, desc: ITEMS[k].desc })) });
+      gold.remove();
+      if (i < 0) return;
+      idx = Math.min(i, ids.length - 2);
+      this.st.take(ids[i]);
+      this.st.data.gold += price(ids[i]);
+      Sfx.play('coin');
+    }
+  }
+}
+
+function order(it: ItemDef) {
+  return { consumable: 0, weapon: 1, armor: 2, accessory: 3, key: 4 }[it.kind];
+}
+function kindTag(it: ItemDef) {
+  return { consumable: 'Use', weapon: 'Weapon', armor: 'Armor', accessory: 'Trinket', key: 'Key' }[it.kind];
+}
+

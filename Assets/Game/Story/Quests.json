@@ -1,0 +1,61 @@
+{
+  "flags": {
+    "seal_broken": "Vivienne broke the seal on the Emberhold gate (opens the Gate object with this flag).",
+    "warden_defeated": "Morcant, the Ashen Warden, was defeated in the Sanctum.",
+    "ending": "The Ember Seed burns in the Sacred Lantern (the lantern glows, the ending music plays)."
+  },
+  "quests": {
+    "main": {
+      "title": "The Lantern at Season's End",
+      "main": true,
+      "giver": "elder",
+      "steps": [
+        { "text": "Visit Elder Edric's house (west of the square)." },
+        { "text": "Ask Mira to come along — she is standing by the Sacred Lantern." },
+        { "text": "Cross the bridge and climb the Windmere Hills to find where the ash mist comes from." },
+        { "text": "Take the left road at the crossroads into Glimmerwood and find the lantern mage." },
+        { "text": "Take the right road at the crossroads up to the ruined castle of Emberhold." },
+        { "text": "Enter the Sanctum and defeat whoever is spreading the ash mist." },
+        { "text": "Bring the light back to Thornbury." }
+      ],
+      "doneText": "Your journey is complete. Enjoy the Cloudvale Valley!"
+    },
+    "hairpin": {
+      "title": "The Lost Hairpin",
+      "giver": "granny",
+      "steps": [
+        { "text": "Find the silver hairpin Old Agnes lost on the Windmere Hills (west of the path).", "objective": { "collect": "hairpin", "count": 1 } },
+        { "text": "Bring the hairpin back to Old Agnes." }
+      ],
+      "rewards": { "gold": 60, "items": { "charm": 1 } }
+    },
+    "moss": {
+      "title": "Stones for the Forge",
+      "giver": "smith",
+      "steps": [
+        { "text": "Find 3 Glowmoss Stones (riverbank, hills, forest) for Gorm the smith.", "objective": { "collect": "moss", "count": 3 } },
+        { "text": "Bring the Glowmoss Stones back to the forge." }
+      ],
+      "rewards": { "items": { "emberblade": 1 } }
+    },
+    "firefly": {
+      "title": "A Jar of Fireflies",
+      "giver": "kid",
+      "requires": { "quest": "main", "step": 1 },
+      "steps": [
+        { "text": "Little Pip wants a jar of fireflies from Glimmerwood.", "objective": { "collect": "firefly", "count": 1 } },
+        { "text": "Bring the Firefly Jar back to Little Pip." }
+      ],
+      "rewards": { "items": { "ring": 1, "phoenix": 1 } }
+    },
+    "slimes": {
+      "title": "The Trampled Field",
+      "giver": "farmer",
+      "steps": [
+        { "text": "Defeat 6 Dew Slimes around the village and the hills.", "objective": { "defeat": "dewslime", "count": 6 } },
+        { "text": "Report back to Tobin the farmer." }
+      ],
+      "rewards": { "gold": 120, "items": { "tea": 3 } }
+    }
+  }
+}
