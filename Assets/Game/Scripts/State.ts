@@ -2,7 +2,8 @@
 // save slots (PlayerPrefs, JSON).
 import { PlayerPrefs } from '@pia/core';
 import { GRAPHICS_PRESETS, guessPreset } from './Perf';
-import { CRESTS, HEROES, ITEMS, MAX_LEVEL, PASSIVES, SKILLS, type SkillDef, type StatKey, type Stats, passiveSlots, xpToNext } from './Data';
+import { CRESTS, HEROES, ITEMS, MAX_LEVEL, MEALS, PASSIVES, SKILLS, type SkillDef, type StatKey, type Stats, passiveSlots, xpToNext } from './Data';
+import { forgeBonus, mealStats } from './Life';
 import type { WeatherSave } from './Sky';
 
 export interface MemberState {
@@ -46,7 +47,21 @@ export interface SaveData {
   shrines?: string[];
   /** Lantern Crests found (Data.CRESTS ids) */
   crests?: string[];
+  /** days since the start of the journey (Calendar.json; missing in old saves = 0) */
+  day?: number;
+  /** forge levels of weapons by item id (every copy of the item shares it) */
+  forge?: Record<string, number>;
+  /** the meal eaten at the Golden Goose and the battles it still lasts */
+  meal?: { id: string; battles: number };
+  /** fish caught: count and the longest (cm) */
+  fish?: Record<string, { n: number; best: number }>;
 }
+
+/**
+ * The parts of the save every member's stats read (forge levels, the meal): set by the GameState in use, so
+ * statsOf keeps its one-argument form (menus, battles and the balance simulator call it everywhere).
+ */
+const shared: { forge: Record<string, number>; meal: { id: string; battles: number } | null } = { forge: {}, meal: null };
 
 export interface Settings {
   music: number;
@@ -94,8 +109,53 @@ export class GameState {
 
   constructor(data?: SaveData) {
     this.data = data ?? GameState.fresh();
+    this.bind();
     // saves from before crests / passives (v1.2): fill the passive slots once
     for (const m of this.data.party) if (!m.passives) fillPassiveSlots(m);
+  }
+
+  /** Makes this state the one statsOf reads (forge levels, meal). */
+  bind() {
+    shared.forge = this.data.forge ??= {};
+    shared.meal = this.data.meal ?? null;
+  }
+
+  // ---- forge / meals / fish
+  forgeLevel(id: string) {
+    return this.data.forge?.[id] ?? 0;
+  }
+  setForgeLevel(id: string, lv: number) {
+    (this.data.forge ??= {})[id] = lv;
+    this.bind();
+    for (const m of this.data.party) this.clampVitals(m);
+  }
+  eat(id: string) {
+    this.data.meal = { id, battles: MEALS[id].battles };
+    this.bind();
+  }
+  /** One battle fought: the meal wears off after its battles. */
+  mealBattle() {
+    const m = this.data.meal;
+    if (!m) return;
+    if (--m.battles <= 0) delete this.data.meal;
+    this.bind();
+    for (const p of this.data.party) this.clampVitals(p);
+  }
+  caught(fish: string) {
+    return this.data.fish?.[fish]?.n ?? 0;
+  }
+  /** Records a catch; true = a new record length. */
+  addCatch(fish: string, size: number) {
+    const f = ((this.data.fish ??= {})[fish] ??= { n: 0, best: 0 });
+    f.n++;
+    const record = size > f.best;
+    if (record) f.best = size;
+    return record;
+  }
+  private clampVitals(m: MemberState) {
+    const s = statsOf(m);
+    m.hp = Math.min(m.hp, s.hp);
+    m.sp = Math.min(m.sp, s.sp);
   }
 
   static fresh(): SaveData {
@@ -255,13 +315,15 @@ export function statsOf(m: MemberState): Stats {
   for (const id of [m.equip.weapon, m.equip.armor, m.equip.accessory]) {
     const b = id ? ITEMS[id]?.bonus : undefined;
     if (b) for (const k of Object.keys(b) as StatKey[]) s[k] += b[k] ?? 0;
+    const f = id ? forgeBonus(id, shared.forge[id] ?? 0) : null;
+    if (f) for (const k of Object.keys(f) as StatKey[]) s[k] += f[k] ?? 0;
   }
   const cb = m.crest ? CRESTS[m.crest]?.bonus : undefined;
   if (cb) for (const k of Object.keys(cb) as StatKey[]) s[k] += cb[k] ?? 0;
   const p = activePassives(m);
   if (p.includes('vigor')) s.hp = Math.round(s.hp * 1.1);
   if (p.includes('focus')) s.sp = Math.round(s.sp * 1.15);
-  return s;
+  return mealStats(s, shared.meal?.id);
 }
 
 /** JP a member has in a crest. */
@@ -292,6 +354,16 @@ export function activePassives(m: MemberState): string[] {
   const known = knownPassives(m);
   return (m.passives ?? []).filter((p) => known.includes(p) && PASSIVES[p]).slice(0, passiveSlots(m.level));
 }
+
+/** The passives at work in a battle: the slotted ones + the meal's (Data.MEALS passive). */
+export function battlePassives(m: MemberState): string[] {
+  const p = activePassives(m);
+  const extra = shared.meal ? MEALS[shared.meal.id]?.passive : undefined;
+  return extra && !p.includes(extra) ? [...p, extra] : p;
+}
+
+/** EXP multiplier of the meal eaten (1 = none). */
+export const mealXp = () => 1 + ((shared.meal && MEALS[shared.meal.id]?.xp) || 0);
 
 /** Puts newly known passives into free slots (the player can rearrange them in Menu ▸ Passives). */
 export function fillPassiveSlots(m: MemberState) {

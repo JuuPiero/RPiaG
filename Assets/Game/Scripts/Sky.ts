@@ -41,6 +41,8 @@ export interface ClockFile {
 export interface WeatherState {
   /** rain streaks per second around the camera (0 = dry) */
   rain: number;
+  /** snowflakes per second around the camera (missing = 0) */
+  snow?: number;
   /** extra darkening of the light by clouds (0-1) */
   clouds: number;
   /** fog: 0 = the region's normal distances, 1 = thick mist */
@@ -175,6 +177,8 @@ export class WeatherSim {
   t: number;
   hold: number;
   seed: number;
+  /** season multipliers of the table weights (Calendar.json `weather`; a state at 0 never comes) */
+  weights: Record<string, number> | null = null;
 
   constructor(private file: WeatherFile, save?: Partial<WeatherSave>) {
     this.from = save?.from && file.states[save.from] ? save.from : 'clear';
@@ -197,7 +201,7 @@ export class WeatherSim {
 
   /** Picks the next state from a region's table (weighted). */
   roll(r: number | string): string {
-    const table = this.region(r).table.filter(([s]) => this.file.states[s]);
+    const table = this.region(r).table.filter(([s]) => this.file.states[s]).map(([s, w]): [string, number] => [s, w * this.weightOf(s)]).filter(([, w]) => w > 0);
     const total = table.reduce((n, [, w]) => n + w, 0);
     let x = this.random() * total;
     for (const [s, w] of table) {
@@ -205,6 +209,10 @@ export class WeatherSim {
       if (x <= 0) return s;
     }
     return table[table.length - 1]?.[0] ?? 'clear';
+  }
+
+  private weightOf(s: string) {
+    return this.weights?.[s] ?? 1;
   }
 
   /** Starts blending towards `state` (`instant` = no blend, e.g. after loading or a cutscene). */
@@ -229,7 +237,7 @@ export class WeatherSim {
   step(realSeconds: number, gameHours: number, r: number | string) {
     if (this.t < 1) this.t = Math.min(1, this.t + realSeconds / Math.max(0.001, this.file.blendSeconds));
     const reg = this.region(r);
-    const allowed = reg.table.some(([s, w]) => s === this.to && w > 0);
+    const allowed = reg.table.some(([s, w]) => s === this.to && w * this.weightOf(s) > 0);
     this.hold -= gameHours;
     if (this.hold <= 0 || !allowed) {
       this.set(this.roll(r));
@@ -247,6 +255,7 @@ export class WeatherSim {
     }
     return {
       rain: lerp(a.rain, b.rain, t),
+      snow: lerp(a.snow ?? 0, b.snow ?? 0, t),
       clouds: lerp(a.clouds, b.clouds, t),
       fog: lerp(a.fog, b.fog, t),
       wind: lerp(a.wind, b.wind, t),

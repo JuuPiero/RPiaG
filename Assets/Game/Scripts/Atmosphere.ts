@@ -31,6 +31,8 @@ export class Atmosphere {
   private rain: ParticleSystem | null = null;
   private splash: ParticleSystem | null = null;
   private rainRoot: GameObject | null = null;
+  private snow: ParticleSystem | null = null;
+  private snowRoot: GameObject | null = null;
   private flash = 0;
   private flashT = 0;
   private nextStrike = 0;
@@ -58,6 +60,9 @@ export class Atmosphere {
         this.rainRoot = t.gameObject;
         this.rain = t.find('Streaks')?.getComponent(ParticleSystem) ?? null;
         this.splash = t.find('Splashes')?.getComponent(ParticleSystem) ?? null;
+      } else if (t.gameObject.name === 'Weather snow') {
+        this.snowRoot = t.gameObject;
+        this.snow = t.find('Flakes')?.getComponent(ParticleSystem) ?? null;
       }
     }
     this.nextStrike = Time.unscaledTime + 6;
@@ -214,6 +219,13 @@ export class Atmosphere {
       if (this.follow) this.rainRoot.transform.position = this.follow.position;
       if (this.rain) this.rain.emission.rateOverTime.constantMax = w.rain;
       if (this.splash) this.splash.emission.rateOverTime.constantMax = w.rain * 0.22;
+    }
+    // snow around the party (winter)
+    const snowOn = (w.snow ?? 0) > 1;
+    if (this.snowRoot && this.snowRoot.activeSelf !== snowOn) this.snowRoot.setActive(snowOn);
+    if (snowOn && this.snowRoot) {
+      if (this.follow) this.snowRoot.transform.position = this.follow.position;
+      if (this.snow) this.snow.emission.rateOverTime.constantMax = w.snow ?? 0;
     }
     Sfx.ambience(Math.min(1, w.rain / 900), w.wind, this.night, this.quiet);
     return hours;

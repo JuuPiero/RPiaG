@@ -37,6 +37,7 @@
 .pt-granny { background-image: url(../Art/Portraits/granny.png); }
 .pt-traveler { background-image: url(../Art/Portraits/traveler.png); }
 .pt-ranger { background-image: url(../Art/Portraits/ranger.png); }
+.pt-angler { background-image: url(../Art/Portraits/angler.png); }
 #portrait-preload { position: absolute; width: 1px; height: 1px; overflow: hidden; opacity: 0; }
 #portrait-preload i { display: block; width: 1px; height: 1px; }
 
@@ -249,6 +250,9 @@
 #clock { position: absolute; right: 22px; top: 106px; font-family: var(--serif); font-size: 15px; text-shadow: 0 1px 3px #000; display: flex; align-items: center; gap: 7px; }
 #clock .clk-icon { color: var(--gold); font-size: 16px; width: 16px; text-align: center; }
 #clock .clk-weather { opacity: 0.75; font-size: 13px; }
+#clock .clk-date { color: #f0d9a8; font-size: 13px; }
+#clock .clk-date::after { content: '·'; margin-left: 7px; opacity: 0.6; }
+#clock.festival .clk-date { color: #ffc46a; text-shadow: 0 0 8px rgba(255, 170, 80, 0.8), 0 1px 3px #000; }
 #clock .clk-weather::before { content: '·'; margin-right: 6px; opacity: 0.6; }
 
 /* ---------------- minimap + world map */
@@ -287,3 +291,28 @@
 .mon-sentinel { background-image: url(../Art/Monsters/sentinel.png); }
 .mon-alphawolf { background-image: url(../Art/Monsters/alphawolf.png); }
 .mon-warden { background-image: url(../Art/Monsters/warden.png); }
+
+/* ---------------- timing games (fishing, festival lanterns) */
+.timing { position: absolute; left: 50%; bottom: 120px; width: 520px; margin-left: -260px; padding: 14px 20px 12px; background: var(--panel); border: 1px solid var(--gold-dim); border-radius: 8px; box-shadow: 0 8px 26px rgba(0, 0, 0, 0.55); text-align: center; }
+.timing .tm-title { font-family: var(--serif); color: var(--gold); font-size: 19px; letter-spacing: 1px; }
+.timing .tm-status { font-size: 15px; margin: 4px 0 10px; min-height: 20px; color: #ece2c8; }
+.timing .tm-bar { position: relative; height: 22px; border-radius: 11px; background: linear-gradient(#1b2436, #2a344a); border: 1px solid rgba(226, 192, 124, 0.45); overflow: hidden; }
+.timing .tm-zone { position: absolute; top: 0; bottom: 0; background: linear-gradient(rgba(255, 226, 140, 0.85), rgba(214, 168, 72, 0.85)); box-shadow: 0 0 10px rgba(255, 214, 120, 0.7); }
+.timing .tm-marker { position: absolute; top: -3px; bottom: -3px; width: 4px; margin-left: -2px; background: #fff6d8; box-shadow: 0 0 8px #ffd98a; border-radius: 2px; }
+.timing.waiting .tm-bar, .timing.biting .tm-bar { opacity: 0.25; }
+.timing.waiting .tm-status { animation: tmBreathe 1.6s ease-in-out infinite; }
+.timing.biting .tm-status { font-size: 34px; color: #ffd36a; font-weight: bold; animation: tmBite 0.25s ease-out; }
+.timing .tm-pips { margin-top: 10px; display: flex; justify-content: center; gap: 6px; }
+.timing .pip { width: 12px; height: 12px; border-radius: 50%; border: 1px solid #9cf08a; }
+.timing .pip.got { background: #9cf08a; box-shadow: 0 0 6px #9cf08a; }
+.timing .pip.miss { border-color: #ff9d86; border-radius: 2px; }
+.timing .pip.miss.lost { background: #ff9d86; }
+.timing .tm-hint { font-size: 12px; color: #a59f92; margin-top: 8px; }
+.timing.flash-hit { animation: tmHit 0.35s ease-out; }
+.timing.flash-miss { animation: tmMiss 0.35s ease-out; }
+.timing.festival .tm-zone { background: linear-gradient(rgba(255, 200, 110, 0.85), rgba(230, 130, 60, 0.85)); box-shadow: 0 0 12px rgba(255, 190, 100, 0.8); }
+.timing.fishing .tm-bar { background: linear-gradient(#173040, #24475a); }
+@keyframes tmBreathe { 0%, 100% { opacity: 0.55; } 50% { opacity: 1; } }
+@keyframes tmBite { 0% { transform: scale(1.8); } 100% { transform: none; } }
+@keyframes tmHit { 0% { box-shadow: 0 0 30px rgba(150, 255, 140, 0.9); } 100% { box-shadow: 0 8px 26px rgba(0, 0, 0, 0.55); } }
+@keyframes tmMiss { 0% { transform: translateX(-6px); } 30% { transform: translateX(6px); } 60% { transform: translateX(-3px); } 100% { transform: none; } }

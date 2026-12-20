@@ -1,7 +1,7 @@
 // The game: title screen, exploration (player, followers, NPCs, chests, shrines, wandering monsters, story
 // triggers), menus and battles. The story itself is data (Story/*.ink, Quests.json, Cast.json, World.json) played by
 // StoryRunner; quests are tracked by QuestBook; menus live in Menus.ts.
-import { Color, GameObject, Input, JsonAsset, Material, MonoBehaviour, QualitySettings, RenderSettings, Terrain, Time, TreeInstance, Vector3, destroy, field, instantiate } from '@pia/core';
+import { Color, GameObject, Input, JsonAsset, Light, Material, MonoBehaviour, QualitySettings, RenderSettings, Terrain, Time, TreeInstance, Vector3, destroy, field, instantiate } from '@pia/core';
 import { UIDocument } from 'com.pia.ui-toolkit';
 import { Volume } from 'com.pia.urp';
 import { Atmosphere } from './Atmosphere';
@@ -9,8 +9,10 @@ import { Sfx } from './Audio';
 import { Battle, type BattleResult } from './Battle';
 import { CameraRig } from './CameraRig';
 import { controls } from './Controls';
-import { CHESTS, CRESTS, ENCOUNTERS, ENEMIES, HEROES, ITEMS, LAIRS, REGION_ENCOUNTER, REGION_MUSIC, encounterTable } from './Data';
-import { BossLair, Chest, CrestShrine, EnemySpawn, EventTrigger, Gate, Npc, SavePoint } from './Entities';
+import { CHESTS, CRESTS, ENCOUNTERS, ENEMIES, HEROES, ITEMS, LAIRS, MEALS, REGION_ENCOUNTER, REGION_MUSIC, encounterTable } from './Data';
+import { BossLair, Chest, CrestShrine, EnemySpawn, EventTrigger, FishingSpot, Gate, Npc, SavePoint } from './Entities';
+import { type CalendarFile, type DateInfo, type Placement, type SchedulesFile, dateOf, festivalDay, festivalNow, fishCandidates, fishSize, pickFish, placementOf, reelOf, seasonLook } from './Life';
+import { Seasons } from './Seasons';
 import { Fx } from './Fx';
 import { Menus } from './Menus';
 import { AutoQuality } from './Perf';
@@ -46,7 +48,23 @@ interface LairRt {
   puff: number;
 }
 
-type InteractKind = 'npc' | 'chest' | 'shrine' | 'crest' | 'lair';
+type InteractKind = 'npc' | 'chest' | 'shrine' | 'crest' | 'lair' | 'fish' | 'stall' | 'lantern';
+
+/** A Lantern Festival interaction point: the stalls (a shop) and the Sacred Lantern (sky lanterns). */
+interface FestivalSpot { kind: 'stall' | 'lantern'; x: number; z: number }
+
+type InteractObj = NpcRt | Chest | SavePoint | CrestShrine | LairRt | FishingSpot | FestivalSpot;
+
+/**
+ * The Lantern Sight: each hero's light opens another way into a villager's story (ink knot sight_<npc>_<verb>,
+ * shown when that hero is in the party; one-time verbs are hidden once the knot set its flag of the same name).
+ */
+const SIGHT_VERBS = [
+  { verb: 'ask', hero: 'alden', label: 'Ask', repeat: false, desc: "Alden's lantern shows what weighs on someone's heart." },
+  { verb: 'mend', hero: 'mira', label: 'Mend', repeat: false, desc: "Mira's healing light mends what is hurt or broken." },
+  { verb: 'barter', hero: 'kael', label: 'Barter', repeat: true, desc: 'Kael haggles: trade what the party carries for what it needs.' },
+  { verb: 'read', hero: 'vivienne', label: 'Read', repeat: false, desc: 'Vivienne reads old writing, runes and maps.' },
+];
 
 interface NpcRt {
   npc: Npc;
@@ -55,6 +73,17 @@ interface NpcRt {
   blocker: Blocker;
   target: Vector3 | null;
   wait: number;
+  /** wander radius now (the Npc's own, or its schedule entry's) */
+  wanderR: number;
+  /** daily schedule (Schedules.json): the spot it is at or walking to */
+  spot: string;
+  goal: Placement | null;
+  /** the planned walk there (x, z pairs) */
+  path: Float32Array | null;
+  pathI: number;
+  pathN: number;
+  /** indoors by its schedule (hidden; the player can knock at the door it went in by) */
+  inside: boolean;
 }
 
 /** Distance between party members along the leader's footsteps (m). */
@@ -91,6 +120,9 @@ export class GameManager extends MonoBehaviour {
   @field(JsonAsset) questsData: JsonAsset | null = null;
   @field(JsonAsset) castData: JsonAsset | null = null;
   @field(JsonAsset) worldData: JsonAsset | null = null;
+  @field({ type: JsonAsset, header: 'Living world' }) calendarData: JsonAsset | null = null;
+  @field(JsonAsset) schedulesData: JsonAsset | null = null;
+  @field([() => Material]) foliageMaterials: Material[] = [];
   @field([() => Material]) spriteMaterials: Material[] = [];
   quadMesh = '';
   groundMesh = '';
@@ -147,7 +179,23 @@ export class GameManager extends MonoBehaviour {
   map: MapView | null = null;
   private hintsVer = -1;
   private lastAutoSave = -1e9;
-  private interactTarget: { kind: InteractKind; obj: NpcRt | Chest | SavePoint | CrestShrine | LairRt } | null = null;
+  private interactTarget: { kind: InteractKind; obj: InteractObj } | null = null;
+  /** seasons + wet ground */
+  private seasons: Seasons | null = null;
+  private fishing: FishingSpot[] = [];
+  private festivalRoot: GameObject | null = null;
+  /** the Campfire Talk fire (scene object, hidden until a talk) */
+  private campfireGo: GameObject | null = null;
+  private tallProps: [number, number][] = [];
+  private festivalSpots: FestivalSpot[] = [];
+  private festivalBlockers: Blocker[] = [];
+  festivalOn = false;
+  /** the living world updates 4 times a second (seasons, festival, schedules) */
+  private lifeT = 0;
+  private lifeHours = 0;
+  private lifeForce = true;
+  private dateCache: DateInfo | null = null;
+  private dateDay = -1;
 
   awake() {
     GameManager.instance = this;
@@ -173,7 +221,7 @@ export class GameManager extends MonoBehaviour {
     for (const n of GameObject.findObjectsByType(Npc, true)) {
       const actor = n.getComponent(PixelActor)!;
       const p = n.transform.position.clone();
-      this.npcs.push({ npc: n, actor, home: p, blocker: World.addBlocker(p.x, p.z, 0.45), target: null, wait: 1 + Math.random() * 3 });
+      this.npcs.push({ npc: n, actor, home: p, blocker: World.addBlocker(p.x, p.z, 0.45), target: null, wait: 1 + Math.random() * 3, wanderR: n.wander, spot: '', goal: null, path: null, pathI: 0, pathN: 0, inside: false });
     }
     this.chests = GameObject.findObjectsByType(Chest, true);
     this.shrines = GameObject.findObjectsByType(SavePoint, true);
@@ -186,6 +234,32 @@ export class GameManager extends MonoBehaviour {
     }
     for (const s of GameObject.findObjectsByType(EnemySpawn, true))
       this.monsters.push({ spawn: s, actor: null, group: [], home: s.transform.position.clone(), respawnAt: 0, stunUntil: 0, wanderTo: null, wait: 0 });
+    this.fishing = GameObject.findObjectsByType(FishingSpot, true);
+    // the festival group: shown during the festival, its stalls / crates / poles block the way only then
+    this.festivalRoot = GameObject.find('Festival') ?? null;
+    for (const t of this.festivalRoot?.transform.children ?? []) {
+      const p = t.position, name = t.gameObject.name;
+      const stall = name.startsWith('Festival Stall');
+      if (stall) this.festivalSpots.push({ kind: 'stall', x: p.x, z: p.z });
+      const r = stall ? 1.3 : name === 'Festival Crate' || name === 'Festival Barrel' ? 0.45 : name === 'Festival Pole' ? 0.25 : 0;
+      if (!r) continue;
+      const b = World.addBlocker(p.x, p.z, r);
+      b.active = false;
+      this.festivalBlockers.push(b);
+    }
+    {
+      const [lx, lz] = World.place('lantern');
+      this.festivalSpots.push({ kind: 'lantern', x: lx, z: lz });
+    }
+    this.festivalRoot?.setActive(false);
+    this.campfireGo = GameObject.find('Campfire') ?? null;
+    // tall thin props (they don't block the walk grid) a cutscene camera must not look through
+    this.tallProps = [];
+    for (const g of ['Village', 'Riverside', 'Meadow', 'Forest', 'Ruins'])
+      for (const t of GameObject.find(g)?.transform.children ?? [])
+        if (/^(Lantern Post|Torch|Banner|Signpost|Crossroads Sign|Stone Pillar|Broken Pillar|Barrel|Crate|Haystack)/.test(t.gameObject.name)) this.tallProps.push([t.position.x, t.position.z]);
+    this.campfireGo?.setActive(false);
+    this.seasons = new Seasons(this.foliageMaterials);
     this.fx = new Fx();
     this.guide = new QuestGuide(this.guideMaterial);
     this.atmo = new Atmosphere(this.clock, this.weatherData!.json as WeatherFile, this.clock.startHour);
@@ -223,7 +297,8 @@ export class GameManager extends MonoBehaviour {
     QualitySettings.shadowCascades = low ? 1 : 2;
     // grass density, render scale (FSR upscaling of the URP camera), post-processing volumes
     const t = Terrain.activeTerrain;
-    if (t) t.detailObjectDensity = this.settings.grass;
+    if (this.seasons) this.seasons.setGrassDensity(this.settings.grass);
+    else if (t) t.detailObjectDensity = this.settings.grass;
     QualitySettings.renderScale = this.settings.renderScale;
     for (const v of GameObject.findObjectsByType(Volume, true)) v.enabled = this.settings.post;
     if (Battle.current === null) Battle.speed = this.settings.battleSpeed;
@@ -404,6 +479,9 @@ export class GameManager extends MonoBehaviour {
     this.ui.show('#title', false);
     this.atmo.setHour(this.state.data.hour ?? this.clock.startHour);
     this.atmo.weather.restore(this.state.data.weather);
+    this.applySeason();
+    this.lifeForce = true;
+    this.dateDay = -1;
     this.player.gameObject.setActive(true);
     this.syncFollowers();
     this.applyWorldState();
@@ -450,6 +528,8 @@ export class GameManager extends MonoBehaviour {
     for (const n of this.npcs) {
       const id = n.npc.npcId;
       const gone = this.story.npcHidden(id);
+      n.inside = false;
+      n.path = null;
       n.npc.gameObject.setActive(!gone);
       n.blocker.active = !gone;
       if (!gone) {
@@ -460,6 +540,7 @@ export class GameManager extends MonoBehaviour {
     }
     this.setLanternLit(this.state.flag('ending') > 0);
     this.story.refreshBlockers();
+    this.updateSchedules(true);
     for (const m of this.monsters) {
       this.hideMonster(m);
       m.respawnAt = 0;
@@ -483,8 +564,12 @@ export class GameManager extends MonoBehaviour {
     Sfx.music('');
     Sfx.play('save');
     const hours = hoursUntil(this.atmo.hour, this.clock.wakeHour);
+    const nextDay = this.atmo.hour >= this.clock.wakeHour;
     this.atmo.weather.step(0, hours, this.region > 0 ? this.region : 1);
     this.atmo.setHour(this.clock.wakeHour);
+    if (nextDay) this.newDay();
+    this.lifeForce = true;
+    this.updateSchedules(true);
     await this.wait(1.3);
     Sfx.music(REGION_MUSIC[this.region] ?? 'field');
     await this.ui.fade(0, 0.9);
@@ -550,6 +635,11 @@ export class GameManager extends MonoBehaviour {
   }
 
   private afterBattle() {
+    const meal = this.state.data.meal?.id;
+    if (meal) {
+      this.state.mealBattle();
+      if (!this.state.data.meal) this.ui.toast(`The <b>${MEALS[meal]?.name ?? 'meal'}</b> has worn off.`);
+    }
     this.ui.show('#hud', true);
     this.ui.invalidateHud();
     this.rig.follow(this.player.transform);
@@ -611,7 +701,12 @@ export class GameManager extends MonoBehaviour {
     this.fx.update();
     this.atmo.paused = this.mode !== 'field' || this.ui.busy;
     this.atmo.quiet = this.mode === 'battle' || this.mode === 'title';
-    this.atmo.update(dt, this.region > 0 ? this.region : 1);
+    const hourBefore = this.atmo.hour;
+    const hours = this.atmo.update(dt, this.region > 0 ? this.region : 1);
+    if (this.mode !== 'title' && this.mode !== 'boot') {
+      if (this.atmo.hour < hourBefore - 12) this.newDay();
+      this.updateLife(dt, hours);
+    }
     this.fx.setNight(this.atmo.night && this.atmo.sky.rain < 1);
     if (this.mode === 'title') this.titleCamera(dt);
     if (this.mode === 'field' || this.mode === 'event') this.state.data.playTime += dt;
@@ -777,8 +872,8 @@ export class GameManager extends MonoBehaviour {
     let best = Infinity;
     let t: typeof this.interactTarget = null;
     for (const n of this.npcs) {
-      if (!n.npc.gameObject.activeSelf) continue;
-      const q = n.actor.transform.position, s = probe(q.x, q.z, 1.9);
+      if (!n.npc.gameObject.activeSelf && !n.inside) continue;
+      const q = n.actor.transform.position, s = probe(q.x, q.z, n.inside ? 2.2 : 1.9);
       if (s < best) (best = s), (t = { kind: 'npc', obj: n });
     }
     for (const c of this.chests) {
@@ -799,24 +894,53 @@ export class GameManager extends MonoBehaviour {
       const q = l.actor.transform.position, s = probe(q.x, q.z, 3.2);
       if (s < best) (best = s), (t = { kind: 'lair', obj: l });
     }
+    for (const f of this.fishing) {
+      const q = f.transform.position, s = probe(q.x, q.z, 2.4);
+      if (s < best) (best = s), (t = { kind: 'fish', obj: f });
+    }
+    if (this.festivalOn) {
+      for (const fs of this.festivalSpots) {
+        const s = probe(fs.x, fs.z, fs.kind === 'stall' ? 2.6 : 3.4);
+        if (s < best) (best = s), (t = { kind: fs.kind, obj: fs });
+      }
+    }
     this.interactTarget = t;
     const pr = this.ui.q('#prompt');
     pr.classList.toggle('hidden', !t);
     if (t) {
-      const label = { npc: 'Talk', chest: 'Open', shrine: 'Shrine: Save / Rest', crest: 'Crest shrine', lair: 'Challenge' }[t.kind];
+      const knock = t.kind === 'npc' && (t.obj as NpcRt).inside;
+      const label = knock ? 'Knock' : { npc: 'Talk', chest: 'Open', shrine: 'Shrine: Save / Rest', crest: 'Crest shrine', lair: 'Challenge', fish: 'Fish', stall: 'Festival stalls', lantern: 'Sky lanterns' }[t.kind];
       (pr.querySelector('.prompt-text') as HTMLElement).textContent = label;
     }
   }
 
-  private async interact(kind: InteractKind, obj: NpcRt | Chest | SavePoint | CrestShrine | LairRt) {
+  private async interact(kind: InteractKind, obj: InteractObj) {
     this.ui.show('#prompt', false);
     if (kind === 'npc') {
       const n = obj as NpcRt;
+      const knocked = n.inside;
+      if (knocked) {
+        // a knock: the villager steps out to talk, then goes back in
+        Sfx.play('door');
+        await this.wait(0.35);
+        n.npc.gameObject.setActive(true);
+      }
       this.face(n.actor, this.player);
       this.face(this.player, n.actor);
       n.target = null;
       n.actor.moving = false;
-      await this.story.run(`npc_${n.npc.npcId}`);
+      const knot = await this.npcMenu(n);
+      if (knot) await this.story.run(knot);
+      if (knocked && n.inside) {
+        n.npc.gameObject.setActive(false);
+        Sfx.play('door');
+      }
+    } else if (kind === 'fish') {
+      await this.goFishing(obj as FishingSpot);
+    } else if (kind === 'stall') {
+      await this.menus.shop('festival', this.story.tr('Festival Stalls'));
+    } else if (kind === 'lantern') {
+      await this.releaseLantern();
     } else if (kind === 'chest') {
       await this.openChest(obj as Chest);
     } else if (kind === 'crest') {
@@ -831,8 +955,11 @@ export class GameManager extends MonoBehaviour {
       this.state.healAll();
       Sfx.play('save');
       this.ui.toast('The lantern light warms the party. <b>HP / SP fully restored.</b>');
-      const i = await this.ui.list({ title: s.label, items: [{ label: 'Save Journey' }, { label: 'Rest (monsters return)' }, { label: 'Leave' }], x: 640, y: 380, anchor: 'c', width: 360 });
+      const camp = this.state.party.length > 1;
+      const items = [{ label: 'Save Journey' }, { label: 'Rest (monsters return)' }, ...(camp ? [{ label: 'Campfire Talk' }] : []), { label: 'Leave' }];
+      const i = await this.ui.list({ title: s.label, items, x: 640, y: 380, anchor: 'c', width: 360 });
       if (i === 0) await this.menus.saveMenu();
+      if (i === 2 && camp) await this.campfire(s);
       if (i === 1) {
         await this.ui.fade(1, 0.5);
         for (const m of this.monsters) {
@@ -865,7 +992,7 @@ export class GameManager extends MonoBehaviour {
     this.give(id, Number(n ?? 1));
     await this.story.run('found', id);
     const kind = ITEMS[id]?.kind;
-    if (kind !== 'key' && kind !== 'consumable') await this.say('', `*${ITEMS[id].name}*: ${ITEMS[id].desc} (Equip it from Menu ▸ Equipment)`);
+    if (kind === 'weapon' || kind === 'armor' || kind === 'accessory') await this.say('', `*${ITEMS[id].name}*: ${ITEMS[id].desc} (Equip it from Menu ▸ Equipment)`);
   }
 
   /** A Lantern Crest shrine: the first visit gives the crest (worn from Menu ▸ Crests). */
@@ -1017,7 +1144,12 @@ export class GameManager extends MonoBehaviour {
   private updateNpcs(dt: number) {
     const pp = this.player.transform.position;
     for (const n of this.npcs) {
-      if (!n.npc.gameObject.activeSelf || n.npc.wander <= 0 || this.mode !== 'field') continue;
+      if (!n.npc.gameObject.activeSelf || this.mode !== 'field') continue;
+      if (n.path) {
+        this.walkPath(n, dt, pp);
+        continue;
+      }
+      if (n.wanderR <= 0) continue;
       const q = n.actor.transform.position;
       if (Math.hypot(pp.x - q.x, pp.z - q.z) < 2.5) {
         n.actor.moving = false;
@@ -1027,7 +1159,7 @@ export class GameManager extends MonoBehaviour {
         n.wait -= dt;
         n.actor.moving = false;
         if (n.wait <= 0) {
-          const a = Math.random() * Math.PI * 2, r = Math.random() * n.npc.wander;
+          const a = Math.random() * Math.PI * 2, r = Math.random() * n.wanderR;
           n.target = new Vector3(n.home.x + Math.cos(a) * r, 0, n.home.z + Math.sin(a) * r);
         }
         continue;
@@ -1132,6 +1264,344 @@ export class GameManager extends MonoBehaviour {
       a.moving = true;
       a.flipX = dx > 0;
     }
+  }
+
+  // ---------------------------------------------------------------- the living world: calendar, seasons, festival, schedules
+  get calendar(): CalendarFile {
+    return this.calendarData!.json as CalendarFile;
+  }
+  private get schedules(): SchedulesFile | null {
+    return (this.schedulesData?.json as SchedulesFile) ?? null;
+  }
+  /** Days since the journey began. */
+  get dayIndex() {
+    return this.state.data.day ?? 0;
+  }
+  /** Today's date (Calendar.json). */
+  date(): DateInfo {
+    const day = this.dayIndex;
+    if (day !== this.dateDay || !this.dateCache) {
+      this.dateDay = day;
+      this.dateCache = dateOf(this.calendar, day);
+    }
+    return this.dateCache;
+  }
+
+  /** The season's weather odds (Calendar.json weather weights: no snow outside winter). */
+  private applySeason() {
+    this.atmo.weather.weights = this.calendar.seasons[this.date().season].weather;
+  }
+
+  /** Midnight (or a night at the inn): the day counter moves on. */
+  private newDay() {
+    this.state.data.day = this.dayIndex + 1;
+    this.applySeason();
+    const d = this.date(), cal = this.calendar;
+    if (festivalDay(cal, this.dayIndex)) this.ui.toast(`Today is the <b>${cal.festival.name}</b>! Stalls open in the square at ${cal.festival.from}:00.`);
+    else if (d.day === 1) this.ui.toast(`<b>${d.name}</b> comes to the valley.`);
+  }
+
+  /** Seasons + wet ground, the festival and villagers' routines, a few times a second. */
+  private updateLife(dt: number, hours: number) {
+    this.lifeT += dt;
+    this.lifeHours += hours;
+    if (this.lifeT < 0.25 && !this.lifeForce) return;
+    const cal = this.calendar, day = this.dayIndex, h = this.atmo.hour, sky = this.atmo.sky;
+    if (this.seasons) {
+      const snowing = (sky.snow ?? 0) > 1;
+      if (this.lifeForce) {
+        this.seasons.wetness = sky.wet;
+        if (snowing) this.seasons.snowCover = 1;
+      }
+      this.seasons.update(seasonLook(cal, day, h), sky.wet, this.lifeHours, this.lifeT, snowing, this.date().id === 'winter');
+    }
+    this.lifeT = this.lifeHours = 0;
+    const fest = festivalNow(cal, day, h);
+    if (fest !== this.festivalOn || this.lifeForce) this.setFestival(fest, !this.lifeForce && this.mode === 'field');
+    this.lifeForce = false;
+    if (this.mode === 'field') this.updateSchedules(false);
+  }
+
+  private setFestival(on: boolean, announce: boolean) {
+    const changed = on !== this.festivalOn;
+    this.festivalOn = on;
+    this.festivalRoot?.setActive(on);
+    for (const b of this.festivalBlockers) b.active = on;
+    if (changed && on && announce) {
+      Sfx.play('levelup');
+      this.ui.toast(`The <b>${this.calendar.festival.name}</b> has begun! Stalls in the square, and sky lanterns at the Sacred Lantern.`);
+    }
+  }
+
+  /**
+   * Villagers follow their routines (Schedules.json): a new spot means a walk along a planned path when the player
+   * may see it, else a jump; spots indoors hide them at their door. `snap` = jump everyone (loading, sleeping).
+   */
+  private updateSchedules(snap: boolean) {
+    const file = this.schedules, sky = this.atmo.sky;
+    if (!file) return;
+    const wet = sky.rain > 1 || (sky.snow ?? 0) > 1;
+    const pp = this.player.transform.position;
+    for (const n of this.npcs) {
+      const id = n.npc.npcId;
+      if (!file.npcs[id] || this.story.npcHidden(id)) continue;
+      const p = placementOf(file, id, this.atmo.hour, wet, this.festivalOn);
+      if (!p || (p.spot === n.spot && !snap)) continue;
+      n.spot = p.spot;
+      n.goal = p;
+      const q = n.actor.transform.position;
+      const unseen = Math.hypot(q.x - pp.x, q.z - pp.z) > 45 && Math.hypot(p.x - pp.x, p.z - pp.z) > 45;
+      if (snap || unseen) {
+        this.arrive(n, true);
+        continue;
+      }
+      if (n.inside) this.setInside(n, false);
+      const path = this.guide?.planner.find(q.x, q.z, p.x, p.z, this.festivalOn ? this.festivalBlockers : []);
+      if (!path || path.count < 2) {
+        this.arrive(n, true);
+        continue;
+      }
+      n.path = path.points;
+      n.pathN = path.count;
+      n.pathI = 1;
+      n.target = null;
+    }
+  }
+
+  /** A villager walks its planned path (waits while the player stands in the way). */
+  private walkPath(n: NpcRt, dt: number, pp: Vector3) {
+    const q = n.actor.transform.position;
+    if (Math.hypot(pp.x - q.x, pp.z - q.z) < 1.4) {
+      n.actor.moving = false;
+      return;
+    }
+    let step = 1.9 * dt, x = q.x, z = q.z, dx = 0, dz = 0;
+    const pts = n.path!;
+    while (step > 0 && n.pathI < n.pathN) {
+      const tx = pts[2 * n.pathI], tz = pts[2 * n.pathI + 1];
+      dx = tx - x;
+      dz = tz - z;
+      const d = Math.hypot(dx, dz);
+      if (d <= step) {
+        x = tx;
+        z = tz;
+        step -= d;
+        n.pathI++;
+      } else {
+        x += (dx / d) * step;
+        z += (dz / d) * step;
+        step = 0;
+      }
+    }
+    n.actor.transform.position = new Vector3(x, World.groundY(x, z), z);
+    n.blocker.x = x;
+    n.blocker.z = z;
+    n.actor.moving = true;
+    n.actor.animRate = 0.85;
+    if (Math.abs(dx) + Math.abs(dz) > 1e-4) faceToward(n.actor, dx, dz);
+    if (n.pathI >= n.pathN) this.arrive(n, false);
+  }
+
+  private arrive(n: NpcRt, jump: boolean) {
+    const p = n.goal;
+    n.path = null;
+    if (!p) return;
+    const y = World.groundY(p.x, p.z);
+    if (jump) {
+      n.actor.transform.position = new Vector3(p.x, y, p.z);
+      n.blocker.x = p.x;
+      n.blocker.z = p.z;
+    }
+    n.home = new Vector3(p.x, y, p.z);
+    n.wanderR = p.wander;
+    n.target = null;
+    n.wait = 1 + Math.random() * 2;
+    n.actor.moving = false;
+    n.actor.animRate = 1;
+    if (p.face) n.actor.facing = p.face;
+    if (p.hidden && !jump) {
+      const pl = this.player.transform.position;
+      if (Math.hypot(pl.x - p.x, pl.z - p.z) < 18) Sfx.play('door');
+    }
+    this.setInside(n, p.hidden);
+  }
+
+  private setInside(n: NpcRt, inside: boolean) {
+    n.inside = inside;
+    n.npc.gameObject.setActive(!inside);
+    n.blocker.active = !inside;
+  }
+
+  /** Talk, or one of the party's Lantern Sight verbs where the story has a scene for it (SIGHT_VERBS). */
+  private async npcMenu(n: NpcRt): Promise<string | null> {
+    const id = n.npc.npcId;
+    const talk = this.festivalOn && this.story.has(`fest_${id}`) ? `fest_${id}` : `npc_${id}`;
+    const opts: { label: string; knot: string; desc: string }[] = [];
+    for (const v of SIGHT_VERBS) {
+      const knot = `sight_${id}_${v.verb}`;
+      if (!this.story.has(knot) || !this.state.member(v.hero)) continue;
+      if (!v.repeat && this.state.flag(knot) > 0) continue;
+      opts.push({ label: `✦ ${v.label} (${HEROES[v.hero].name})`, knot, desc: v.desc });
+    }
+    if (!opts.length) return talk;
+    const i = await this.ui.list({
+      title: this.story.speakerName(id),
+      items: [{ label: 'Talk', desc: 'An ordinary chat.' }, ...opts.map((o) => ({ label: o.label, desc: o.desc })), { label: 'Leave', desc: '' }],
+      x: 640, y: 430, anchor: 'c', width: 340, showDesc: true,
+    });
+    if (i === 0) return talk;
+    if (i > 0 && i <= opts.length) return opts[i - 1].knot;
+    return null;
+  }
+
+  /** Campfire Talk at a shrine: the party sits round a fire and talks (ink knot `campfire`). */
+  private async campfire(s: SavePoint) {
+    const sp = s.transform.position;
+    // in front of the shrine (the camera looks from +z): the first spot with room round the fire and nothing
+    // (lantern posts, fences) on the line between the fire and the camera
+    const clear = (x: number, z: number) => {
+      if (!World.walkable(x, z, 1.2)) return false;
+      for (let k = 1.5; k <= 7; k += 0.75) if (!World.walkable(x, z + k, 0.45)) return false;
+      for (const [px, pz] of this.tallProps) if (Math.abs(px - x) < 1.3 && pz > z - 1.8 && pz < z + 8) return false;
+      return true;
+    };
+    const spots: [number, number][] = [[0, 3.4], [3.2, 2.8], [-3.2, 2.8], [0, 4.6], [4.4, 1.2], [-4.4, 1.2], [0, 2.4]];
+    const [ox, oz] = spots.find(([dx, dz]) => clear(sp.x + dx, sp.z + dz)) ?? [0, 2.4];
+    const cx = sp.x + ox;
+    const cz = sp.z + oz;
+    const party = this.partyActors();
+    const saved = party.map((a) => ({ p: a.transform.position.clone(), f: a.facing }));
+    await this.ui.fade(1, 0.5);
+    const fireAt = new Vector3(cx, World.groundY(cx, cz), cz);
+    const fire = this.campfireGo;
+    if (fire) {
+      fire.transform.position = fireAt;
+      fire.transform.localScale = new Vector3(1.3, 1.3, 1.3);
+      fire.setActive(true);
+    }
+    const light = fire?.getComponentInChildren(Light) ?? null;
+    party.forEach((a, i) => {
+      // a half ring on the far side of the fire (both sides and behind it), facing the camera across it
+      const t = party.length === 1 ? 0.3 : 0.1 + (i / (party.length - 1)) * 0.8;
+      const ang = Math.PI + t * Math.PI;
+      const x = cx + Math.cos(ang) * 1.6, z = cz + Math.sin(ang) * 1.25;
+      a.transform.position = new Vector3(x, World.groundY(x, z), z);
+      faceToward(a, cx - x, cz - z);
+      a.moving = false;
+      a.setPose('kneel');
+    });
+    // the fire sits in the upper middle of the screen (the dialogue box covers the lower third)
+    this.rig.frame(fireAt.add(new Vector3(0, -0.4, 1.9)), 8.5, 26);
+    this.rig.snap();
+    let burning = true;
+    void (async () => {
+      while (burning) {
+        if (light) light.intensity = 2.8 + Math.random() * 0.9;
+        await this.wait(0.15);
+      }
+    })();
+    await this.ui.fade(0, 0.6);
+    await this.story.run('campfire');
+    await this.ui.fade(1, 0.5);
+    burning = false;
+    fire?.setActive(false);
+    party.forEach((a, i) => {
+      a.setPose('idle');
+      a.transform.position = saved[i].p;
+      a.facing = saved[i].f;
+    });
+    this.lineUpFollowers();
+    this.rig.follow(this.player.transform);
+    this.rig.snap();
+    await this.ui.fade(0, 0.5);
+  }
+
+  /** Fishing at a FishingSpot (Data.FISH, Life.ts): wait for the bite, then reel inside the zone. */
+  private async goFishing(f: FishingSpot) {
+    if (this.state.flag('wendel_rod') <= 0) {
+      await this.say('', 'The Silvermere runs deep and clear here. Without a rod there is nothing to do but watch it... Old Wendel fishes by the bridge — he might lend you one.');
+      return;
+    }
+    const q = f.transform.position, p = this.player.transform.position;
+    faceToward(this.player, q.x - p.x, q.z - p.z);
+    const d = this.date();
+    const fish = pickFish(fishCandidates(f.kind === 'deep' ? 'deep' : 'river', this.atmo.hour, this.atmo.weather.current, d.id), Math.random());
+    if (!fish) {
+      await this.say('', 'Not a ripple. Nothing seems to bite here right now.');
+      return;
+    }
+    const reel = reelOf(fish.difficulty);
+    this.player.setPose('item');
+    Sfx.play('wind');
+    const r = await this.ui.timing({
+      title: f.kind === 'deep' ? 'Fishing · Deep Pool' : 'Fishing · Silvermere',
+      hint: `${controls().hint('ok')} when the float dips, then inside the gold zone · ${controls().hint('back')} gives up`,
+      zone: reel.zone, speed: reel.speed, hits: reel.hits, misses: reel.misses, wait: 1.4 + Math.random() * 3.4, bite: reel.bite, cls: 'fishing',
+    });
+    this.player.setPose('idle');
+    if (r.cancelled) return;
+    if (!r.ok) {
+      Sfx.play('miss');
+      this.ui.toast(r.early ? 'Too early — the fish took fright.' : r.late ? 'Too slow — it stole the bait.' : 'The line went slack. It got away!');
+      return;
+    }
+    const size = fishSize(fish, Math.random());
+    const first = this.state.caught(fish.id) === 0;
+    const record = this.state.addCatch(fish.id, size);
+    this.give(fish.id, 1, true);
+    Sfx.play(fish.id === 'oldboot' ? 'buzz' : 'chest');
+    this.fx.burst(q.add(new Vector3(0, 0.3, 0)), 'sparkle');
+    if (fish.id === 'oldboot') {
+      this.ui.toast('You reel in... an <b>Old Boot</b>. Wendel will laugh.');
+      return;
+    }
+    const name = ITEMS[fish.id]?.name ?? fish.id;
+    let msg = `Caught a <b>${name}</b>! ${size.toFixed(1)} cm${record && !first ? ' — a new record!' : ''}`;
+    if (first) msg += ' (new in the Fishing Log)';
+    const meal = first ? Object.values(MEALS).find((m) => m.learn === fish.id) : undefined;
+    if (meal) msg += `<br>Bram could cook <b>${meal.name}</b> with it.`;
+    this.ui.toast(msg);
+    this.quests.refresh();
+  }
+
+  /** The Lantern Festival's sky lanterns: once a year, let one go at the Sacred Lantern. */
+  private async releaseLantern() {
+    const year = this.date().year;
+    if (this.state.flag('festival_lantern') >= year) {
+      await this.say('', 'Your lantern is already up among the stars this year. Hundreds more drift after it over the valley.');
+      return;
+    }
+    await this.story.run('festival_lantern');
+    if (this.state.count('skylantern') < 1) {
+      await this.say('', 'You need a Sky Lantern first — the festival stalls sell them.');
+      return;
+    }
+    const c = await this.ui.list({ title: 'Release a Sky Lantern?', items: [{ label: 'Light it and let go' }, { label: 'Not yet' }], x: 640, y: 400, anchor: 'c', width: 320 });
+    if (c !== 0) return;
+    this.state.take('skylantern', 1);
+    const r = await this.ui.timing({ title: 'Sky Lantern', hint: `${controls().hint('ok')} as the warm air lifts it — inside the gold zone`, zone: 0.2, speed: 0.85, hits: 3, misses: 2, cls: 'festival' });
+    if (r.cancelled) {
+      this.state.give('skylantern', 1);
+      return;
+    }
+    this.state.setFlag('festival_lantern', year);
+    const [lx, lz] = World.place('lantern');
+    Sfx.play('light');
+    for (let k = 0; k < 7; k++) {
+      this.fx.burst(new Vector3(lx + Math.sin(k) * 0.4, World.groundY(lx, lz) + 3 + k * 1.6, lz - k * 0.3), k % 2 ? 'light' : 'sparkle');
+      await this.wait(0.35);
+    }
+    if (r.ok && r.misses === 0) {
+      this.give(this.state.owned('wishcharm') === 0 ? 'wishcharm' : 'festivalcharm');
+      await this.say('', 'It rises straight and true, a small sun among the others. The crowd cheers!');
+    } else if (r.ok) {
+      this.give('candyapple', 2);
+      await this.say('', 'It wobbles a little, then catches the warm air and climbs after the others.');
+    } else {
+      this.give('candyapple', 1);
+      await this.say('', 'It dips low over the roofs... and then, somehow, it rises all the same.');
+    }
+    await this.story.run('festival_wish');
   }
 
   // ---------------------------------------------------------------- regions + HUD
@@ -1341,7 +1811,7 @@ export class GameManager extends MonoBehaviour {
     const at = (t: { position: Vector3 }): [number, number] => [t.position.x, t.position.z];
     switch (kind) {
       case 'npc': {
-        const n = this.npcs.find((x) => x.npc.npcId === name && x.npc.gameObject.activeSelf);
+        const n = this.npcs.find((x) => x.npc.npcId === name && (x.npc.gameObject.activeSelf || x.inside));
         return n ? at(n.actor.transform) : null;
       }
       case 'chest': {
@@ -1396,12 +1866,16 @@ export class GameManager extends MonoBehaviour {
       this.ui.q('#gold .gold-value').textContent = String(st.data.gold);
       this.ui.q('#objective .obj-text').textContent = this.objective();
     });
-    const clock = `${this.atmo.clockText} · ${this.atmo.sky.label}`;
+    const d = this.date();
+    const clock = `${this.atmo.clockText} · ${this.atmo.sky.label} · ${d.season}:${d.day} · ${this.festivalOn}`;
     if (clock !== this.clockShown) {
       this.clockShown = clock;
       this.ui.q('#clock .clk-time').textContent = this.atmo.clockText;
       this.ui.q('#clock .clk-weather').textContent = this.atmo.sky.label;
-      this.ui.q('#clock .clk-icon').textContent = this.atmo.night ? '☾' : this.atmo.sky.rain > 1 ? '☂' : this.atmo.sky.clouds > 0.3 ? '☁' : '☀';
+      this.ui.q('#clock .clk-date').textContent = this.festivalOn ? this.calendar.festival.name : `${d.name} ${d.day}`;
+      this.ui.q('#clock').classList.toggle('festival', this.festivalOn);
+      const sky = this.atmo.sky;
+      this.ui.q('#clock .clk-icon').textContent = (sky.snow ?? 0) > 1 ? '❄' : this.atmo.night ? '☾' : sky.rain > 1 ? '☂' : sky.clouds > 0.3 ? '☁' : '☀';
     }
   }
 }

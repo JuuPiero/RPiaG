@@ -135,6 +135,39 @@ Tham khảo: Octopath Traveler (HD-2D, Break / Boost), Dragon Quest (làng, quá
   - Hệ số sát thương theo thời tiết.
 - Lưu: `SaveData.hour` + `SaveData.weather` (from, to, t, hold, seed).
 
+### Thế giới sống (Life.ts, Seasons.ts)
+- **Lịch** (`Data/Calendar.json`):
+  - 4 mùa × 7 ngày; ngày tăng khi đồng hồ qua nửa đêm (cả khi ngủ trọ).
+  - Mỗi mùa có trọng số thời tiết riêng (mùa đông có `snow`) và màu cỏ / lá / đất. Các màu trộn mượt theo ngày
+    (bước mỗi giờ < 0,06).
+- **Seasons.ts** áp mùa lên thế giới:
+  - Tint của terrain layer, màu cỏ (đổi theo bước nhỏ: mỗi lần đổi là dựng lại patch cỏ), `_Color` của lá.
+  - Hai global `_Wetness` / `_Snow` cho shader Painted / Thatch / Foliage: ướt = tối + bóng + vũng; tuyết = phủ mặt
+    hướng lên.
+  - Terrain phủ tuyết bằng `diffuseRemapMin` / `diffuseRemapMax` (albedo = tex × (max − min) + min) và cỏ thưa đi.
+  - Tuyết dày lên trong ~40 s khi đang rơi; tan trong 36 giờ game (mùa đông) hoặc 4 giờ (mùa khác).
+- **Lịch dân làng** (`Data/Schedules.json`):
+  - Mỗi NPC có danh sách `{ from, at, wander, rain, hidden }`. Ra khỏi tầm nhìn (> 45 m) thì nhảy thẳng tới chỗ
+    mới; trong tầm nhìn thì đi bộ theo đường của `GuidePlanner` (tránh quầy lễ hội), 1,9 m/s, đứng chờ nếu
+    người chơi chắn đường.
+  - `hidden` = vào nhà ở một cửa `*_door`: NPC ẩn, cửa có lời nhắc Knock.
+- **Lantern Sight**:
+  - Menu nói chuyện thêm dòng ✦ cho mỗi hành động có knot `sight_<npc>_<verb>` mà người làm được đang trong nhóm.
+  - Ask = Alden, Mend = Mira, Barter = Kael (làm lại được), Read = Vivienne.
+  - Mỗi knot chạy một lần: flag cùng tên.
+- **Campfire Talk**:
+  - Lửa trại (object `Campfire` của scene) đặt trước đền, ở chỗ camera nhìn không bị cột đèn / đuốc che.
+  - Nhóm ngồi nửa vòng phía sau lửa, chạy knot `campfire` (chọn đoạn chat theo tiến độ, mùa, lễ hội).
+- **Rèn / nấu / câu cá** (`Data.ts`: `FORGE_LEVELS`, `FORGE_RECIPES`, `MEALS`, `FISH`; luật ở `Life.ts`):
+  - Rèn: temper +1..+5 tốn nguyên liệu + vàng.
+  - Món ăn: buff trong N trận (`mealBattle` trừ dần).
+  - Câu cá: chờ phao chìm rồi bấm trong vùng vàng (`ui.timing`). Độ khó theo loại cá; cá theo nơi (sông / vực),
+    giờ, thời tiết, mùa.
+- **Lantern Festival**: chiều tối ngày 5 mùa thu.
+  - Nhóm object `Festival` hiện ra; quầy hàng chặn đường đi của NPC.
+  - NPC đứng ở chỗ lễ hội của mình, lời thoại `fest_<npc>`.
+  - Thả đèn trời: một lần mỗi năm, timing 3 lần trúng, phần thưởng theo kết quả.
+
 ## Dữ liệu cốt truyện
 
 Cốt truyện, nhiệm vụ, lời NPC và cutscene đều là **dữ liệu**. Code chỉ là bộ chạy chung (`StoryRunner.ts`).
@@ -172,4 +205,5 @@ Cốt truyện, nhiệm vụ, lời NPC và cutscene đều là **dữ liệu**.
 | `State.ts` / `Data.ts` | Trạng thái lưu, dữ liệu nhân vật / kỹ năng / quái / đồ |
 | `Controls.ts` | Hành động + binding bàn phím / tay cầm (com.pia.inputsystem), đổi phím, tên phím cho gợi ý UI |
 | `MapView.ts` | Ảnh bản đồ vẽ từ terrain, minimap, bản đồ thế giới + dấu |
+| `Life.ts` / `Seasons.ts` | Lịch, mùa, lịch dân làng, câu cá, rèn, món ăn (không import engine, test trong Node) / áp mùa + ướt + tuyết lên terrain, cỏ, lá |
 | `QuestGuide.ts` / `GuidePath.ts` | Dải sáng chỉ đường: mesh dải sáng + cột sáng; tìm đường A* (không import engine, test được trong Node) |

@@ -90,7 +90,8 @@ const gateFlags = sceneComps('Gate').map((d) => d.flag);
 const sheetIds = new Set(fs.readdirSync(path.join(game, 'Art/Characters')).concat(fs.readdirSync(path.join(game, 'Art/Monsters'))).filter((f) => f.endsWith('.png')).map((f) => f.slice(0, -4)));
 
 const known = {
-  flag: (v) => v in quests.flags,
+  // a key ending in '*' declares a family of flags ("sight_*")
+  flag: (v) => v in quests.flags || Object.keys(quests.flags).some((k) => k.endsWith('*') && v.startsWith(k.slice(0, -1))),
   item: (v) => v in Data.ITEMS,
   quest: (v) => v in quests.quests,
   hero: (v) => v in Data.HEROES,
@@ -201,12 +202,16 @@ for (const name of Object.keys(Spec.EXTERNALS)) if (!externalsDeclared.has(name)
 // ---- knots the game calls
 const story = new Story(json);
 const knots = new Set([...story.mainContentContainer.namedContent.keys()]);
-for (const k of ['intro', 'found', 'ending', 'crest_found', 'lair']) if (!knots.has(k)) err(`missing knot '${k}'`);
+for (const k of ['intro', 'found', 'ending', 'crest_found', 'lair', 'campfire', 'festival_lantern', 'festival_wish']) if (!knots.has(k)) err(`missing knot '${k}'`);
 for (const id of npcIds) if (!knots.has(`npc_${id}`)) err(`Npc '${id}' of the scene has no knot npc_${id}`);
 for (const id of triggerIds) if (!knots.has(`trigger_${id}`)) err(`EventTrigger '${id}' of the scene has no knot trigger_${id}`);
 for (const k of knots) {
   if (k.startsWith('npc_') && !npcIds.includes(k.slice(4))) warn(`knot ${k}: no Npc '${k.slice(4)}' in the scene`);
   if (k.startsWith('trigger_') && !triggerIds.includes(k.slice(8))) warn(`knot ${k}: no EventTrigger '${k.slice(8)}' in the scene`);
+  // Lantern Sight scenes (GameManager SIGHT_VERBS) and festival talks
+  const sight = /^sight_(.+)_([a-z]+)$/.exec(k);
+  if (k.startsWith('sight_') && (!sight || !npcIds.includes(sight[1]) || !['ask', 'mend', 'barter', 'read'].includes(sight[2]))) err(`knot ${k}: expected sight_<npc of the scene>_<ask|mend|barter|read>`);
+  if (k.startsWith('fest_') && !npcIds.includes(k.slice(5))) err(`knot ${k}: no Npc '${k.slice(5)}' in the scene`);
 }
 for (const f of gateFlags) if (!known.flag(f)) err(`Gate flag '${f}' of the scene is not declared in Quests.json flags`);
 
@@ -260,7 +265,11 @@ function makeState(level) {
   // the clock and the weather vary with the level, so night / rain branches run too
   st.night = level % 2 === 1;
   st.hour = st.night ? 22 : 10;
-  st.weather = ['clear', 'storm', 'rain', 'clear'][level] ?? 'clear';
+  st.weather = ['clear', 'storm', 'rain', 'snow'][level] ?? 'clear';
+  st.season = ['autumn', 'winter', 'spring', 'summer'][level];
+  st.festival = level === 2;
+  st.fish = [{}, { minnow: 1, perch: 2, trout: 1 }, { minnow: 3, perch: 1, trout: 1, pike: 1, eel: 1, carp: 1 }, Object.fromEntries(Object.keys(Data.FISH).filter((f) => f !== 'oldboot').map((f) => [f, 1]))][level];
+  st.meal = level === 1 ? 'troutpie' : '';
   if (level >= 1) Object.assign(st.quests.main, { step: 2 }), st.party.push('mira');
   if (level >= 2) {
     st.quests.main.step = 4;
@@ -289,6 +298,13 @@ function bind(s, st, where) {
     hour: () => st.hour ?? 12,
     is_night: () => !!st.night,
     weather: () => st.weather ?? 'clear',
+    season: () => st.season ?? 'autumn',
+    day: () => st.day ?? 3,
+    year: () => 1,
+    festival: () => !!st.festival,
+    caught: (i) => st.fish?.[i] ?? 0,
+    fish_kinds: () => Object.keys(st.fish ?? {}).length,
+    meal: () => st.meal ?? '',
     set_flag: (n, v) => void (st.flags[n] = v),
     give: (i, n) => void (st.items[i] = (st.items[i] ?? 0) + n),
     give_quiet: (i, n) => void (st.items[i] = (st.items[i] ?? 0) + n),
@@ -348,7 +364,7 @@ function simulate(entry, args, level, choicePath) {
   }
   return branches;
 }
-const entries = [['intro', []], ['ending', []], ...[...knots].filter((k) => /^(npc|trigger)_/.test(k)).map((k) => [k, []]), ...Object.keys(Data.ITEMS).map((i) => ['found', [i]])];
+const entries = [['intro', []], ['ending', []], ...[...knots].filter((k) => /^(npc|trigger|sight|fest)_/.test(k) || ['campfire', 'festival_lantern', 'festival_wish'].includes(k)).map((k) => [k, []]), ...Object.keys(Data.ITEMS).map((i) => ['found', [i]])];
 for (const [entry, args] of entries)
   for (let level = 0; level <= 3; level++) {
     const queue = [[]];

@@ -24,6 +24,14 @@ EXTERNAL hour()                // 0-23, the in-game clock (Data/Clock.json)
 EXTERNAL is_night()            // true between Clock.json nightFrom and nightTo
 EXTERNAL weather()             // the weather state id: "clear", "cloudy", "rain", "storm", "mist", "ashfall" (Data/Weather.json)
 // ---- changes
+EXTERNAL season()             // "spring", "summer", "autumn", "winter" (Data/Calendar.json)
+EXTERNAL day()                // 1-based day of the season
+EXTERNAL year()
+EXTERNAL festival()           // true while the Lantern Festival runs
+EXTERNAL caught(item)         // how many of a fish the party has caught
+EXTERNAL fish_kinds()         // kinds of fish caught (the Old Boot doesn't count)
+EXTERNAL meal()               // the meal eaten (Data.MEALS id) or ""
+
 EXTERNAL set_flag(name, value)
 EXTERNAL give(item, n)         // with a "Received" toast
 EXTERNAL give_quiet(item, n)
@@ -38,6 +46,7 @@ EXTERNAL finish_quest(quest)   // gives the quest's rewards (Quests.json)
 INCLUDE Village.ink
 INCLUDE Journey.ink
 INCLUDE Crests.ink
+INCLUDE Life.ink
 
 -> END
 

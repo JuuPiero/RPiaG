@@ -70,9 +70,24 @@ GameObject mỗi frame (~35–40 % CPU khi CPU yếu) — sẽ thay bằng hệ 
 
 ---
 
-## Giai đoạn 3 — v1.3 "Thế giới sống"
+## Giai đoạn 3 — v1.3 "Thế giới sống" — ✅ xong
 
 Tận dụng ngày đêm + thời tiết đã làm: bây giờ chúng mới chỉ đổi không khí, cần biến chúng thành gameplay.
+
+Đã làm hết 3.1–3.8. Khác / thêm so với kế hoạch:
+- Lịch: `Data/Calendar.json` (4 mùa × 7 ngày, năm 28 ngày; mùa đông có tuyết).
+- Lễ hội: Lantern Festival chiều tối ngày 5 mùa thu.
+- Sinh hoạt: `Data/Schedules.json`, NPC tự đi đường bằng `GuidePlanner`.
+- Lantern Sight là lựa chọn ✦ trong menu nói chuyện, nội dung ở `Story/Life.ink` (`sight_<npc>_<verb>`).
+- Lửa trại: Campfire Talk ở đền thờ (knot `campfire`).
+- Rèn / nấu ăn / câu cá có bảng ở `Data.ts` (`FORGE_*`, `MEALS`, `FISH`), luật ở `Life.ts`.
+- Ông câu cá Wendel phát cần câu và Fishing Log.
+- Ướt / tuyết: global shader `_Wetness` / `_Snow` (Painted / Thatch / Foliage).
+- Terrain: phủ tuyết qua `TerrainLayer.diffuseRemapMin` (engine thêm trường này của Unity, PiaEngine). Cỏ thưa dần khi tuyết dày.
+
+Sửa lỗi của giai đoạn 2: vòng chặn của 4 hang ổ (r 8 m) và 6 cột crest (r 3,5 m) bị đưa nhầm vào lưới đi bộ nên
+không đi bộ tới được. Giờ chúng chỉ đẩy cây ra (`treeFree` trong make-world). `Tools~/life-test.mjs` kiểm tra mọi
+CrestShrine / BossLair / FishingSpot đi bộ tới được từ quảng trường.
 
 | # | Việc | Cỡ | Ghi chú |
 |---|---|---|---|

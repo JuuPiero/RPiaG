@@ -503,3 +503,25 @@ export function torch(h = 2.2) {
   disc(core, 0, h + 0.26, 0, 0.15, 8);
   return { wood, iron, core };
 }
+
+/** A campfire (Campfire Talk at the shrines): a ring of stones, four logs leaning into a cone, an ember core (the flames are particles). */
+export function campfire() {
+  const wood = new TGeo(), stone = new TGeo(), core = new TGeo();
+  const r = rng(77);
+  for (let k = 0; k < 10; k++) {
+    const a = (k / 10) * Math.PI * 2 + r() * 0.2;
+    const s = 0.16 + r() * 0.08;
+    stone.aabb([Math.cos(a) * 0.62 - s / 2, 0, Math.sin(a) * 0.62 - s / 2], [s, s * (0.7 + r() * 0.4), s]);
+  }
+  for (let k = 0; k < 4; k++) {
+    const a = (k / 4) * Math.PI * 2 + 0.4;
+    wood.cylinder([Math.cos(a) * 0.48, 0.03, Math.sin(a) * 0.48], [Math.cos(a) * 0.05, 0.5, Math.sin(a) * 0.05], 0.065, 0.05, 6, 1, 1, 2);
+  }
+  for (let k = 0; k < 2; k++) {
+    const a = k * 1.7 + 0.9;
+    wood.cylinder([Math.cos(a) * 0.42, 0.06, Math.sin(a) * 0.42], [-Math.cos(a) * 0.42, 0.06, -Math.sin(a) * 0.42], 0.06, 0.06, 6, 1, 1, 2);
+  }
+  core.cylinder([0, 0.01, 0], [0, 0.12, 0], 0.32, 0.22, 10, 1);
+  disc(core, 0, 0.12, 0, 0.22, 10);
+  return { wood, stone, core };
+}

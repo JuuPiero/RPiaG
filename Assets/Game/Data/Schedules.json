@@ -1,0 +1,98 @@
+{
+  "// about": "Daily routines of Thornbury's villagers (Scripts/Life.ts placementOf, walked by GameManager): spots = world [x, z] (same space as Places.json; house spots are their doors). An entry rules from its hour until the next one; hidden = indoors (walks to the door and goes in); rain = another spot while it rains (a *_door spot = goes inside); festival = where the villager stands during the Lantern Festival (Calendar.json). Villagers without an entry keep their place (story characters).",
+  "spots": {
+    "store": [-28, 106.5],
+    "store_door": [-30, 106],
+    "smithy": [34, 109.5],
+    "smithy_door": [30, 110],
+    "inn_front": [22, 79],
+    "inn_door": [25, 76],
+    "well": [-8, 96.5],
+    "bench": [-17, 88],
+    "square": [2, 98],
+    "field": [64, 116],
+    "barn_door": [50, 95],
+    "cottage_door": [6, 129],
+    "small_cottage_door": [-16, 132],
+    "bridge_road": [-6, 60],
+    "riverbank": [14, 58],
+    "elder_yard": [-18, 80],
+    "fest_stall_a": [16, 93],
+    "fest_stall_b": [0, 95.5],
+    "fest_hilda": [-3, 91],
+    "fest_smith": [19, 89],
+    "fest_farmer": [12, 97.5],
+    "fest_kid": [5, 92],
+    "fest_girl": [9, 93.5],
+    "fest_granny": [-6, 86.5],
+    "fest_minstrel": [11, 81]
+  },
+  "npcs": {
+    "hilda": {
+      "entries": [
+        { "from": 6.5, "at": "store", "wander": 1.2, "face": "down" },
+        { "from": 12, "at": "well", "rain": "store" },
+        { "from": 13, "at": "store", "wander": 1.2, "face": "down" },
+        { "from": 18.5, "at": "inn_front", "rain": "store" },
+        { "from": 21, "at": "store_door", "hidden": true }
+      ],
+      "festival": "fest_hilda"
+    },
+    "smith": {
+      "entries": [
+        { "from": 6, "at": "smithy", "face": "left" },
+        { "from": 12, "at": "inn_front", "rain": "smithy" },
+        { "from": 13, "at": "smithy", "face": "left" },
+        { "from": 19.5, "at": "inn_front", "rain": "inn_door" },
+        { "from": 22, "at": "smithy_door", "hidden": true }
+      ],
+      "festival": "fest_smith"
+    },
+    "farmer": {
+      "entries": [
+        { "from": 5.5, "at": "field", "wander": 4, "rain": "barn_door" },
+        { "from": 12, "at": "barn_door" },
+        { "from": 13, "at": "field", "wander": 4, "rain": "barn_door" },
+        { "from": 18.5, "at": "inn_front", "rain": "inn_door" },
+        { "from": 21.5, "at": "cottage_door", "hidden": true }
+      ],
+      "festival": "fest_farmer"
+    },
+    "kid": {
+      "entries": [
+        { "from": 7.5, "at": "square", "wander": 6, "rain": "cottage_door" },
+        { "from": 12, "at": "riverbank", "wander": 3, "rain": "cottage_door" },
+        { "from": 16, "at": "square", "wander": 6, "rain": "cottage_door" },
+        { "from": 20, "at": "cottage_door", "hidden": true }
+      ],
+      "festival": "fest_kid"
+    },
+    "girl": {
+      "entries": [
+        { "from": 8, "at": "square", "wander": 5, "rain": "small_cottage_door" },
+        { "from": 15, "at": "bench", "rain": "small_cottage_door" },
+        { "from": 16.5, "at": "square", "wander": 5, "rain": "small_cottage_door" },
+        { "from": 19.5, "at": "small_cottage_door", "hidden": true }
+      ],
+      "festival": "fest_girl"
+    },
+    "granny": {
+      "entries": [
+        { "from": 7, "at": "bench", "face": "right", "rain": "small_cottage_door" },
+        { "from": 10.5, "at": "store", "rain": "small_cottage_door" },
+        { "from": 11.5, "at": "bench", "face": "right", "rain": "small_cottage_door" },
+        { "from": 18, "at": "small_cottage_door", "hidden": true }
+      ],
+      "festival": "fest_granny"
+    },
+    "traveler": {
+      "entries": [
+        { "from": 9, "at": "square", "wander": 2, "rain": "inn_door" },
+        { "from": 14, "at": "bridge_road", "rain": "inn_door" },
+        { "from": 17, "at": "inn_front", "rain": "inn_door" },
+        { "from": 23, "at": "inn_door", "hidden": true }
+      ],
+      "festival": "fest_minstrel"
+    }
+  }
+}

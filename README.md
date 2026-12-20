@@ -67,6 +67,18 @@ trận tự đổi theo thiết bị vừa dùng (bàn phím hay tay cầm). Chu
 - **Thời tiết** theo vùng, chuyển mượt: Clear, Overcast, Rain, Thunderstorm (sấm chớp), Mist, Ashfall. Mưa có vệt mưa
   + vòng nước bắn trên đất, trời xám lại, âm thanh mưa / gió. Trong trận, thời tiết đổi sát thương (mưa làm lửa
   yếu đi, băng mạnh hơn; bão làm gió và ánh sáng mạnh hơn...).
+- **Lịch + mùa**: 4 mùa × 7 ngày (HUD ghi "Autumn 3"). Màu cỏ / lá / đất và thời tiết đổi theo mùa; mùa đông có
+  tuyết rơi, tuyết phủ mái nhà, ngọn cây, mặt đất, cỏ thưa đi; mưa làm đất / đá / gỗ tối màu, bóng loáng, đọng vũng.
+- **Lantern Festival**: chiều tối ngày 5 mùa thu ở Thornbury: quầy hàng, đèn lồng, lời thoại riêng của từng NPC
+  (`fest_<npc>`), thả đèn trời (mini-game timing, mỗi năm một lần, phần thưởng riêng).
+- **Dân làng sinh hoạt**: theo giờ NPC tự đi bộ giữa nhà, chợ, quán trọ, giếng (tự tìm đường); trời mưa và ban đêm
+  thì vào nhà (gõ cửa để nói chuyện).
+- **Lantern Sight**: hành động riêng của từng thành viên với NPC: Alden *Ask*, Mira *Mend*, Kael *Barter*, Vivienne
+  *Read* (mở công thức nấu ăn, tin tức, đồ, bí mật).
+- **Campfire Talk**: nghỉ ở đền thờ khi có từ 2 người trở lên → cả nhóm ngồi quanh lửa trại trò chuyện (mở dần theo
+  tiến độ).
+- **Rèn đồ** ở lò của Gorm (temper +1..+5, rèn đồ mới từ nguyên liệu), **nấu ăn** ở Golden Goose (món ăn = buff
+  trong N trận), **câu cá** ở 7 bến sông (cá theo giờ / thời tiết / mùa, Fishing Log, quà của ông Wendel).
 - **Lưu / tải**: 3 ô lưu + ô **Auto** (tự lưu khi sang vùng mới, sau 20 s trở lên, và khi nghỉ ở đền thờ) + Continue.
   Lưu cả giờ và thời tiết.
 - **Bản đồ**: minimap tròn góc dưới phải (tắt được), Menu ▸ Map / phím M = bản đồ giấy da vẽ từ terrain (đường, cây,
@@ -93,12 +105,14 @@ trận tự đổi theo thiết bị vừa dùng (bàn phím hay tay cầm). Chu
 | `Assets/Game/Story/World.json` | Tên vùng, chướng ngại theo điều kiện, credits |
 | `Assets/Game/Data/Clock.json` | Đồng hồ: tốc độ, giờ bắt đầu, khoảng đêm, giờ thức dậy, các key ánh sáng trong ngày |
 | `Assets/Game/Data/Weather.json` | Trạng thái thời tiết (mưa, mây, sương, gió, sấm, hệ số sát thương) và bảng theo vùng |
-| `Assets/Game/Scripts/Data.ts` | Nhân vật, kỹ năng, quái, vật phẩm, cửa hàng, bảng chạm trán (cả bảng ban đêm `<vùng>_night`) |
+| `Assets/Game/Data/Calendar.json` | Lịch: mùa, số ngày, màu cỏ / lá / đất, trọng số thời tiết theo mùa, ngày lễ hội |
+| `Assets/Game/Data/Schedules.json` | Điểm hẹn (`spots`) và lịch theo giờ của từng dân làng (điểm mưa, vào nhà, chỗ đứng lễ hội) |
+| `Assets/Game/Scripts/Data.ts` | Nhân vật, kỹ năng, quái, vật phẩm, cửa hàng, bảng chạm trán (cả bảng ban đêm `<vùng>_night`), rèn (`FORGE_*`), món ăn (`MEALS`), cá (`FISH`) |
 
 ### Viết cốt truyện (ink)
 
 Game chạy từng knot: `intro`, `npc_<id>` khi nói chuyện với NPC, `trigger_<id>` khi đi vào một EventTrigger,
-`found` sau khi mở rương, `ending` sau trùm cuối. Các kiểu dòng:
+`found` sau khi mở rương, `ending` sau trùm cuối, `sight_<npc>_<ask|mend|barter|read>` (Lantern Sight), `fest_<npc>` (nói chuyện trong lễ hội), `campfire`, `festival_lantern` / `festival_wish`. Các kiểu dòng:
 
 ```ink
 elder: Alden, you've come.                 // hội thoại: <id người nói trong Cast.json>: chữ
@@ -110,11 +124,11 @@ The wind smells of ash.                    // dẫn truyện
 ```
 
 - **Hàm EXTERNAL** (khai báo đầu `Story.ink`): hỏi — `flag`, `count`, `gold`, `member`, `step`, `done`, `progress`,
-  `hour` (0–23), `is_night`, `weather` ("clear", "cloudy", "rain", "storm", "mist", "ashfall"); đổi — `set_flag`, `give`,
+  `hour` (0–23), `is_night`, `weather` ("clear", "cloudy", "rain", "storm", "mist", "ashfall", "snow"), `season`, `day`, `year`, `festival`, `caught(item)`, `fish_kinds`, `meal`; đổi — `set_flag`, `give`,
   `give_quiet`, `take`, `give_gold`, `take_gold`, `heal_all`, `start_quest`, `set_step`, `finish_quest`.
 - **Lệnh sân khấu** (`> tên tham số`): `wait`, `fade`, `banner`, `face`, `pose`, `play`, `tint`, `spawn`, `despawn`,
   `frame`, `follow`, `shake`, `sfx`, `music`, `fx`, `battle`, `join`, `shop`, `walk`, `world`, `lantern`, `teleport`,
-  `toast`, `sleep`, `credits`, `save_prompt`, `title`. Danh sách đầy đủ kèm kiểu tham số: `Scripts/StorySpec.ts`.
+  `toast`, `sleep`, `credits`, `save_prompt`, `title`, `forge`, `cook`, `fishlog`. Danh sách đầy đủ kèm kiểu tham số: `Scripts/StorySpec.ts`.
 
 ### Kiểm tra
 
@@ -123,6 +137,8 @@ node Tools~/story.mjs            # biên dịch Story.ink → Story.ink.json r�
 node Tools~/story.mjs --check    # chỉ kiểm tra (exit 1 nếu có lỗi)
 node Tools~/sky-test.mjs         # đồng hồ + thời tiết: quay vòng nửa đêm, blend, seed, lưu / tải
 node Tools~/guide-test.mjs       # dải sáng chỉ đường: mọi target của Quests.json có thật, tới được, đường mượt
+node Tools~/life-test.mjs        # lịch / mùa / lễ hội, lịch dân làng (mọi tuyến đi được), câu cá, rèn, nấu ăn,
+                                 # mọi cột crest / hang ổ / bến câu đi bộ tới được
 ```
 
 `story.mjs` kiểm tra: lỗi biên dịch ink, mọi tham chiếu (flag, vật phẩm, nhiệm vụ, nhân vật, người nói, cửa hàng,

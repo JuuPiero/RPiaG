@@ -137,6 +137,13 @@ export class StoryRunner {
       hour: () => Math.floor(this.g.atmo.hour),
       is_night: () => this.g.atmo.night,
       weather: () => this.g.atmo.weather.current,
+      season: () => this.g.date().id,
+      day: () => this.g.date().day,
+      year: () => this.g.date().year,
+      festival: () => this.g.festivalOn,
+      caught: (i: string) => st().caught(i),
+      fish_kinds: () => Object.keys(st().data.fish ?? {}).filter((k) => k !== 'oldboot').length,
+      meal: () => st().data.meal?.id ?? '',
       set_flag: (n: string, v: number) => st().setFlag(n, v),
       give: (i: string, n: number) => this.g.give(i, n),
       give_quiet: (i: string, n: number) => this.g.give(i, n, true),
@@ -245,6 +252,9 @@ export class StoryRunner {
         await g.ui.credits(this.creditsHtml());
         g.ui.show('#ending', false);
         return;
+      case 'forge': return g.menus.forge(this.tr(c.text));
+      case 'cook': return g.menus.cook(this.tr(c.text));
+      case 'fishlog': return g.menus.fishLog();
       case 'save_prompt': {
         const i = await g.ui.list({ title: 'Save your completed journey?', items: [{ label: 'Save' }, { label: 'Don\'t save' }], x: 640, y: 360, anchor: 'c', width: 320, cancel: false });
         if (i === 0) await g.menus.saveMenu();

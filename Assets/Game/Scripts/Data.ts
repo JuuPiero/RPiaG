@@ -285,7 +285,8 @@ export const LINKS: LinkDef[] = [
 ];
 export const linkOf = (a: string, b: string) => LINKS.find((l) => (l.pair[0] === a && l.pair[1] === b) || (l.pair[0] === b && l.pair[1] === a)) ?? null;
 
-export type ItemKind = 'consumable' | 'weapon' | 'armor' | 'accessory' | 'key';
+/** material = forging / cooking ingredients and fish (sold, not used) */
+export type ItemKind = 'consumable' | 'weapon' | 'armor' | 'accessory' | 'key' | 'material';
 export interface ItemDef {
   id: string;
   name: string;
@@ -351,6 +352,122 @@ export const ITEMS: Record<string, ItemDef> = {
   moss: I({ id: 'moss', name: 'Glowmoss Stone', kind: 'key', price: 0, desc: 'A stone furred with glowing moss. The smith needs these.' }),
   firefly: I({ id: 'firefly', name: 'Firefly Jar', kind: 'key', price: 0, desc: 'A glass jar full of fireflies.' }),
   seal: I({ id: 'seal', name: 'Lantern Seal', kind: 'key', price: 0, desc: 'The seal of the Lamplighters; it opens the sealed ruins.' }),
+  // ---- v1.3: forging materials (dropped by monsters; Gorm forges with them, Bram cooks the herbs)
+  slimegel: I({ id: 'slimegel', name: 'Slime Gel', kind: 'material', price: 8, desc: 'Cool, wobbly gel. Gorm tempers blades in it.' }),
+  shell: I({ id: 'shell', name: 'Hard Shell', kind: 'material', price: 14, desc: 'A beetle or crab shell, hard as horn.' }),
+  pelt: I({ id: 'pelt', name: 'Wolf Pelt', kind: 'material', price: 16, desc: 'Thick grey fur for grips and cloaks.' }),
+  feather: I({ id: 'feather', name: 'Hawk Feather', kind: 'material', price: 14, desc: 'A long flight feather that hums in the wind.' }),
+  duskwing: I({ id: 'duskwing', name: 'Dusk Wing', kind: 'material', price: 18, desc: 'A leathery bat wing, light and tough.' }),
+  herb: I({ id: 'herb', name: 'Wild Herbs', kind: 'material', price: 6, desc: 'Fragrant leaves and caps. Bram cooks with them.' }),
+  wispmote: I({ id: 'wispmote', name: 'Wisp Mote', kind: 'material', price: 30, desc: 'A spark of a will-o-wisp that never quite goes out.' }),
+  ironore: I({ id: 'ironore', name: 'Old Iron', kind: 'material', price: 34, desc: 'Iron from a fallen sentinel, still sound.' }),
+  emberstone: I({ id: 'emberstone', name: 'Ember Stone', kind: 'material', price: 40, desc: 'A stone that glows like forge coals.' }),
+  heartwood: I({ id: 'heartwood', name: 'Heartwood', kind: 'material', price: 45, desc: 'The living core of a moss golem.' }),
+  // ---- v1.3: fish (Silvermere; Fishing.ts, FISH below)
+  minnow: I({ id: 'minnow', name: 'Silver Minnow', kind: 'material', price: 6, desc: 'Small and quick. Good in a stew.' }),
+  perch: I({ id: 'perch', name: 'River Perch', kind: 'material', price: 14, desc: 'Striped and spiny, sweet when fried.' }),
+  trout: I({ id: 'trout', name: 'Rainbow Trout', kind: 'material', price: 22, desc: 'It shimmers in every colour of a rainbow.' }),
+  pike: I({ id: 'pike', name: 'Old Pike', kind: 'material', price: 40, desc: 'A long-jawed hunter of the dawn and dusk shallows.' }),
+  eel: I({ id: 'eel', name: 'Night Eel', kind: 'material', price: 34, desc: 'It only bites after dark.' }),
+  stormwhisker: I({ id: 'stormwhisker', name: 'Stormwhisker', kind: 'material', price: 48, desc: 'A catfish that rises in heavy rain.' }),
+  carp: I({ id: 'carp', name: 'Golden Carp', kind: 'material', price: 60, desc: 'Fat, golden and lucky - or so the anglers say.' }),
+  frostchar: I({ id: 'frostchar', name: 'Frostscale Char', kind: 'material', price: 55, desc: 'Found under the winter ice of the deep pool.' }),
+  moonfin: I({ id: 'moonfin', name: 'Moonfin', kind: 'material', price: 90, desc: 'Its fins glow faintly, like moonlight on water.' }),
+  oldboot: I({ id: 'oldboot', name: 'Old Boot', kind: 'material', price: 1, desc: 'Not a fish.' }),
+  // ---- v1.3: forged equipment (Gorm, FORGE_RECIPES)
+  shellbreaker: I({ id: 'shellbreaker', name: 'Shellbreaker', kind: 'weapon', weaponType: 'sword', price: 0, bonus: { atk: 15, def: 2 }, desc: 'A heavy blade with a shell-plated guard.' }),
+  galestring: I({ id: 'galestring', name: 'Gale-string Bow', kind: 'weapon', weaponType: 'bow', price: 0, bonus: { atk: 15, spd: 3 }, desc: 'Fletched with hawk feathers; arrows ride the wind.' }),
+  wispwood: I({ id: 'wispwood', name: 'Wispwood Staff', kind: 'weapon', weaponType: 'staff', price: 0, bonus: { mag: 15, atk: 5, sp: 5 }, desc: 'A little wisp light lives in its crook.' }),
+  emberscript: I({ id: 'emberscript', name: 'Emberscript', kind: 'weapon', weaponType: 'book', price: 0, bonus: { mag: 17 }, desc: 'Its letters are written in ember ink and never cool.' }),
+  peltcloak: I({ id: 'peltcloak', name: 'Wolfpelt Cloak', kind: 'armor', price: 0, bonus: { def: 11, spd: 1 }, desc: 'Warm, light, and smells only a little of wolf.' }),
+  heartguard: I({ id: 'heartguard', name: 'Heartwood Guard', kind: 'accessory', price: 0, bonus: { hp: 50, def: 4 }, desc: 'A charm of living wood. +50 HP, +4 DEF.' }),
+  // ---- v1.3: the Lantern Festival (end of autumn)
+  candyapple: I({ id: 'candyapple', name: 'Candied Apple', kind: 'consumable', price: 30, heal: 140, cure: true, desc: 'A festival treat: restores 140 HP and cures poison.' }),
+  festivalcharm: I({ id: 'festivalcharm', name: 'Festival Lantern', kind: 'accessory', price: 400, bonus: { hp: 20, sp: 10, atk: 2, mag: 2, spd: 2 }, desc: 'A paper lantern charm from the festival stalls. A little of everything.' }),
+  skylantern: I({ id: 'skylantern', name: 'Sky Lantern', kind: 'consumable', price: 90, sp: 40, all: true, desc: 'Its warm light restores 40 SP to the whole party.' }),
+  luckyhook: I({ id: 'luckyhook', name: 'Wendel\'s Lucky Hook', kind: 'accessory', price: 0, bonus: { spd: 4, atk: 2 }, desc: 'Old Wendel\'s brass hook, worn smooth. +4 SPD, +2 ATK.' }),
+  wishcharm: I({ id: 'wishcharm', name: 'Wish Lantern Charm', kind: 'accessory', price: 0, bonus: { sp: 25, mag: 4 }, desc: 'Paper and gold leaf from a lantern that flew true. +25 SP, +4 MAG.' }),
+};
+
+/**
+ * Upgrading a weapon at Gorm's forge (+1 .. +5): the cost of each level and what every level adds
+ * (Life.forgeBonus: +10 % of each positive stat of the weapon per level, at least +1).
+ */
+export const FORGE_LEVELS: { gold: number; items: Record<string, number> }[] = [
+  { gold: 80, items: { slimegel: 2 } },
+  { gold: 160, items: { shell: 2, pelt: 1 } },
+  { gold: 300, items: { feather: 2, duskwing: 2 } },
+  { gold: 500, items: { ironore: 2, emberstone: 1 } },
+  { gold: 800, items: { wispmote: 2, ironore: 2, emberstone: 2 } },
+];
+export const MAX_FORGE = FORGE_LEVELS.length;
+/** New equipment Gorm forges from materials. */
+export const FORGE_RECIPES: { id: string; gold: number; items: Record<string, number> }[] = [
+  { id: 'shellbreaker', gold: 200, items: { shell: 3, ironore: 1 } },
+  { id: 'galestring', gold: 200, items: { feather: 4, pelt: 1 } },
+  { id: 'wispwood', gold: 220, items: { wispmote: 2, herb: 3 } },
+  { id: 'emberscript', gold: 250, items: { emberstone: 2, duskwing: 2 } },
+  { id: 'peltcloak', gold: 120, items: { pelt: 3, slimegel: 1 } },
+  { id: 'heartguard', gold: 260, items: { heartwood: 1, herb: 2 } },
+];
+
+/**
+ * Meals Bram cooks at the Golden Goose: a buff for the next `battles` battles (stat multipliers, an extra passive,
+ * more EXP). learn: 'start' = known from the start, a fish id = learned by catching it, 'flag' = flag recipe_<id>.
+ */
+export interface MealDef {
+  id: string;
+  name: string;
+  items: Record<string, number>;
+  gold: number;
+  battles: number;
+  stats?: Partial<Record<StatKey, number>>;
+  passive?: string;
+  xp?: number;
+  learn: 'start' | 'flag' | string;
+  desc: string;
+}
+export const MEALS: Record<string, MealDef> = {
+  herbbrew: { id: 'herbbrew', name: 'Herbal Brew', items: { herb: 2 }, gold: 10, battles: 5, passive: 'statusward', learn: 'start', desc: 'Bitter but bracing: halves the chance of ailments.' },
+  riverstew: { id: 'riverstew', name: 'Riverside Stew', items: { minnow: 2, herb: 1 }, gold: 15, battles: 5, stats: { def: 0.1 }, passive: 'regen', learn: 'start', desc: 'DEF +10 % and a little HP back every turn.' },
+  perchfry: { id: 'perchfry', name: 'Fried Perch', items: { perch: 1, herb: 1 }, gold: 15, battles: 5, stats: { spd: 0.1 }, xp: 0.1, learn: 'perch', desc: 'SPD +10 %, EXP +10 %.' },
+  troutpie: { id: 'troutpie', name: 'Trout Pie', items: { trout: 1, herb: 1 }, gold: 20, battles: 5, stats: { atk: 0.1, hp: 0.05 }, learn: 'trout', desc: 'ATK +10 %, max HP +5 %.' },
+  pikeroast: { id: 'pikeroast', name: 'Roast Pike', items: { pike: 1, herb: 2 }, gold: 25, battles: 6, stats: { mag: 0.12 }, passive: 'meditate', learn: 'pike', desc: 'MAG +12 % and a little SP back every turn.' },
+  eelskewer: { id: 'eelskewer', name: 'Night Eel Skewers', items: { eel: 1 }, gold: 20, battles: 5, stats: { spd: 0.1 }, passive: 'nightowl', learn: 'eel', desc: 'SPD +10 %, and +20 % damage after dark.' },
+  stormchowder: { id: 'stormchowder', name: 'Stormwhisker Chowder', items: { stormwhisker: 1, herb: 1 }, gold: 30, battles: 6, stats: { def: 0.08, mag: 0.08 }, passive: 'elementalist', learn: 'stormwhisker', desc: 'DEF / MAG +8 %, Fire / Ice / Light / Wind +15 %.' },
+  carpfeast: { id: 'carpfeast', name: 'Golden Carp Feast', items: { carp: 1, herb: 2 }, gold: 40, battles: 6, stats: { hp: 0.08, atk: 0.08, def: 0.08, mag: 0.08, spd: 0.08 }, xp: 0.2, learn: 'carp', desc: 'Every stat +8 %, EXP +20 %.' },
+  charbroth: { id: 'charbroth', name: 'Frostscale Broth', items: { frostchar: 1, herb: 1 }, gold: 30, battles: 6, stats: { hp: 0.12, def: 0.06 }, passive: 'endure', learn: 'frostchar', desc: 'Max HP +12 %, DEF +6 %, survive one fatal blow.' },
+  moonfinsoup: { id: 'moonfinsoup', name: 'Moonfin Soup', items: { moonfin: 1 }, gold: 40, battles: 8, stats: { sp: 0.2, mag: 0.1 }, passive: 'weakhunter', learn: 'moonfin', desc: 'Max SP +20 %, MAG +10 %, +20 % damage on weaknesses.' },
+  harvestpie: { id: 'harvestpie', name: 'Harvest Pie', items: { herb: 3 }, gold: 30, battles: 5, stats: { hp: 0.15 }, xp: 0.1, learn: 'flag', desc: 'The festival favourite: max HP +15 %, EXP +10 %.' },
+  hunterstew: { id: 'hunterstew', name: 'Hunter\'s Stew', items: { pelt: 1, herb: 2 }, gold: 20, battles: 5, stats: { atk: 0.12 }, passive: 'firststrike', learn: 'flag', desc: 'ATK +12 %, act first in the opening round.' },
+};
+
+/**
+ * Fish of the Silvermere (Life.fishCandidates): where they bite (`river` banks, the `deep` pool under the bridge),
+ * when (hours [from, to), wrapping midnight), in which weather / seasons, and how hard they fight (1 - 5).
+ */
+export interface FishDef {
+  id: string;
+  spots: ('river' | 'deep')[];
+  weight: number;
+  difficulty: number;
+  hours?: [number, number];
+  weather?: string[];
+  seasons?: string[];
+  /** length range in cm (the record board at Wendel's) */
+  size: [number, number];
+}
+export const FISH: Record<string, FishDef> = {
+  minnow: { id: 'minnow', spots: ['river', 'deep'], weight: 10, difficulty: 1, size: [6, 12] },
+  perch: { id: 'perch', spots: ['river'], weight: 7, difficulty: 2, size: [14, 30] },
+  trout: { id: 'trout', spots: ['river'], weight: 5, difficulty: 3, hours: [5, 11], size: [24, 55] },
+  pike: { id: 'pike', spots: ['river', 'deep'], weight: 3, difficulty: 4, hours: [17, 21], size: [50, 110] },
+  eel: { id: 'eel', spots: ['river', 'deep'], weight: 4, difficulty: 3, hours: [20, 5], size: [40, 90] },
+  stormwhisker: { id: 'stormwhisker', spots: ['deep'], weight: 6, difficulty: 4, weather: ['rain', 'storm'], size: [45, 100] },
+  carp: { id: 'carp', spots: ['deep'], weight: 2, difficulty: 3, hours: [10, 16], weather: ['clear', 'cloudy'], size: [35, 80] },
+  frostchar: { id: 'frostchar', spots: ['deep'], weight: 5, difficulty: 4, seasons: ['winter'], size: [30, 70] },
+  moonfin: { id: 'moonfin', spots: ['deep'], weight: 1.2, difficulty: 5, hours: [22, 3], weather: ['clear'], seasons: ['autumn', 'winter'], size: [60, 120] },
+  oldboot: { id: 'oldboot', spots: ['river', 'deep'], weight: 1, difficulty: 1, size: [28, 30] },
 };
 
 export interface EnemyDef {
@@ -386,34 +503,34 @@ export interface EnemyDef {
   stances?: { sun: DamageType[]; moon: DamageType[] };
 }
 export const ENEMIES: Record<string, EnemyDef> = {
-  dewslime: { id: 'dewslime', name: 'Dew Slime', sheet: 'dewslime', size: 40, stats: { hp: 55, sp: 0, atk: 13, def: 5, mag: 6, spd: 6 }, shields: 2, weak: ['sword', 'fire'], xp: 9, gold: 6, drops: [['ricecake', 0.25]], moves: [['attack', 1]] },
-  ashcap: { id: 'ashcap', name: 'Ashcap', sheet: 'ashcap', size: 40, stats: { hp: 75, sp: 0, atk: 14, def: 7, mag: 10, spd: 7 }, shields: 3, weak: ['fire', 'bow'], xp: 12, gold: 8, drops: [['antidote', 0.3]], moves: [['attack', 2], ['spore', 1]] },
-  thornwolf: { id: 'thornwolf', name: 'Thornwolf', sheet: 'thornwolf', size: 48, stats: { hp: 120, sp: 0, atk: 21, def: 9, mag: 6, spd: 14 }, shields: 3, weak: ['staff', 'ice'], xp: 22, gold: 12, drops: [['ricecake', 0.3]], moves: [['attack', 3], ['bite', 1]] },
-  shadebat: { id: 'shadebat', name: 'Shade Bat', sheet: 'shadebat', size: 40, stats: { hp: 85, sp: 0, atk: 18, def: 6, mag: 14, spd: 18 }, shields: 2, weak: ['bow', 'light'], xp: 18, gold: 10, drops: [['dew', 0.2]], moves: [['attack', 2], ['drain', 1]] },
-  emberslime: { id: 'emberslime', name: 'Ember Slime', sheet: 'emberslime', size: 40, stats: { hp: 150, sp: 0, atk: 20, def: 10, mag: 22, spd: 8 }, shields: 3, weak: ['ice', 'staff'], xp: 30, gold: 18, drops: [['tea', 0.2]], moves: [['attack', 1], ['ember', 2]] },
-  wisp: { id: 'wisp', name: 'Will-o-Wisp', sheet: 'wisp', size: 40, stats: { hp: 170, sp: 0, atk: 18, def: 12, mag: 22, spd: 16 }, shields: 4, weak: ['light', 'wind'], xp: 42, gold: 22, drops: [['dew', 0.35]], moves: [['drain', 2], ['ember', 1]] },
-  sentinel: { id: 'sentinel', name: 'Stone Sentinel', sheet: 'sentinel', size: 48, stats: { hp: 380, sp: 0, atk: 34, def: 24, mag: 10, spd: 6 }, shields: 6, weak: ['staff', 'wind', 'book'], xp: 80, gold: 40, drops: [['tea', 0.4]], moves: [['attack', 2], ['quake', 1]], charge: { skill: 'landslide', chance: 0.2, text: 'The Stone Sentinel is gathering stone...' } },
+  dewslime: { id: 'dewslime', name: 'Dew Slime', sheet: 'dewslime', size: 40, stats: { hp: 55, sp: 0, atk: 13, def: 5, mag: 6, spd: 6 }, shields: 2, weak: ['sword', 'fire'], xp: 9, gold: 6, drops: [['ricecake', 0.25], ['slimegel', 0.5]], moves: [['attack', 1]] },
+  ashcap: { id: 'ashcap', name: 'Ashcap', sheet: 'ashcap', size: 40, stats: { hp: 75, sp: 0, atk: 14, def: 7, mag: 10, spd: 7 }, shields: 3, weak: ['fire', 'bow'], xp: 12, gold: 8, drops: [['antidote', 0.3], ['herb', 0.5]], moves: [['attack', 2], ['spore', 1]] },
+  thornwolf: { id: 'thornwolf', name: 'Thornwolf', sheet: 'thornwolf', size: 48, stats: { hp: 120, sp: 0, atk: 21, def: 9, mag: 6, spd: 14 }, shields: 3, weak: ['staff', 'ice'], xp: 22, gold: 12, drops: [['ricecake', 0.3], ['pelt', 0.5]], moves: [['attack', 3], ['bite', 1]] },
+  shadebat: { id: 'shadebat', name: 'Shade Bat', sheet: 'shadebat', size: 40, stats: { hp: 85, sp: 0, atk: 18, def: 6, mag: 14, spd: 18 }, shields: 2, weak: ['bow', 'light'], xp: 18, gold: 10, drops: [['dew', 0.2], ['duskwing', 0.5]], moves: [['attack', 2], ['drain', 1]] },
+  emberslime: { id: 'emberslime', name: 'Ember Slime', sheet: 'emberslime', size: 40, stats: { hp: 150, sp: 0, atk: 20, def: 10, mag: 22, spd: 8 }, shields: 3, weak: ['ice', 'staff'], xp: 30, gold: 18, drops: [['tea', 0.2], ['emberstone', 0.35]], moves: [['attack', 1], ['ember', 2]] },
+  wisp: { id: 'wisp', name: 'Will-o-Wisp', sheet: 'wisp', size: 40, stats: { hp: 170, sp: 0, atk: 18, def: 12, mag: 22, spd: 16 }, shields: 4, weak: ['light', 'wind'], xp: 42, gold: 22, drops: [['dew', 0.35], ['wispmote', 0.35]], moves: [['drain', 2], ['ember', 1]] },
+  sentinel: { id: 'sentinel', name: 'Stone Sentinel', sheet: 'sentinel', size: 48, stats: { hp: 380, sp: 0, atk: 34, def: 24, mag: 10, spd: 6 }, shields: 6, weak: ['staff', 'wind', 'book'], xp: 80, gold: 40, drops: [['tea', 0.4], ['ironore', 0.35]], moves: [['attack', 2], ['quake', 1]], charge: { skill: 'landslide', chance: 0.2, text: 'The Stone Sentinel is gathering stone...' } },
   alphawolf: { id: 'alphawolf', name: 'Grimfang', sheet: 'alphawolf', size: 48, stats: { hp: 7150, sp: 0, atk: 65, def: 13, mag: 24, spd: 16 }, shields: 7, weak: ['fire', 'staff', 'bow'], xp: 260, gold: 160, moves: [['attack', 3], ['bite', 2], ['howl', 1]], boss: true },
   warden: { id: 'warden', name: 'Morcant', sheet: 'warden', size: 96, stats: { hp: 10920, sp: 0, atk: 60, def: 22, mag: 54, spd: 13 }, shields: 10, weak: ['light', 'ice', 'sword', 'bow'], xp: 0, gold: 0, moves: [['attack', 2], ['ashblade', 2], ['ashstorm', 1], ['cinder', 1]], boss: true, charge: { skill: 'ashnova', chance: 0.18, text: 'Morcant\'s lantern swells with ash and fire...' } },
   // ---- v1.2: meadow / hills
-  thornbeetle: { id: 'thornbeetle', name: 'Thornback Beetle', sheet: 'thornbeetle', size: 40, stats: { hp: 90, sp: 0, atk: 16, def: 12, mag: 4, spd: 5 }, shields: 3, weak: ['staff', 'fire'], xp: 14, gold: 9, drops: [['antidote', 0.3]], moves: [['attack', 2], ['slam', 1]] },
-  galehawk: { id: 'galehawk', name: 'Galehawk', sheet: 'galehawk', size: 40, stats: { hp: 70, sp: 0, atk: 17, def: 6, mag: 8, spd: 19 }, shields: 2, weak: ['bow', 'ice'], xp: 15, gold: 8, drops: [['ricecake', 0.3]], moves: [['attack', 2], ['dive', 1], ['blinddust', 1]] },
-  stormslime: { id: 'stormslime', name: 'Storm Slime', sheet: 'stormslime', size: 40, stats: { hp: 80, sp: 0, atk: 15, def: 6, mag: 16, spd: 9 }, shields: 3, weak: ['sword', 'staff'], xp: 20, gold: 14, drops: [['dew', 0.35]], moves: [['attack', 1], ['spark', 2]] },
+  thornbeetle: { id: 'thornbeetle', name: 'Thornback Beetle', sheet: 'thornbeetle', size: 40, stats: { hp: 90, sp: 0, atk: 16, def: 12, mag: 4, spd: 5 }, shields: 3, weak: ['staff', 'fire'], xp: 14, gold: 9, drops: [['antidote', 0.3], ['shell', 0.5]], moves: [['attack', 2], ['slam', 1]] },
+  galehawk: { id: 'galehawk', name: 'Galehawk', sheet: 'galehawk', size: 40, stats: { hp: 70, sp: 0, atk: 17, def: 6, mag: 8, spd: 19 }, shields: 2, weak: ['bow', 'ice'], xp: 15, gold: 8, drops: [['ricecake', 0.3], ['feather', 0.5]], moves: [['attack', 2], ['dive', 1], ['blinddust', 1]] },
+  stormslime: { id: 'stormslime', name: 'Storm Slime', sheet: 'stormslime', size: 40, stats: { hp: 80, sp: 0, atk: 15, def: 6, mag: 16, spd: 9 }, shields: 3, weak: ['sword', 'staff'], xp: 20, gold: 14, drops: [['dew', 0.35], ['slimegel', 0.5]], moves: [['attack', 1], ['spark', 2]] },
   // ---- riverside
-  rivercrab: { id: 'rivercrab', name: 'Rivershell Crab', sheet: 'rivercrab', size: 40, stats: { hp: 100, sp: 0, atk: 17, def: 16, mag: 5, spd: 6 }, shields: 4, weak: ['fire', 'staff'], xp: 16, gold: 10, drops: [['ricecake', 0.3]], moves: [['attack', 2], ['pinch', 1]] },
-  bogtoad: { id: 'bogtoad', name: 'Bog Toad', sheet: 'bogtoad', size: 40, stats: { hp: 85, sp: 0, atk: 13, def: 8, mag: 14, spd: 8 }, shields: 3, weak: ['sword', 'ice'], xp: 14, gold: 8, drops: [['remedy', 0.15]], moves: [['attack', 2], ['lullaby', 1]] },
-  reedviper: { id: 'reedviper', name: 'Reed Viper', sheet: 'reedviper', size: 40, stats: { hp: 75, sp: 0, atk: 18, def: 7, mag: 6, spd: 15 }, shields: 2, weak: ['sword', 'ice'], xp: 15, gold: 9, drops: [['antidote', 0.4]], moves: [['attack', 2], ['venomfang', 1]] },
+  rivercrab: { id: 'rivercrab', name: 'Rivershell Crab', sheet: 'rivercrab', size: 40, stats: { hp: 100, sp: 0, atk: 17, def: 16, mag: 5, spd: 6 }, shields: 4, weak: ['fire', 'staff'], xp: 16, gold: 10, drops: [['ricecake', 0.3], ['shell', 0.5]], moves: [['attack', 2], ['pinch', 1]] },
+  bogtoad: { id: 'bogtoad', name: 'Bog Toad', sheet: 'bogtoad', size: 40, stats: { hp: 85, sp: 0, atk: 13, def: 8, mag: 14, spd: 8 }, shields: 3, weak: ['sword', 'ice'], xp: 14, gold: 8, drops: [['remedy', 0.15], ['herb', 0.5]], moves: [['attack', 2], ['lullaby', 1]] },
+  reedviper: { id: 'reedviper', name: 'Reed Viper', sheet: 'reedviper', size: 40, stats: { hp: 75, sp: 0, atk: 18, def: 7, mag: 6, spd: 15 }, shields: 2, weak: ['sword', 'ice'], xp: 15, gold: 9, drops: [['antidote', 0.4], ['herb', 0.5]], moves: [['attack', 2], ['venomfang', 1]] },
   // ---- forest
-  bramble: { id: 'bramble', name: 'Bramble Sprite', sheet: 'bramble', size: 40, stats: { hp: 130, sp: 0, atk: 19, def: 11, mag: 18, spd: 9 }, shields: 3, weak: ['fire', 'wind'], xp: 26, gold: 14, drops: [['remedy', 0.2]], moves: [['attack', 1], ['thornlash', 1], ['hex', 1]] },
-  duskwolf: { id: 'duskwolf', name: 'Duskfang', sheet: 'duskwolf', size: 48, stats: { hp: 140, sp: 0, atk: 25, def: 10, mag: 6, spd: 17 }, shields: 3, weak: ['light', 'fire'], xp: 28, gold: 14, drops: [['tea', 0.15]], moves: [['attack', 3], ['bite', 1]] },
-  frostcap: { id: 'frostcap', name: 'Frostcap', sheet: 'frostcap', size: 40, stats: { hp: 110, sp: 0, atk: 15, def: 9, mag: 20, spd: 8 }, shields: 3, weak: ['fire', 'sword'], xp: 24, gold: 12, drops: [['dew', 0.25]], moves: [['attack', 1], ['chillspore', 2]] },
-  mossgolem: { id: 'mossgolem', name: 'Moss Golem', sheet: 'mossgolem', size: 48, stats: { hp: 300, sp: 0, atk: 28, def: 18, mag: 8, spd: 6 }, shields: 5, weak: ['fire', 'bow', 'wind'], xp: 58, gold: 26, drops: [['tea', 0.35]], moves: [['attack', 2], ['slam', 1]], charge: { skill: 'landslide', chance: 0.25, text: 'The Moss Golem gathers stone and root...' } },
+  bramble: { id: 'bramble', name: 'Bramble Sprite', sheet: 'bramble', size: 40, stats: { hp: 130, sp: 0, atk: 19, def: 11, mag: 18, spd: 9 }, shields: 3, weak: ['fire', 'wind'], xp: 26, gold: 14, drops: [['remedy', 0.2], ['herb', 0.5]], moves: [['attack', 1], ['thornlash', 1], ['hex', 1]] },
+  duskwolf: { id: 'duskwolf', name: 'Duskfang', sheet: 'duskwolf', size: 48, stats: { hp: 140, sp: 0, atk: 25, def: 10, mag: 6, spd: 17 }, shields: 3, weak: ['light', 'fire'], xp: 28, gold: 14, drops: [['tea', 0.15], ['pelt', 0.5]], moves: [['attack', 3], ['bite', 1]] },
+  frostcap: { id: 'frostcap', name: 'Frostcap', sheet: 'frostcap', size: 40, stats: { hp: 110, sp: 0, atk: 15, def: 9, mag: 20, spd: 8 }, shields: 3, weak: ['fire', 'sword'], xp: 24, gold: 12, drops: [['dew', 0.25], ['herb', 0.5]], moves: [['attack', 1], ['chillspore', 2]] },
+  mossgolem: { id: 'mossgolem', name: 'Moss Golem', sheet: 'mossgolem', size: 48, stats: { hp: 300, sp: 0, atk: 28, def: 18, mag: 8, spd: 6 }, shields: 5, weak: ['fire', 'bow', 'wind'], xp: 58, gold: 26, drops: [['tea', 0.35], ['heartwood', 0.25]], moves: [['attack', 2], ['slam', 1]], charge: { skill: 'landslide', chance: 0.25, text: 'The Moss Golem gathers stone and root...' } },
   // ---- ruins / castle
-  cinderimp: { id: 'cinderimp', name: 'Cinder Imp', sheet: 'cinderimp', size: 40, stats: { hp: 150, sp: 0, atk: 22, def: 10, mag: 30, spd: 18 }, shields: 3, weak: ['ice', 'bow'], xp: 40, gold: 20, drops: [['remedy', 0.2]], moves: [['attack', 1], ['flamebreath', 2]] },
-  ashsoldier: { id: 'ashsoldier', name: 'Ashen Soldier', sheet: 'ashsoldier', size: 48, stats: { hp: 260, sp: 0, atk: 33, def: 20, mag: 8, spd: 10 }, shields: 5, weak: ['light', 'staff', 'book'], xp: 60, gold: 30, drops: [['tea', 0.3]], moves: [['attack', 2], ['shieldwall', 1], ['slam', 1]], charge: { skill: 'cleave', chance: 0.22, text: 'The Ashen Soldier raises its greatsword high...' } },
-  cinderbat: { id: 'cinderbat', name: 'Cinder Bat', sheet: 'cinderbat', size: 40, stats: { hp: 120, sp: 0, atk: 24, def: 8, mag: 22, spd: 22 }, shields: 3, weak: ['ice', 'wind'], xp: 36, gold: 18, drops: [['dew', 0.3]], moves: [['attack', 2], ['drain', 1], ['flamebreath', 1]] },
-  frostwisp: { id: 'frostwisp', name: 'Rime Wisp', sheet: 'frostwisp', size: 40, stats: { hp: 180, sp: 0, atk: 16, def: 12, mag: 30, spd: 15 }, shields: 4, weak: ['fire', 'light'], xp: 46, gold: 22, drops: [['dew', 0.35]], moves: [['chill', 2], ['drain', 1]] },
-  ironsentinel: { id: 'ironsentinel', name: 'Iron Sentinel', sheet: 'ironsentinel', size: 48, stats: { hp: 480, sp: 0, atk: 38, def: 30, mag: 10, spd: 5 }, shields: 7, weak: ['wind', 'book', 'fire'], xp: 110, gold: 55, drops: [['tea', 0.5]], moves: [['attack', 2], ['quake', 1]], charge: { skill: 'landslide', chance: 0.25, text: 'The Iron Sentinel is gathering stone...' } },
+  cinderimp: { id: 'cinderimp', name: 'Cinder Imp', sheet: 'cinderimp', size: 40, stats: { hp: 150, sp: 0, atk: 22, def: 10, mag: 30, spd: 18 }, shields: 3, weak: ['ice', 'bow'], xp: 40, gold: 20, drops: [['remedy', 0.2], ['emberstone', 0.35]], moves: [['attack', 1], ['flamebreath', 2]] },
+  ashsoldier: { id: 'ashsoldier', name: 'Ashen Soldier', sheet: 'ashsoldier', size: 48, stats: { hp: 260, sp: 0, atk: 33, def: 20, mag: 8, spd: 10 }, shields: 5, weak: ['light', 'staff', 'book'], xp: 60, gold: 30, drops: [['tea', 0.3], ['ironore', 0.35]], moves: [['attack', 2], ['shieldwall', 1], ['slam', 1]], charge: { skill: 'cleave', chance: 0.22, text: 'The Ashen Soldier raises its greatsword high...' } },
+  cinderbat: { id: 'cinderbat', name: 'Cinder Bat', sheet: 'cinderbat', size: 40, stats: { hp: 120, sp: 0, atk: 24, def: 8, mag: 22, spd: 22 }, shields: 3, weak: ['ice', 'wind'], xp: 36, gold: 18, drops: [['dew', 0.3], ['duskwing', 0.5]], moves: [['attack', 2], ['drain', 1], ['flamebreath', 1]] },
+  frostwisp: { id: 'frostwisp', name: 'Rime Wisp', sheet: 'frostwisp', size: 40, stats: { hp: 180, sp: 0, atk: 16, def: 12, mag: 30, spd: 15 }, shields: 4, weak: ['fire', 'light'], xp: 46, gold: 22, drops: [['dew', 0.35], ['wispmote', 0.35]], moves: [['chill', 2], ['drain', 1]] },
+  ironsentinel: { id: 'ironsentinel', name: 'Iron Sentinel', sheet: 'ironsentinel', size: 48, stats: { hp: 480, sp: 0, atk: 38, def: 30, mag: 10, spd: 5 }, shields: 7, weak: ['wind', 'book', 'fire'], xp: 110, gold: 55, drops: [['tea', 0.5], ['ironore', 0.35]], moves: [['attack', 2], ['quake', 1]], charge: { skill: 'landslide', chance: 0.25, text: 'The Iron Sentinel is gathering stone...' } },
   // ---- mini-bosses (Data.LAIRS)
   silvergill: { id: 'silvergill', name: 'Old Silvergill', sheet: 'silvergill', size: 72, stats: { hp: 2470, sp: 0, atk: 48, def: 12, mag: 41, spd: 12 }, shields: 6, weak: ['ice', 'bow', 'staff'], xp: 280, gold: 220, jp: 60, drops: [['silverscale', 1]], moves: [['attack', 2], ['whirlpool', 1], ['bite', 1]], boss: true, mini: true, mech: 'submerge', charge: { skill: 'tidalcrash', chance: 0.25, text: 'The river swells around Old Silvergill...' } },
   galecrest: { id: 'galecrest', name: 'Galecrest Roc', sheet: 'galecrest', size: 72, stats: { hp: 7500, sp: 0, atk: 71, def: 11, mag: 46, spd: 20 }, shields: 6, weak: ['bow', 'ice', 'light'], xp: 300, gold: 240, jp: 60, drops: [['galefeather', 1]], moves: [['attack', 2], ['dive', 1], ['featherstorm', 1]], boss: true, mini: true, mech: 'tailwind', charge: { skill: 'skyfall', chance: 0.22, text: 'Galecrest Roc climbs high into the clouds...' } },
@@ -457,6 +574,7 @@ export function encounterTable(region: string, night: boolean, weather: string, 
 }
 
 export const SHOPS: Record<string, string[]> = {
+  festival: ['candyapple', 'skylantern', 'festivalcharm', 'phoenix', 'remedy'],
   hilda: ['ricecake', 'tea', 'dew', 'antidote', 'remedy', 'phoenix', 'smoke', 'lanternoil', 'leather', 'silkrobe', 'chain', 'charm', 'amulet'],
   smith: ['ironsword', 'willowstaff', 'huntbow', 'starbook', 'ring'],
 };

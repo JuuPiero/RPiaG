@@ -221,6 +221,131 @@ class DialogWidget implements Modal {
   }
 }
 
+export interface TimingOpts {
+  title: string;
+  /** hint under the bar */
+  hint?: string;
+  /** catch zone width (fraction of the bar) */
+  zone: number;
+  /** marker sweeps per second (one sweep = one side to the other) */
+  speed: number;
+  /** good presses needed / misses allowed */
+  hits: number;
+  misses: number;
+  /** bite phase first: wait this many seconds (random by the caller), then Confirm within `bite` seconds */
+  wait?: number;
+  bite?: number;
+  /** CSS class of the panel (look per game) */
+  cls?: string;
+}
+export interface TimingResult { ok: boolean; hits: number; misses: number; cancelled: boolean; early?: boolean; late?: boolean }
+
+/**
+ * A timing game: optionally wait for a bite ("!" - Confirm quickly), then a marker sweeps a bar and Confirm must
+ * land inside the catch zone `hits` times before `misses` misses. Esc gives up.
+ */
+class TimingWidget implements Modal {
+  el: HTMLElement;
+  private t = 0;
+  private phase: 'wait' | 'bite' | 'reel' | 'done' = 'reel';
+  private zoneAt = 0.5;
+  private hits = 0;
+  private misses = 0;
+  private marker!: HTMLElement;
+  private zoneEl!: HTMLElement;
+  private status!: HTMLElement;
+  private pips!: HTMLElement;
+  constructor(private ui: Ui, private o: TimingOpts, private resolve: (r: TimingResult) => void) {
+    this.el = document.createElement('div');
+    this.el.className = `timing ${o.cls ?? ''}`;
+    this.el.innerHTML = `<div class="tm-title"></div><div class="tm-status"></div><div class="tm-bar"><i class="tm-zone"></i><b class="tm-marker"></b></div><div class="tm-pips"></div><div class="tm-hint"></div>`;
+    (this.el.querySelector('.tm-title') as HTMLElement).textContent = o.title;
+    (this.el.querySelector('.tm-hint') as HTMLElement).textContent = o.hint ?? '';
+    this.marker = this.el.querySelector('.tm-marker') as HTMLElement;
+    this.zoneEl = this.el.querySelector('.tm-zone') as HTMLElement;
+    this.status = this.el.querySelector('.tm-status') as HTMLElement;
+    this.pips = this.el.querySelector('.tm-pips') as HTMLElement;
+    ui.layer.appendChild(this.el);
+    if (o.wait !== undefined) {
+      this.phase = 'wait';
+      this.el.classList.add('waiting');
+      this.status.textContent = 'Waiting for a bite...';
+    } else this.startReel();
+    this.renderPips();
+  }
+  private startReel() {
+    this.phase = 'reel';
+    this.t = Math.random();
+    this.el.classList.remove('waiting', 'biting');
+    this.status.textContent = 'Press when the marker is in the zone!';
+    this.moveZone();
+  }
+  private moveZone() {
+    const z = this.o.zone;
+    this.zoneAt = z / 2 + Math.random() * (1 - z);
+    this.zoneEl.style.left = `${(this.zoneAt - z / 2) * 100}%`;
+    this.zoneEl.style.width = `${z * 100}%`;
+  }
+  private renderPips() {
+    let h = '';
+    for (let i = 0; i < this.o.hits; i++) h += `<span class="pip${i < this.hits ? ' got' : ''}"></span>`;
+    for (let i = 0; i < this.o.misses; i++) h += `<span class="pip miss${i < this.misses ? ' lost' : ''}"></span>`;
+    this.pips.innerHTML = h;
+  }
+  private finish(r: Partial<TimingResult>) {
+    this.phase = 'done';
+    this.ui.pop(this);
+    this.resolve({ ok: false, hits: this.hits, misses: this.misses, cancelled: false, ...r });
+  }
+  input() {
+    const dt = Time.unscaledDeltaTime;
+    this.t += dt;
+    if (keyDown('back')) return this.finish({ cancelled: true });
+    if (this.phase === 'wait') {
+      if (keyDown('ok')) return this.finish({ early: true });
+      if (this.t >= (this.o.wait ?? 0)) {
+        this.phase = 'bite';
+        this.t = 0;
+        this.el.classList.add('biting');
+        this.status.textContent = '!';
+        Sfx.play('confirm');
+      }
+      return;
+    }
+    if (this.phase === 'bite') {
+      if (keyDown('ok')) return this.startReel();
+      if (this.t > (this.o.bite ?? 0.8)) return this.finish({ late: true });
+      return;
+    }
+    if (this.phase !== 'reel') return;
+    // triangle wave 0 → 1 → 0
+    const p = (this.t * this.o.speed) % 2;
+    const x = p < 1 ? p : 2 - p;
+    this.marker.style.left = `${x * 100}%`;
+    if (!keyDown('ok')) return;
+    if (Math.abs(x - this.zoneAt) <= this.o.zone / 2) {
+      this.hits++;
+      Sfx.play('hit');
+      this.el.classList.remove('flash-miss');
+      void this.el.offsetWidth;
+      this.el.classList.add('flash-hit');
+      if (this.hits >= this.o.hits) return this.finish({ ok: true });
+      this.moveZone();
+    } else {
+      this.misses++;
+      Sfx.play('miss');
+      this.el.classList.remove('flash-hit');
+      void this.el.offsetWidth;
+      this.el.classList.add('flash-miss');
+      if (this.misses >= this.o.misses) return this.finish({ ok: false });
+    }
+    this.renderPips();
+  }
+  close() {
+    this.el.remove();
+  }
+}
+
 export class Ui {
   doc: UIDocument;
   layer!: HTMLElement;
@@ -303,6 +428,11 @@ export class Ui {
       this.dialog = w;
       this.push(w);
     });
+  }
+
+  /** A timing game (fishing, the festival lanterns): see TimingWidget. */
+  timing(opts: TimingOpts): Promise<TimingResult> {
+    return new Promise((resolve) => this.push(new TimingWidget(this, opts, resolve)));
   }
 
   list(opts: ListOpts): Promise<number> {

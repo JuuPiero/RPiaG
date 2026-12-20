@@ -62,6 +62,10 @@ smith: Hmph! This is Gorm's forge. Say what you want quickly, the fire's hot.
 + [Buy weapons]
     > shop smith :: Gorm's Forge
     -> menu
++ [Temper and forge gear]
+    smith: Bring me monster leavings and coin, and I'll make your iron sing. Up to +5, if you've the stuff for it.
+    > forge :: Gorm's Forge
+    -> menu
 + {step("moss") < 0} [Need a hand with anything?]
     smith: I want to forge a sword worthy of a knight. I need three *Glowmoss Stones* — they grow by the river, on the hills and in the forest.
     smith: Bring me all three and I'll forge you an *Ember Blade*. Free of charge!
@@ -109,6 +113,9 @@ smith: Hmph! This is Gorm's forge. Say what you want quickly, the fire's hot.
     ~ heal_all()
     > sleep
     bram: Morning! Slept well? The whole lot of you look fresh as daisies!
+* [Order a meal]
+    bram: {meal() != "": Still full from the last one? A new dish replaces it, mind. | Hungry? One good meal lasts you a few fights. Bring me fish and herbs and I'll do the rest.}
+    > cook :: The Golden Goose
 * [Any news?]
     {
     - step("main") < 2:

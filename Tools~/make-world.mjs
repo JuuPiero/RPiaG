@@ -222,6 +222,10 @@ const toonShader = shader(
   Lighting Toon
   GLSLPROGRAM
   // Soft cel shading (a wide ramp: almost Lambert), colors broken up by a world-space paint noise, warm rim.
+  // Globals of Scripts/Seasons.ts: _Wetness (rain) darkens, adds a cool sky sheen on faces turned up and puddles where
+  // the paint noise is low; _Snow (snow cover) whitens faces turned up, its edge broken by the paint noise.
+  uniform float _Wetness;
+  uniform float _Snow;
   void surf(Input IN, inout SurfaceOutput o) {
     vec4 c = mainTex(IN.uv) * _Color;
     vec3 n = normalize(IN.worldNormal);
@@ -229,11 +233,18 @@ const toonShader = shader(
     vec2 p = a.y > max(a.x, a.z) ? IN.worldPos.xz : (a.x > a.z ? IN.worldPos.zy : IN.worldPos.xy);
     float pn = texture2D(_PaintTex, p * _PaintScale).r;
     c.rgb *= 1.0 + (pn - 0.5) * 2.0 * _PaintAmount;
+    float up = max(n.y, 0.0);
+    float wet = _Wetness * (0.5 + 0.5 * up);
+    float puddle = _Wetness * smoothstep(0.36, 0.3, pn) * smoothstep(0.8, 0.95, up);
+    c.rgb *= 1.0 - 0.3 * wet - 0.25 * puddle;
+    float snow = smoothstep(0.35, 0.7, up + (pn - 0.5) * 0.5) * clamp(_Snow * 1.5 - (1.0 - pn) * 0.5, 0.0, 1.0);
+    c.rgb = mix(c.rgb, vec3(0.92, 0.95, 1.0), snow);
     o.Albedo = c.rgb;
     o.Alpha = c.a;
     vec3 l = normalize(_WorldSpaceLightPos0.xyz);
     float rim = pow(1.0 - max(dot(IN.viewDir, n), 0.0), 3.0) * max(dot(n, l), 0.0);
-    o.Emission = _RimColor.rgb * c.rgb * rim * _Rim + _EmissionColor.rgb;
+    float fres = pow(1.0 - max(dot(IN.viewDir, n), 0.0), 4.0);
+    o.Emission = _RimColor.rgb * c.rgb * rim * _Rim + _EmissionColor.rgb + vec3(0.42, 0.5, 0.62) * (fres * wet * up * 0.35 + puddle * (0.12 + fres * 0.5));
   }
   ENDGLSL
 }
@@ -252,6 +263,8 @@ const thatchShader = shader(
   Lighting Toon
   GLSLPROGRAM
   // Straw: streaks running down the roof (uv.y = down the slope), rows of bundles, darker under the eaves.
+  uniform float _Wetness;
+  uniform float _Snow;
   void surf(Input IN, inout SurfaceOutput o) {
     vec2 uv = IN.uv;
     float streak = texture2D(_PaintTex, vec2(uv.x * 3.1, uv.y * 0.35)).r;
@@ -260,6 +273,11 @@ const thatchShader = shader(
     float k = clamp(streak * 0.55 + fine * 0.45, 0.0, 1.0) * mix(0.7, 1.0, rows);
     vec3 c = mix(_Dark.rgb, _Color.rgb, k);
     c *= mix(0.78, 1.05, smoothstep(0.0, 0.45, IN.uv2.x) * smoothstep(1.0, 0.55, IN.uv2.x) + 0.25);
+    // soaked straw (rain): darker and browner; snow lies on the slopes, thinner on the streaks
+    c *= mix(vec3(1.0), vec3(0.62, 0.6, 0.56), _Wetness);
+    float up = normalize(IN.worldNormal).y;
+    float snow = smoothstep(0.15, 0.45, up) * clamp(_Snow * 1.5 - streak * 0.5, 0.0, 1.0);
+    c = mix(c, vec3(0.9, 0.93, 0.98), snow);
     o.Albedo = c;
     o.Alpha = 1.0;
   }
@@ -287,12 +305,17 @@ const foliageShader = shader(
   Pipeline 3D
   Lighting Toon
   GLSLPROGRAM
+  uniform float _Wetness;
+  uniform float _Snow;
   void surf(Input IN, inout SurfaceOutput o) {
     vec4 c = mainTex(IN.uv);
     clip(c.a - _Cutoff);
     vec3 tint = mix(_BottomColor.rgb, _TopColor.rgb, smoothstep(0.0, 1.0, IN.uv2.x));
     tint *= 1.0 + (IN.uv2.y - 0.5) * 2.0 * _Variation;
-    o.Albedo = c.rgb * _Color.rgb * tint;
+    o.Albedo = c.rgb * _Color.rgb * tint * (1.0 - 0.18 * _Wetness);
+    // snow caps on the upper clumps (uv2.x = height in the crown)
+    float cap = smoothstep(0.1, 0.6, normalize(IN.worldNormal).y * 0.6 + IN.uv2.x * 0.7 - 0.25 + (c.g - 0.4) * 0.4);
+    o.Albedo = mix(o.Albedo, vec3(0.88, 0.92, 0.98), cap * clamp(_Snow * 1.3, 0.0, 0.9));
     o.Alpha = c.a;
     vec3 n = normalize(IN.worldNormal);
     vec3 l = normalize(_WorldSpaceLightPos0.xyz);
@@ -664,6 +687,19 @@ model('Tower Ruined', V.tower(2.4, 7, 2));
 model('Keep', V.tower(4.2, 15, 1));
 model('Banner', V.banner());
 model('Torch', V.torch());
+model('Campfire', V.campfire());
+// a festival stall (Lantern Festival): four posts, a counter and a striped awning sloping to the front (+z)
+{
+  const wood = new WM.TGeo(), cloth = new WM.TGeo(), plaster = new WM.TGeo();
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) wood.aabb([sx * 1.2 - 0.06, 0, sz * 0.7 - 0.06], [0.12, sz > 0 ? 2.15 : 2.6, 0.12]);
+  wood.aabb([-1.32, 0.86, 0.42], [2.64, 0.1, 0.5]);
+  wood.aabb([-1.26, 0, 0.6], [2.52, 0.86, 0.08]);
+  for (let k = 0; k < 6; k++) {
+    const x = -1.44 + k * 0.48 + 0.24;
+    (k % 2 ? plaster : cloth).beam([x, 2.62, -0.86], [x, 2.16, 0.98], 0.48, 0.05);
+  }
+  model('Festival Stall', { wood, cloth, plaster });
+}
 models.quad = glb('World/Models/SpriteQuad.glb', 'SpriteQuad', { SpriteQuad: V.spriteQuad(), GroundQuad: V.groundQuad() });
 const quadMesh = `${models.quad}#mesh:SpriteQuad`, groundMesh = `${models.quad}#mesh:GroundQuad`;
 const partMat = {
@@ -849,6 +885,10 @@ const regionAt = (x, z) => {
 // ---------------------------------------------------------------- props (world placements, local coords)
 /** blocked footprints for the walk grid: circles [x, z, r] and boxes [x, z, halfW, halfD, yaw] */
 const circles = [], boxes = [], segs = [];
+/** places trees keep away from but people walk through (glades, arenas, fishing banks): [x, z, r] */
+const treeFree = [];
+/** the fishing spots on the village bank (x along the Silvermere, kind) */
+const FISHING = [[120.5, 'river'], [146.5, 'river'], [168.5, 'deep'], [193.5, 'deep'], [216.5, 'river'], [252.5, 'river'], [286.5, 'river']];
 let nid = 0;
 const id = () => `cv${(nid++).toString(36).padStart(4, '0')}`;
 const objects = [];
@@ -898,6 +938,39 @@ for (const [x, z, k] of [[166, 284, 0], [168, 285.4, 1], [200, 262, 0], [216, 29
 for (const [x, z, s] of [[240, 292, 1], [246, 298, 0.85], [236, 305, 1.1], [252, 288, 0.9]]) place(G.Village, 'Haystack', 'Haystack', x, z, 0, s, { block: ['c', 1.25] });
 place(G.Village, 'Bench', 'Bench', 162, 270, 70, 1, { block: ['b', 1.0, 0.3] });
 place(G.Village, 'Signpost', 'Signpost', 184, 244, 0, 1, { block: ['c', 0.3] });
+// the Lantern Festival (end of autumn, Data/Calendar.json): stalls, poles and strings of paper lanterns around the
+// Sacred Lantern; the GameManager shows the group only during the festival and blocks its stalls / crates / poles
+// with runtime blockers then (nothing of it is in the walk grid)
+{
+  G.Festival = group('Festival');
+  place(G.Festival, 'Festival Stall East', 'Festival Stall', 199, 270, -90, 1, { y: HV });
+  place(G.Festival, 'Festival Stall North', 'Festival Stall', 184, 281, 180, 1, { y: HV });
+  for (const [x, z, k] of [[201.5, 267.5, 0], [201.5, 272.5, 1], [186.5, 283.5, 1], [181.5, 283.5, 0]]) place(G.Festival, k ? 'Festival Crate' : 'Festival Barrel', k ? 'Crate' : 'Barrel', x, z, x * 13, 0.8, { y: HV });
+  const rope = new WM.TGeo(), dark = new WM.TGeo(), core = new WM.TGeo();
+  const top = [188, 266, HV + 3.3];
+  const poles = [[172, 279], [201, 261], [176, 258], [196, 276]];
+  for (const [i, [x, z]] of poles.entries()) {
+    const h = i < 2 ? 3.1 : 2.75;
+    if (i < 2) dark.aabb([x - 0.07 + OFF[0], HV, z - 0.07 + OFF[2]], [0.14, h + 0.1, 0.14]);
+    if (i < 2) obj('Festival Pole', [tr(W(x, z))], { parent: G.Festival.id });
+    // a sagging string from the Sacred Lantern to the pole, lanterns every metre
+    const n = Math.ceil(Math.hypot(x - top[0], z - top[1]) / 0.5);
+    let prev = null;
+    for (let k = 0; k <= n; k++) {
+      const t = k / n;
+      const p = [top[0] + (x - top[0]) * t + OFF[0], top[2] + (HV + h - top[2]) * t - Math.sin(t * Math.PI) * 0.7, top[1] + (z - top[1]) * t + OFF[2]];
+      if (prev) rope.beam(prev, p, 0.03, 0.03);
+      if (k % 2 === 1 && k < n) {
+        core.aabb([p[0] - 0.12, p[1] - 0.42, p[2] - 0.12], [0.24, 0.3, 0.24]);
+        dark.aabb([p[0] - 0.08, p[1] - 0.14, p[2] - 0.08], [0.16, 0.06, 0.16]);
+      }
+      prev = p;
+    }
+  }
+  const g = glb('World/Models/Festival Lanterns.glb', 'Festival Lanterns', { Rope: rope, Caps: dark, Lanterns: core });
+  const strings = obj('Festival Lantern Strings', [tr()], { parent: G.Festival.id });
+  for (const [part, m] of [['Rope', mats.woodDark], ['Caps', mats.woodDark], ['Lanterns', mats.glow]]) child(strings, part, [tr(), { type: 'MeshFilter', enabled: true, data: { mesh: `${g}#mesh:${part}` } }, { type: 'MeshRenderer', enabled: true, data: { sharedMaterials: [m], castShadows: part !== 'Lanterns', receiveShadows: true } }]);
+}
 // the big tree at the village's west edge
 {
   const x = 138, z = 290;
@@ -991,6 +1064,13 @@ const torchAt = (g, x, z, light = false, yaw = 0) => {
   if (light) child(o, 'Torch Light', [tr([0, 2.9, 0]), { type: 'Light', enabled: true, data: { type: 'Point', color: [1, 0.62, 0.3, 1], intensity: 2.2, range: 9, shadows: 'No Shadows' } }]);
   return o;
 };
+// the Campfire Talk fire: GameManager hides it at start, then moves it to the shrine and turns it on
+{
+  const o = place(G.Shrines, 'Campfire', 'Campfire', 188, 300, 0, 1, { mats: { core: mats.glowEmber, wood: mats.woodDark } });
+  child(o, 'Fire', [tr([0, 0.3, 0]), fire(2.6)]);
+  child(o, 'Embers', [tr([0, 0.45, 0]), embers(2)]);
+  child(o, 'Campfire Light', [tr([0, 0.9, 0]), { type: 'Light', enabled: true, data: { type: 'Point', color: [1, 0.6, 0.3, 1], intensity: 3.2, range: 9, shadows: 'No Shadows' } }]);
+}
 const bannerAt = (g, x, z, yaw, blue = false, y) => place(g, blue ? 'Banner of the Order' : 'Banner of Thornbury', 'Banner', x, z, yaw, 1, { block: ['c', 0.25], y, mats: { cloth: blue ? mats.bannerBlue : mats.bannerRed, metal: mats.gold } });
 // Thornbury: banners around the plaza and at the bridge, torches by the inn and the bridge
 for (const [x, z, yaw] of [[183, 261, 0], [193, 261, 0], [174, 271, 12], [202, 271, -12], [176.5, 240, 0], [183.5, 240, 0]]) bannerAt(G.Village, x, z, yaw, false, z > 250 ? HV : undefined);
@@ -1066,6 +1146,9 @@ for (const [x, z, l] of [[200, 256.5, true], [210, 256.8, false], [177, 244, tru
   const fxRoot = objects.find((o) => o.name === 'FX');
   const rain = obj('Weather rain', [tr()], { parent: fxRoot.id, active: false });
   child(rain, 'Streaks', [tr([0, 16, 0]), ps({ looping: true, playOnAwake: true, duration: 2, prewarm: true, rateOverTime: 400, startLifetime: [0.6, 0.72], startSpeed: [0, 0], startSize: [0.1, 0.15], shape: 'Box', boxSize: [44, 0.5, 34], simulationSpace: 'World', sizeOverLifetime: [1, 1], colorStart: [0.78, 0.84, 0.95, 0.55], colorEnd: [0.78, 0.84, 0.95, 0.4], velocityOverLifetime: [1.5, -25, 0.6], blendMode: 'Alpha', maxParticles: 1200 }), { type: 'ParticleSystemRenderer', enabled: true, data: { sharedMaterial: null, renderMode: 'Stretch', velocityScale: 0.045, lengthScale: 2, texture: FXT.streak, blendMode: 'Alpha', maxParticleSize: 0.5 } }]);
+  // snow (Weather.json 'snow', winter): slow drifting flakes, rate = the weather's snow value
+  const snow = obj('Weather snow', [tr()], { parent: fxRoot.id, active: false });
+  child(snow, 'Flakes', [tr([0, 12, 0]), ps({ looping: true, playOnAwake: true, duration: 4, prewarm: true, rateOverTime: 260, startLifetime: [4.5, 6], startSpeed: [0, 0.2], startSize: [0.14, 0.28], shape: 'Box', boxSize: [46, 0.5, 36], simulationSpace: 'World', sizeOverLifetime: [1, 0.8], colorStart: [1, 1, 1, 0.9], colorEnd: [0.95, 0.97, 1, 0.6], velocityOverLifetime: [0.7, -2.3, 0.35], blendMode: 'Alpha', texture: FXT.glow, maxParticles: 1800 }), { type: 'ParticleSystemRenderer', enabled: true, data: { sharedMaterial: null, renderMode: 'Billboard', texture: FXT.glow, blendMode: 'Alpha', maxParticleSize: 0.5 } }]);
   child(rain, 'Splashes', [tr([0, 0.15, 0]), ps({ looping: true, playOnAwake: true, duration: 2, rateOverTime: 90, startLifetime: [0.22, 0.34], startSpeed: [0, 0.05], startSize: [0.12, 0.3], shape: 'Box', boxSize: [36, 0.1, 28], sizeOverLifetime: [0.3, 1.4], colorStart: [0.85, 0.9, 1, 0.5], colorEnd: [0.85, 0.9, 1, 0], blendMode: 'Alpha', texture: FXT.ring, maxParticles: 200 }), { type: 'ParticleSystemRenderer', enabled: true, data: { sharedMaterial: null, renderMode: 'HorizontalBillboard', texture: FXT.ring, blendMode: 'Alpha' } }]);
 }
 // the seal at the gate (hidden once Vy breaks it)
@@ -1143,14 +1226,14 @@ const CREST_STONES = [
 ];
 for (const [crestId, x, z, yaw] of CREST_STONES) {
   place(G.Shrines, `Crest Stone ${crestId}`, 'Pillar Short', x, z, yaw, 0.85, { block: ['c', 0.6], comps: [{ type: 'CrestShrine', enabled: true, data: { crestId } }] });
-  circles.push([x, z, 3.5]); // a small glade around the stone (trees keep away)
+  treeFree.push([x, z, 3.5]); // a small glade around the stone (trees keep away; walkable)
   const a = (yaw * Math.PI) / 180;
   place(G.Shrines, `Crest Brazier ${crestId}`, 'Brazier', x + Math.cos(a) * 1.4, z - Math.sin(a) * 1.4, 0, 0.7, { block: ['c', 0.35] });
 }
 // mini-boss lairs (Data.LAIRS): the foe stands here until defeated
 const lair = (enemyId, x, z) => {
   obj(`Lair ${enemyId}`, [tr(W(x, z)), { type: 'BossLair', enabled: true, data: { enemyId } }], { parent: G.Spawns.id });
-  circles.push([x, z, 8]); // the arena: no trees where the fight is framed
+  treeFree.push([x, z, 8]); // the arena: no trees where the fight is framed (walkable)
 };
 lair('silvergill', 290.5, 216.5);
 lair('galecrest', 223.5, 73.5);
@@ -1198,7 +1281,9 @@ for (let j = 0; j < ARES; j++)
 log('splat');
 const R = rng(77);
 const trees = [];
-const clearOfProps = (x, z, r) => !circles.some(([cx, cz, cr]) => Math.hypot(x - cx, z - cz) < cr + r) && !boxes.some(([bx, bz, hw, hd]) => Math.abs(x - bx) < hw + r && Math.abs(z - bz) < hd + r);
+for (const [x] of FISHING) treeFree.push([x, riverZ(x) + 7, 4.5]); // anglers see the water
+const clearOfProps = (x, z, r) => !treeFree.some(([cx, cz, cr]) => Math.hypot(x - cx, z - cz) < cr + r) && clearOfBlocks(x, z, r);
+const clearOfBlocks = (x, z, r) => !circles.some(([cx, cz, cr]) => Math.hypot(x - cx, z - cz) < cr + r) && !boxes.some(([bx, bz, hw, hd]) => Math.abs(x - bx) < hw + r && Math.abs(z - bz) < hd + r);
 const addTree = (x, z, proto, h, w = h) => {
   const v = Math.round((0.9 + R() * 0.1) * 255);
   trees.push([x / SIZE[0], hAt(x, z) / SIZE[1], z / SIZE[2], w, h, R() * Math.PI * 2, v * 65536 + v * 256 + v, proto]);
@@ -1257,7 +1342,7 @@ for (let j = 0; j < DRES; j++)
       for (let l = 0; l < 4; l++) details[l * DRES * DRES + cell] = Math.round(details[l * DRES * DRES + cell] * smooth(5.5, 8, dr));
       details[4 * DRES * DRES + cell] = Math.round(smooth(4.2, 5.2, dr) * smooth(7.5, 6, dr) * smooth(0.45, 0.6, fbm(x / 6, z / 6, { seed: 67 })) * (2 + R() * 3));
     }
-    if (!clearOfProps(x, z, 0.3) && reg === 1) for (let l = 0; l < D; l++) details[l * DRES * DRES + cell] = 0;
+    if (!clearOfBlocks(x, z, 0.3) && reg === 1) for (let l = 0; l < D; l++) details[l * DRES * DRES + cell] = 0;
   }
 // no grass inside house footprints / on the plaza
 for (const [bx, bz, hw, hd] of boxes)
@@ -1363,6 +1448,18 @@ for (let k = 0; k < grid.length; ) {
   rle.push(grid[k], n);
   k += n;
 }
+// fishing spots on the village bank of the Silvermere (FishingSpot, Data.FISH): the marker sits at the water's edge,
+// the angler stands on the first walkable cell above it; 'deep' = the pools beside the bridge. Old Wendel fishes there.
+{
+  const stand = (x) => {
+    for (let z = Math.ceil(riverZ(x) + 5); z < riverZ(x) + 10; z++) if (grid[z * GW + Math.floor(x)] & 1 && grid[(z + 1) * GW + Math.floor(x)] & 1) return z + 0.5;
+    return riverZ(x) + 7;
+  };
+  for (const [i, [x, kind]] of FISHING.entries()) {
+    obj(`Fishing Spot ${i + 1}`, [tr(W(x, stand(x) - 1.3)), { type: 'FishingSpot', enabled: true, data: { kind } }], { parent: G.Riverside.id });
+  }
+  npc('angler', 'angler', 200.5, stand(200.5) + 0.5, 'up');
+}
 const walkGuid = putJson('Data/Walk.json', { width: GW, height: GH, origin: [OFF[0], OFF[2]], cell: 1, rle: Buffer.from(rle).toString('base64') });
 log('walk grid', `${rle.length / 2} runs`);
 
@@ -1406,6 +1503,9 @@ const managerComps = [
       questsData: guidOf('Story/Quests.json'),
       castData: guidOf('Story/Cast.json'),
       worldData: guidOf('Story/World.json'),
+      calendarData: dataFileGuid('Data/Calendar.json'),
+      schedulesData: dataFileGuid('Data/Schedules.json'),
+      foliageMaterials: [mats.foliage, mats.foliageDark, mats.foliageAutumn, mats.foliageForest],
     },
   },
 ];

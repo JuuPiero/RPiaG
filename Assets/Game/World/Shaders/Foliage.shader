@@ -16,12 +16,17 @@ Shader "Cloudvale/Foliage" {
   Pipeline 3D
   Lighting Toon
   GLSLPROGRAM
+  uniform float _Wetness;
+  uniform float _Snow;
   void surf(Input IN, inout SurfaceOutput o) {
     vec4 c = mainTex(IN.uv);
     clip(c.a - _Cutoff);
     vec3 tint = mix(_BottomColor.rgb, _TopColor.rgb, smoothstep(0.0, 1.0, IN.uv2.x));
     tint *= 1.0 + (IN.uv2.y - 0.5) * 2.0 * _Variation;
-    o.Albedo = c.rgb * _Color.rgb * tint;
+    o.Albedo = c.rgb * _Color.rgb * tint * (1.0 - 0.18 * _Wetness);
+    // snow caps on the upper clumps (uv2.x = height in the crown)
+    float cap = smoothstep(0.1, 0.6, normalize(IN.worldNormal).y * 0.6 + IN.uv2.x * 0.7 - 0.25 + (c.g - 0.4) * 0.4);
+    o.Albedo = mix(o.Albedo, vec3(0.88, 0.92, 0.98), cap * clamp(_Snow * 1.3, 0.0, 0.9));
     o.Alpha = c.a;
     vec3 n = normalize(IN.worldNormal);
     vec3 l = normalize(_WorldSpaceLightPos0.xyz);

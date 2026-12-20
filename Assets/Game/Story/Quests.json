@@ -2,7 +2,15 @@
   "flags": {
     "seal_broken": "Vivienne broke the seal on the Emberhold gate (opens the Gate object with this flag).",
     "warden_defeated": "Morcant, the Ashen Warden, was defeated in the Sanctum.",
-    "ending": "The Ember Seed burns in the Sacred Lantern (the lantern glows, the ending music plays)."
+    "ending": "The Ember Seed burns in the Sacred Lantern (the lantern glows, the ending music plays).",
+    "wendel_rod": "Old Wendel lent the party a fishing rod (fishing spots work).",
+    "wendel_1": "Wendel's reward for 3 kinds of fish.",
+    "wendel_2": "Wendel's reward for 6 kinds of fish (his lucky hook).",
+    "wendel_3": "Wendel's reward for every kind of fish.",
+    "festival_lantern": "The year the party last released a sky lantern at the festival (once a year).",
+    "sight_*": "A one-time Lantern Sight scene was seen (flag = its knot name, sight_<npc>_<verb>).",
+    "camp_*": "A Campfire Talk was had (camp_<talk>).",
+    "recipe_*": "Bram learned the recipe of a meal (recipe_<meal id>, Data.MEALS learn: flag)."
   },
   "quests": {
     "main": {

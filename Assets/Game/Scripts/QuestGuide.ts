@@ -17,7 +17,7 @@ const ARRIVED = 2.2;
 const PILLAR_RANGE = 30;
 
 export class QuestGuide {
-  private planner: GuidePlanner;
+  readonly planner: GuidePlanner;
   private path: GuidePath | null = null;
   private targetKey = '';
   private tx = 0;

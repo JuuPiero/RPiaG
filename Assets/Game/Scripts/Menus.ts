@@ -2,7 +2,8 @@
 // save slots, shops.
 import { Sfx } from './Audio';
 import { type ActionId, controls } from './Controls';
-import { CRESTS, ENEMIES, HEROES, ITEMS, type ItemDef, PASSIVES, SHOPS, SKILLS, type StatKey, TYPE_ICONS, TYPE_NAMES, passiveSlots, xpToNext } from './Data';
+import { CRESTS, ENEMIES, FISH, FORGE_RECIPES, HEROES, ITEMS, type ItemDef, MAX_FORGE, MEALS, PASSIVES, SHOPS, SKILLS, type StatKey, TYPE_ICONS, TYPE_NAMES, passiveSlots, xpToNext } from './Data';
+import { forgeBonus, forgeCost, forgedName, mealKnown } from './Life';
 import type { GameManager } from './GameManager';
 import { GRAPHICS_PRESETS, presetOf } from './Perf';
 import { AUTO_SLOT, type Difficulty, GameState, type MemberState, type Settings, SLOT_COUNT, activePassives, formatTime, jpOf, knownPassives, skillsOf, statsOf } from './State';
@@ -24,7 +25,7 @@ export class Menus {
   }
 
   itemName(id: string) {
-    return ITEMS[id]?.name ?? id;
+    return ITEMS[id] ? forgedName(id, this.st.forgeLevel(id)) : id;
   }
 
   private memberCard(m: MemberState, extra = '') {
@@ -231,7 +232,7 @@ export class Menus {
       }
       const i = await this.ui.list({
         title: 'Items', x: 40, y: 70, width: 420, index: idx, showDesc: true, rows: 12,
-        items: ids.map((id) => ({ label: ITEMS[id].name, right: `×${this.st.count(id)}`, desc: ITEMS[id].desc, tag: kindTag(ITEMS[id]) })),
+        items: ids.map((id) => ({ label: this.itemName(id), right: `×${this.st.count(id)}`, desc: ITEMS[id].desc, tag: kindTag(ITEMS[id]) })),
       });
       if (i < 0) return;
       idx = i;
@@ -315,7 +316,7 @@ export class Menus {
       let info2: HTMLElement | null = null;
       const pick = await this.ui.list({
         title: SLOT_NAMES[slot], x: 360, y: 230, width: 430, showDesc: true,
-        items: options.map((id) => (id ? { label: ITEMS[id].name, right: `×${this.st.count(id)}`, desc: ITEMS[id].desc } : { label: '(Empty)', desc: 'Remove the equipped item.' })),
+        items: options.map((id) => (id ? { label: this.itemName(id), right: `×${this.st.count(id)}`, desc: ITEMS[id].desc } : { label: '(Empty)', desc: 'Remove the equipped item.' })),
         onMove: (k) => {
           info2?.remove();
           info2 = this.ui.info(this.statsHtml(m, slot, options[k]), 820, 70, 300);
@@ -603,6 +604,150 @@ export class Menus {
     give('notes:all', ids.length, 'monocle');
   }
 
+  // ---------------------------------------------------------------- forge (Gorm), kitchen (Bram), fishing log
+  /** "Slime Gel 1/2 · 80 gold": what a recipe needs, short ones in red. */
+  private needsHtml(items: Record<string, number>, gold: number) {
+    const parts = Object.entries(items).map(([id, n]) => {
+      const have = this.st.count(id);
+      return `<span class="${have >= n ? 'up' : 'down'}">${ITEMS[id].name} ${have}/${n}</span>`;
+    });
+    parts.push(`<span class="${this.st.data.gold >= gold ? 'up' : 'down'}">${gold} gold</span>`);
+    return parts.join(' · ');
+  }
+  private canPay(items: Record<string, number>, gold: number) {
+    return this.st.data.gold >= gold && Object.entries(items).every(([id, n]) => this.st.count(id) >= n);
+  }
+  private pay(items: Record<string, number>, gold: number) {
+    this.st.data.gold -= gold;
+    for (const [id, n] of Object.entries(items)) this.st.take(id, n);
+  }
+  private statText(b: Partial<Record<StatKey, number>>) {
+    return (Object.keys(b) as StatKey[]).map((k) => `${STAT_NAMES[k]} +${b[k]}`).join(', ');
+  }
+
+  async forge(title: string) {
+    for (;;) {
+      const c = await this.ui.list({ title, items: [{ label: 'Temper a weapon', desc: 'Raise a weapon up to +5 with monster materials.' }, { label: 'Forge new gear', desc: 'Gear only Gorm can make, from what you bring him.' }, { label: 'Leave' }], x: 1090, y: 560, anchor: 'br', width: 260, showDesc: false });
+      if (c === 0) await this.forgeUpgrade();
+      else if (c === 1) await this.forgeNew();
+      else return;
+    }
+  }
+
+  private async forgeUpgrade() {
+    let idx = 0;
+    for (;;) {
+      const ids = new Set<string>();
+      for (const m of this.st.party) if (m.equip.weapon) ids.add(m.equip.weapon);
+      for (const k of Object.keys(this.st.data.inventory)) if (ITEMS[k]?.kind === 'weapon') ids.add(k);
+      const list = [...ids];
+      if (!list.length) return this.ui.toast('You have no weapons to temper.');
+      const info = this.ui.info('', 540, 70, 420);
+      const i = await this.ui.list({
+        title: 'Temper a weapon', x: 40, y: 70, width: 470, index: idx, showDesc: true,
+        items: list.map((id) => {
+          const lv = this.st.forgeLevel(id), cost = forgeCost(lv);
+          return { label: this.itemName(id), right: cost ? `→ +${lv + 1}` : 'Max', disabled: !cost || !this.canPay(cost.items, cost.gold), desc: cost ? `Next: ${this.statText(forgeBonus(id, lv + 1))} in all` : 'Tempered as far as iron goes.' };
+        }),
+        onMove: (k) => {
+          const id = list[k], lv = this.st.forgeLevel(id), cost = forgeCost(lv);
+          info.innerHTML = `<h3>${esc(this.itemName(id))}</h3><div class="dim">${esc(ITEMS[id].desc)}</div><div style="margin-top:8px">Now: ${this.statText(forgeBonus(id, lv)) || 'no tempering'}</div>${cost ? `<div style="margin-top:6px">Needs: ${this.needsHtml(cost.items, cost.gold)}</div>` : ''}<div class="dim" style="margin-top:6px">Every copy of the weapon shares its tempering. Max +${MAX_FORGE}.</div>`;
+        },
+      });
+      info.remove();
+      if (i < 0) return;
+      idx = i;
+      const id = list[i], lv = this.st.forgeLevel(id), cost = forgeCost(lv);
+      if (!cost || !this.canPay(cost.items, cost.gold)) continue;
+      this.pay(cost.items, cost.gold);
+      await this.forgeScene();
+      this.st.setForgeLevel(id, lv + 1);
+      this.ui.toast(`<b>${esc(this.itemName(id))}</b>: ${this.statText(forgeBonus(id, lv + 1))}`);
+      this.ui.invalidateHud();
+    }
+  }
+
+  private async forgeNew() {
+    let idx = 0;
+    for (;;) {
+      const info = this.ui.info('', 540, 70, 420);
+      const i = await this.ui.list({
+        title: 'Forge new gear', x: 40, y: 70, width: 470, index: idx, showDesc: true,
+        items: FORGE_RECIPES.map((r) => ({ label: ITEMS[r.id].name, right: `Owned ${this.st.owned(r.id)}`, disabled: !this.canPay(r.items, r.gold), desc: ITEMS[r.id].desc, tag: kindTag(ITEMS[r.id]) })),
+        onMove: (k) => {
+          const r = FORGE_RECIPES[k], it = ITEMS[r.id];
+          info.innerHTML = `<h3>${esc(it.name)}</h3><div>${this.statText(it.bonus ?? {})}${it.weaponType ? ` · ${TYPE_NAMES[it.weaponType]}` : ''}</div><div style="margin-top:6px">Needs: ${this.needsHtml(r.items, r.gold)}</div>`;
+        },
+      });
+      info.remove();
+      if (i < 0) return;
+      idx = i;
+      const r = FORGE_RECIPES[i];
+      if (!this.canPay(r.items, r.gold)) continue;
+      this.pay(r.items, r.gold);
+      await this.forgeScene();
+      this.st.give(r.id);
+      this.ui.toast(`Gorm forged <b>${ITEMS[r.id].name}</b>! (Equip it from Menu ▸ Equipment)`);
+    }
+  }
+
+  /** Hammer blows behind a dimmed screen. */
+  private async forgeScene() {
+    await this.ui.fade(0.7, 0.25);
+    for (const s of ['hit', 'hit', 'crit', 'fire'] as const) {
+      Sfx.play(s);
+      await this.g.wait(0.28);
+    }
+    await this.ui.fade(0, 0.3);
+    Sfx.play('levelup');
+  }
+
+  async cook(title: string) {
+    let idx = 0;
+    for (;;) {
+      const known = Object.values(MEALS).filter((m) => mealKnown(m, (f) => this.st.flag(f), (f) => this.st.caught(f)));
+      const meal = this.st.data.meal;
+      const now = meal ? `<div class="dim">Eaten: ${esc(MEALS[meal.id]?.name ?? '')} (${meal.battles} battles left)</div>` : '<div class="dim">Nothing eaten yet.</div>';
+      const info = this.ui.info('', 540, 70, 420);
+      const i = await this.ui.list({
+        title: `${title} · Meals`, x: 40, y: 70, width: 470, index: idx, showDesc: true,
+        items: known.map((m) => ({ label: m.name, right: `${m.battles} battles`, disabled: !this.canPay(m.items, m.gold), desc: m.desc })),
+        onMove: (k) => {
+          const m = known[k];
+          if (m) info.innerHTML = `<h3>${esc(m.name)}</h3><div>${esc(m.desc)}</div><div style="margin-top:6px">Needs: ${this.needsHtml(m.items, m.gold)}</div><div style="margin-top:8px">${now}</div><div class="dim">One meal at a time: a new one replaces the last. More recipes come from new catches and friends.</div>`;
+        },
+      });
+      info.remove();
+      if (i < 0) return;
+      idx = i;
+      const m = known[i];
+      if (!this.canPay(m.items, m.gold)) continue;
+      this.pay(m.items, m.gold);
+      Sfx.play('heal');
+      this.st.eat(m.id);
+      for (const p of this.st.party) {
+        const s = statsOf(p);
+        p.hp = Math.min(s.hp, p.hp + Math.round(s.hp * 0.25));
+      }
+      this.ui.toast(`The party eats <b>${esc(m.name)}</b>: ${esc(m.desc)}`);
+      this.ui.invalidateHud();
+      return;
+    }
+  }
+
+  /** The fish caught so far (Wendel's record board). */
+  async fishLog() {
+    const all = Object.values(FISH).filter((f) => f.id !== 'oldboot');
+    const rows = all.map((f) => {
+      const c = this.st.data.fish?.[f.id];
+      return c ? `<div class="row"><span>${ITEMS[f.id].name}</span><span>×${c.n} · best ${c.best.toFixed(1)} cm</span></div>` : '<div class="row"><span class="dim">???</span><span class="dim">—</span></div>';
+    });
+    const caught = all.filter((f) => this.st.caught(f.id) > 0).length;
+    const el = this.ui.info(`<h3>Fishing Log · ${caught}/${all.length}</h3>${rows.join('')}`, 640 - 220, 90, 440);
+    await this.ui.list({ title: 'Fishing Log', items: [{ label: 'Close' }], x: 640, y: 600, anchor: 'c', width: 200 });
+    el.remove();
+  }
+
   // ---------------------------------------------------------------- shops
   async shop(id: string, title: string) {
     for (;;) {
@@ -677,9 +822,9 @@ export class Menus {
 }
 
 function order(it: ItemDef) {
-  return { consumable: 0, weapon: 1, armor: 2, accessory: 3, key: 4 }[it.kind];
+  return { consumable: 0, weapon: 1, armor: 2, accessory: 3, material: 4, key: 5 }[it.kind];
 }
 function kindTag(it: ItemDef) {
-  return { consumable: 'Use', weapon: 'Weapon', armor: 'Armor', accessory: 'Trinket', key: 'Key' }[it.kind];
+  return { consumable: 'Use', weapon: 'Weapon', armor: 'Armor', accessory: 'Trinket', material: 'Material', key: 'Key' }[it.kind];
 }
 

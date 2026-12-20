@@ -47,3 +47,9 @@ export class Gate extends MonoBehaviour {
   flag = '';
   radius = 3;
 }
+
+/** A place to fish (Data.FISH): `river` = the Silvermere's banks, `deep` = the pools beside the bridge. */
+export class FishingSpot extends MonoBehaviour {
+  @field({ type: 'enum', options: ['river', 'deep'] })
+  kind = 'river';
+}

@@ -14,6 +14,7 @@
     "girl": { "name": "Little Nell", "portrait": "girl" },
     "granny": { "name": "Old Agnes", "portrait": "granny" },
     "traveler": { "name": "The Wandering Minstrel", "portrait": "traveler" },
+    "angler": { "name": "Old Wendel the Angler", "portrait": "angler" },
     "ranger": { "name": "Wystan the Ranger", "portrait": "ranger" },
     "warden": { "name": "Morcant, the Ashen Warden" },
     "alphawolf": { "name": "Grimfang" }

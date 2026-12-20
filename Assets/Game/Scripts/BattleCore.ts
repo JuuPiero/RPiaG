@@ -10,7 +10,7 @@ import {
   AILMENTS, BOSS_IMMUNE, CRESTS, type DamageType, ENEMIES, type EnemyDef, HEROES, ITEMS, type LinkDef, SKILLS, type SkillDef,
   type StatusId, WARDEN_PHASE2_WEAK, linkOf,
 } from './Data';
-import { type MemberState, activePassives, skillsOf, statsOf } from './State';
+import { type MemberState, battlePassives, mealXp, skillsOf, statsOf } from './State';
 
 export type Side = 'party' | 'enemy';
 export type BattleResult = 'win' | 'lose' | 'escape';
@@ -170,7 +170,7 @@ export class BattleCore {
       this.fighters.push({
         side: 'party', name: HEROES[m.id].name, key: m.id, member: m, hp: m.hp, maxHp: s.hp, sp: m.sp, maxSp: s.sp, atk: s.atk, dfn: s.def, mag: s.mag, spd: s.spd,
         shields: 0, maxShields: 0, broken: 0, bp: 1, boostedThisRound: false, guarding: false, status: new Map(m.poison > 0 ? [['poison', m.poison]] : []),
-        weak: [], phase: 1, passives: activePassives(m), charging: null, endured: false, submerged: false, stance: null,
+        weak: [], phase: 1, passives: battlePassives(m), charging: null, endured: false, submerged: false, stance: null,
       });
     }
     const n = setup.enemies.length;
@@ -832,7 +832,7 @@ export class BattleCore {
     const diff = this.setup.difficulty ?? { hp: 1, atk: 1, xp: 1, gold: 1 };
     const enemies = this.fighters.filter((f) => f.side === 'enemy');
     const sc = (e: Fighter) => (!e.def!.boss && this.setup.scale ? this.setup.scale : ONE);
-    const xp = Math.round(enemies.reduce((s, e) => s + e.def!.xp * sc(e).xp, 0) * diff.xp);
+    const xp = Math.round(enemies.reduce((s, e) => s + e.def!.xp * sc(e).xp, 0) * diff.xp * mealXp());
     const gold = Math.round(enemies.reduce((s, e) => s + e.def!.gold * sc(e).gold, 0) * diff.gold);
     const jp = enemies.reduce((s, e) => s + (e.def!.jp ?? Math.max(1, Math.round((e.def!.xp * sc(e).xp) / 3))), 0);
     const drops: string[] = [];

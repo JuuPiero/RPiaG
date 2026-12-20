@@ -47,6 +47,7 @@ export const CAST = {
   girl: { skin: SKIN.warm, hair: H('#2a1a14', '#140c08', '#4a3024'), hairStyle: 'pony', outfit: C('#d88aa8', '#aa6080', '#f4b8cc', '#ffffff'), style: 'dress', build: 'small', eye: hex('#2a1014') },
   granny: { skin: SKIN.fair, hair: H('#cfcac4', '#a8a29c', '#eeeae4'), hairStyle: 'bun', outfit: C('#6a7a9a', '#4a566e', '#8e9cba', '#e8e0c8'), style: 'dress', build: 'old', eye: hex('#2a2a30') },
   traveler: { skin: SKIN.tan, hair: H('#2a2a2a', '#141414', '#4a4a4a'), hairStyle: 'short', outfit: C('#4a6a6a', '#324a4a', '#6a9090', '#c8a050'), style: 'tunic', cape: hex('#7a5a3a'), hat: 'hood', hatColor: hex('#5a4a3a'), legs: hex('#3a3a30'), eye: hex('#141414') },
+  angler: { skin: SKIN.warm, hair: H('#b8b2a8', '#8e887e', '#dcd6cc'), hairStyle: 'short', beard: hex('#c8c2b8'), outfit: C('#4a6a8a', '#344c66', '#6a8cae', '#d8b060'), style: 'tunic', build: 'old', legs: hex('#4a4034'), boots: hex('#3a2a1e'), hat: 'straw', eye: hex('#1a1a20') },
   ranger: { skin: SKIN.deep, hair: H('#2a1a12', '#140c08', '#4a3020'), hairStyle: 'long', outfit: C('#3a6a4a', '#284a34', '#5a8a6a', '#c8b070'), style: 'tunic', legs: hex('#3a3024'), weapon: 'bow', eye: hex('#140c08') },
 };
 
