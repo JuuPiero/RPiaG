@@ -31,6 +31,8 @@ export const EXTERNALS: Record<string, [string[], boolean]> = {
   start_quest: [['quest'], false],
   set_step: [['quest', 'num'], false],
   finish_quest: [['quest'], false],
+  learn: [['hero', 'skill'], false],
+  ng_plus: [[], true],
 };
 
 export type ArgKind = 'num' | 'target' | 'tag' | 'tagOrAll' | 'sheet' | 'enemies' | 'hero' | 'shop' | 'place' | 'facing' | 'pose' | 'sfx' | 'music' | 'fx' | 'region' | 'onoff';

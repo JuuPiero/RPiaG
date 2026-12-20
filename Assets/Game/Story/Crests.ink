@@ -40,6 +40,19 @@
 - id == "hollowhelm":
     alden: An empty suit of armour keeps watch over the old post. Empty... and still standing guard.
     {member("kael"): kael: No one's inside that helm. Doesn't seem to stop it.}
+- id == "brinescale":
+    alden: The tide pools are boiling... no, something is moving under them. Something long.
+    {member("mira"): mira: The Tidebloom grows right there, in the deepest pool. We have to get past it.}
+- id == "rimewyrm":
+    alden: The coils move like a slow avalanche. Every breath it takes frosts the stones.
+    {member("kael"): kael: Fire and a steady hand, Sigrun said. When the wind is up, it gets faster. Watch the sky.}
+- id == "keeper":
+    alden: An armoured guardian, silver as moonlight. It shifts its stance with the moon — sun, then moon, then sun again.
+    {member("vivienne"): vivienne: The Order built it to guard the vault. It doesn't know the Order is gone.}
+- id == "hollowseason":
+    alden: Blossoms, sparks, leaves and snow, all turning around one shape. It's... a whole year, standing up.
+    {member("vivienne"): vivienne: It wears one season at a time — every few moments it turns to the next, and its weaknesses change. Read them, then strike.}
+    {member("kael"): kael: Twenty shields. This is going to take everything we've got.}
 - else:
     alden: Something dangerous lives here.
 }

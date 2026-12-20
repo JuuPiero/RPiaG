@@ -6,7 +6,15 @@
     "3": { "name": "Windmere Hills", "kind": "Meadows" },
     "4": { "name": "Glimmerwood", "kind": "Deep forest" },
     "5": { "name": "Emberhold Castle", "kind": "Ruins" },
-    "6": { "name": "Ashfall Sanctum", "kind": "Sanctum" }
+    "6": { "name": "Ashfall Sanctum", "kind": "Sanctum" },
+    "7": { "name": "Saltmere Harbour", "kind": "Harbour town" },
+    "8": { "name": "Gullwing Coast", "kind": "Coast" },
+    "9": { "name": "Brinewatch Isle", "kind": "Island" },
+    "10": { "name": "Frostpeak Road", "kind": "Mountain pass" },
+    "11": { "name": "Mirrorfrost Lake", "kind": "Frozen lake" },
+    "12": { "name": "Wyrmcrown Summit", "kind": "Summit" },
+    "13": { "name": "Emberhold Undercroft", "kind": "Vaults" },
+    "14": { "name": "Deep Sanctum", "kind": "Sanctum" }
   },
   "blockers": [
     { "id": "bridge", "place": "bridgeS", "offset": [0, -0.8], "radius": 2.3, "while": "!member:mira" }
@@ -19,6 +27,7 @@
     { "heading": "The world" },
     { "text": "Thornbury Village · Silvermere Riverside · Windmere Hills" },
     { "text": "Glimmerwood · Emberhold Castle · Ashfall Sanctum" },
+    { "text": "Saltmere Harbour · Brinewatch Isle · Frostpeak Pass · the Emberhold Undercroft" },
     { "heading": "Made with" },
     { "text": "PiaEngine · Terrain · URP Volumes · UI Toolkit · ink" },
     { "heading": "Art, music and story" },

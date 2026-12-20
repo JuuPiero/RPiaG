@@ -15,17 +15,21 @@ export interface MapMarker {
   selected?: boolean;
 }
 
-/** Parchment colours of the terrain layers (Meadow, LushGrass, Path, Cliff, Cobble, Sand, ForestFloor). */
-const LAYER_RGB: [number, number, number][] = [
-  [206, 204, 142],
-  [176, 196, 124],
-  [232, 204, 150],
-  [146, 132, 114],
-  [204, 190, 166],
-  [236, 220, 170],
-  [132, 150, 98],
-];
-const WATER_LEVEL = 9.2;
+/** Parchment colours of the terrain layers, by layer name. */
+const LAYER_RGB: Record<string, [number, number, number]> = {
+  Meadow: [206, 204, 142],
+  LushGrass: [176, 196, 124],
+  Path: [232, 204, 150],
+  Cliff: [146, 132, 114],
+  Cobble: [204, 190, 166],
+  Sand: [236, 220, 170],
+  ForestFloor: [132, 150, 98],
+  Snow: [236, 238, 240],
+  SnowPath: [214, 206, 190],
+  Ice: [186, 210, 226],
+  FrostRock: [150, 150, 158],
+  CryptRock: [104, 98, 96],
+};
 
 export class MapView {
   readonly base: HTMLCanvasElement;
@@ -34,6 +38,11 @@ export class MapView {
 
   constructor() {
     this.base = document.createElement('canvas');
+    this.rebuild();
+  }
+
+  /** Redraws the parchment for the current area (World's grid). */
+  rebuild() {
     this.base.width = World.width;
     this.base.height = World.height;
     this.draw();
@@ -61,6 +70,8 @@ export class MapView {
     // terrain → map pixel mapping (the terrain may not cover the grid exactly)
     const tp = terrain?.getPosition(), size = td?.size;
     const ares = td?.alphamapResolution ?? 0, layers = td?.alphamapLayers ?? 0;
+    const layerRgb = (td?.terrainLayers ?? []).map((l) => LAYER_RGB[l?.name ?? ''] ?? [200, 188, 150]);
+    const WATER_LEVEL = World.waterLevel;
     let rowA: number[][] | null = null, rowJ = -1;
     for (let j = 0; j < h; j++) {
       const wz = World.oz + j + 0.5;
@@ -81,11 +92,11 @@ export class MapView {
           const wts = rowA[Math.max(0, Math.min(ares - 1, ai))];
           r = g = b = 0;
           let sum = 0;
-          for (let l = 0; l < layers && l < LAYER_RGB.length; l++) {
+          for (let l = 0; l < layers && l < layerRgb.length; l++) {
             const k = wts[l];
-            r += LAYER_RGB[l][0] * k;
-            g += LAYER_RGB[l][1] * k;
-            b += LAYER_RGB[l][2] * k;
+            r += layerRgb[l][0] * k;
+            g += layerRgb[l][1] * k;
+            b += layerRgb[l][2] * k;
             sum += k;
           }
           if (sum > 0) (r /= sum), (g /= sum), (b /= sum);

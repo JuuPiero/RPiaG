@@ -46,6 +46,9 @@ const FX_COLORS: Record<string, [number, number, number, number]> = {
 };
 const FX_BURST: Record<string, FxKind> = { slash: 'hit', arrow: 'hit', fire: 'fire', ice: 'ice', light: 'light', wind: 'wind', dark: 'dark', poison: 'poison', heal: 'heal', buff: 'sparkle' };
 const FX_SOUND: Record<string, Parameters<typeof Sfx.play>[0]> = { fire: 'fire', ice: 'ice', light: 'light', wind: 'wind', heal: 'heal', buff: 'magic', dark: 'magic', poison: 'magic' };
+/** the boss tag line and tint of a stance / season (BattleCore Fighter.stance) */
+const STANCE_LABEL: Record<string, string> = { sun: '☀ Sun stance', moon: '☾ Moon stance', spring: '❀ Spring', summer: '☀ Summer', autumn: '🍂 Autumn', winter: '❄ Winter' };
+const STANCE_TINT: Record<string, [number, number, number, number]> = { moon: [0.78, 0.8, 1, 1], spring: [0.9, 1, 0.9, 1], summer: [1, 0.92, 0.8, 1], autumn: [1, 0.85, 0.72, 1], winter: [0.82, 0.9, 1, 1] };
 const STATUS_FX: Partial<Record<StatusId, FxKind>> = { burn: 'fire', frost: 'ice', poison: 'poison', sleep: 'sparkle', blind: 'dark', silence: 'dark', stun: 'hit', webbed: 'dust', regen: 'heal', haste: 'wind', taunt: 'sparkle' };
 
 /**
@@ -209,7 +212,7 @@ export class Battle implements BattleView {
       const extra =
         (f.charging ? `<div class="charge">⚡ ${esc(this.chargeName(f))}</div>` : '') +
         (f.submerged ? '<div class="submerged">Submerged · 🏹❄🌀 only</div>' : '') +
-        (f.stance ? `<div class="stance">${f.stance === 'sun' ? '☀ Sun stance' : '☾ Moon stance'}</div>` : '');
+        (f.stance ? `<div class="stance">${STANCE_LABEL[f.stance] ?? f.stance}</div>` : '');
       el.className = `etag${f.broken > 0 ? ' broken' : ''}${this.targeted === f ? ' target' : ''}${f.charging ? ' charging' : ''}`;
       el.innerHTML = `<div class="en">${esc(f.name)}</div><div class="ehp"><i style="width:${(100 * f.hp) / f.maxHp}%"></i></div>${
         f.broken > 0 ? '<div class="breaktxt">BREAK!</div>' : `<div class="eshield"><span class="shield">${f.shields}</span><span class="weak">${weak}</span></div>`
@@ -259,7 +262,7 @@ export class Battle implements BattleView {
     for (const f of this.fighters) {
       if (f.side !== 'enemy' || f.hp <= 0) continue;
       const a = this.actor(f);
-      a.tint = f.submerged ? [0.45, 0.7, 1, 0.45] : f.stance === 'moon' ? [0.78, 0.8, 1, 1] : [1, 1, 1, 1];
+      a.tint = f.submerged ? [0.45, 0.7, 1, 0.45] : (STANCE_TINT[f.stance ?? ''] ?? [1, 1, 1, 1]);
     }
   }
 

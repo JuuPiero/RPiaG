@@ -7,7 +7,7 @@
 // hits / power), statuses, passives, charged enemy moves (a Break cancels them), the Lantern Link gauge (fills on
 // Breaks, spent on duo attacks) and the special rules of the mini-bosses.
 import {
-  AILMENTS, BOSS_IMMUNE, CRESTS, type DamageType, ENEMIES, type EnemyDef, HEROES, ITEMS, type LinkDef, SKILLS, type SkillDef,
+  AILMENTS, BOSS_IMMUNE, BOSS_SEASONS, CRESTS, SEASON_OF_WEATHER, type DamageType, ENEMIES, type EnemyDef, HEROES, ITEMS, type LinkDef, SKILLS, type SkillDef,
   type StatusId, WARDEN_PHASE2_WEAK, linkOf,
 } from './Data';
 import { type MemberState, battlePassives, mealXp, skillsOf, statsOf } from './State';
@@ -49,7 +49,8 @@ export interface Fighter {
   endured: boolean;
   /** Old Silvergill under water: only Bow / Ice / Wind reach it */
   submerged: boolean;
-  stance: 'sun' | 'moon' | null;
+  /** Sir Hollowhelm / the Moon Keeper: 'sun' | 'moon'; the Hollow Season: a Data.BOSS_SEASONS id */
+  stance: string | null;
   /** the presentation's data (Battle.ts: actor, home, tag) */
   view?: unknown;
 }
@@ -179,12 +180,13 @@ export class BattleCore {
       const sc = !d.boss && setup.scale ? setup.scale : ONE;
       const count = setup.enemies.slice(0, i).filter((e) => e === id).length;
       const name = n > 1 && setup.enemies.filter((e) => e === id).length > 1 ? `${d.name} ${'ABCD'[count]}` : d.name;
-      const stance = d.mech === 'stance' ? (setup.night ? 'moon' : 'sun') : null;
+      const season = d.mech === 'seasons' ? BOSS_SEASONS[SEASON_OF_WEATHER[setup.weather?.id ?? ''] ?? 2] : null;
+      const stance = d.mech === 'stance' ? (setup.night ? 'moon' : 'sun') : season ? season.id : null;
       this.fighters.push({
         side: 'enemy', name, key: `e${i}`, def: d, hp: Math.round(d.stats.hp * diff.hp * sc.hp), maxHp: Math.round(d.stats.hp * diff.hp * sc.hp), sp: 0, maxSp: 0,
         atk: Math.round(d.stats.atk * diff.atk * sc.atk), dfn: Math.round(d.stats.def * (sc.def ?? 1)), mag: Math.round(d.stats.mag * diff.atk * sc.atk), spd: d.stats.spd,
         shields: d.shields, maxShields: d.shields, broken: 0, bp: 0, boostedThisRound: false, guarding: false, status: new Map(),
-        weak: stance && d.stances ? [...d.stances[stance]] : [...d.weak], phase: 1, passives: [], charging: null, endured: false, submerged: false, stance,
+        weak: season ? [...season.weak] : stance && d.stances ? [...d.stances[stance as 'sun' | 'moon']] : [...d.weak], phase: 1, passives: [], charging: null, endured: false, submerged: false, stance,
       });
     });
   }
@@ -217,9 +219,18 @@ export class BattleCore {
       }
       // Sir Hollowhelm changes stance every 3 rounds
       for (const f of this.alive('enemy')) {
+        if (f.def?.mech === 'seasons' && this.round > 1 && (this.round - 1) % 3 === 0) {
+          // the Hollow Season turns to the next season: new weaknesses (its 20 shields don't come back: the year wears down)
+          const i = (BOSS_SEASONS.findIndex((s) => s.id === f.stance) + 1) % BOSS_SEASONS.length;
+          const s = BOSS_SEASONS[i];
+          f.stance = s.id;
+          f.weak = [...s.weak];
+          await v.phase(f, `${f.name} turns to ${s.label}! Its weaknesses change.`, s.fx);
+          continue;
+        }
         if (f.def?.mech !== 'stance' || !f.def.stances || this.round === 1 || (this.round - 1) % 3 !== 0) continue;
         f.stance = f.stance === 'sun' ? 'moon' : 'sun';
-        f.weak = [...f.def.stances[f.stance]];
+        f.weak = [...f.def.stances[f.stance as 'sun' | 'moon']];
         if (f.broken === 0) f.shields = f.maxShields;
         await v.phase(f, `${f.name} takes the Stance of the ${f.stance === 'sun' ? 'Sun' : 'Moon'}! His weaknesses change.`, f.stance === 'sun' ? 'light' : 'dark');
       }
@@ -667,7 +678,7 @@ export class BattleCore {
       await v.phase(f, 'Morcant blazes up! His ashen armor shifts...', 'fire');
     }
     const fast = d.mech === 'tailwind' && ((this.setup.weather?.damage?.wind ?? 1) > 1 || f.hp < f.maxHp * 0.5);
-    const actions = d.id === 'warden' && f.phase === 2 ? 2 : d.id === 'alphawolf' && f.hp < f.maxHp * 0.4 ? 2 : fast ? 2 : 1;
+    const actions = d.id === 'warden' && f.phase === 2 ? 2 : d.id === 'alphawolf' && f.hp < f.maxHp * 0.4 ? 2 : fast ? 2 : d.actions ?? 1;
     for (let a = 0; a < actions && f.hp > 0 && f.broken === 0; a++) {
       if (!this.alive('party').length) return;
       // a charged move lands now
@@ -686,6 +697,9 @@ export class BattleCore {
         break;
       }
       let move = this.pickMove(d);
+      // the Hollow Season favours its season's move (the others stay possible)
+      if (d.mech === 'seasons' && move !== 'attack' && this.rng() < 0.5) move = BOSS_SEASONS.find((s) => s.id === f.stance)?.move ?? move;
+      if (move === 'bloom' && f.status.has('regen')) move = 'attack';
       if (move === 'howl' && f.status.has('atkUp')) move = 'attack';
       if (move === 'shieldwall' && f.status.has('defUp')) move = 'attack';
       if (move !== 'attack' && f.status.has('silence')) move = 'attack';

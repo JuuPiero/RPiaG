@@ -144,6 +144,7 @@ smith: Hmph! This is Gorm's forge. Say what you want quickly, the fire's hot.
 -> END
 
 === npc_granny ===
+{step("letters") == 0 && count("letter") > 0: -> granny_letter}
 {
 - done("hairpin"):
     granny: Every time I put up my hair I think of you. Safe roads, dear.

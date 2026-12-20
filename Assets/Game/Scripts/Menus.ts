@@ -378,7 +378,7 @@ export class Menus {
 
   // ---------------------------------------------------------------- saves
   /** Lists the slots; returns the chosen slot (1-based) or -1. */
-  async slotList(title: string, saving: boolean): Promise<number> {
+  async slotList(title: string, saving: boolean, cleared = false): Promise<number> {
     const items: ListItem[] = [];
     // the Auto slot is listed for loading only
     const first = saving ? 1 : AUTO_SLOT;
@@ -386,10 +386,11 @@ export class Menus {
       const d = GameState.summary(i);
       const name = i === AUTO_SLOT ? 'Auto' : `Slot ${i}`;
       if (!d) items.push({ label: `${name}: (empty)`, disabled: !saving });
+      else if (cleared && !(d.flags.ending > 0)) items.push({ label: `${name}: (not cleared)`, disabled: true });
       else {
         const lead = d.party[0];
         const where = this.g.story.regionName(World.region(d.pos[0], d.pos[1]));
-        items.push({ label: `${name}: ${HEROES[lead.id].name} Lv ${lead.level} · ${where}`, right: `${formatTime(d.playTime)}`, portrait: lead.id, desc: `${d.party.map((m) => HEROES[m.id].name).join(', ')} · ${d.gold} gold · ${new Date(d.savedAt).toLocaleString('en-GB')}` });
+        items.push({ label: `${name}: ${HEROES[lead.id].name} Lv ${lead.level} · ${where}${d.ngPlus ? ` · NG+${d.ngPlus}` : ''}`, right: `${formatTime(d.playTime)}`, portrait: lead.id, desc: `${d.party.map((m) => HEROES[m.id].name).join(', ')} · ${d.gold} gold · ${new Date(d.savedAt).toLocaleString('en-GB')}` });
       }
     }
     const i = await this.ui.list({ title, items, x: 640, y: 360, anchor: 'c', width: 560, showDesc: true });

@@ -31,6 +31,7 @@ const bundle = (entry, name) => {
 };
 const { GuidePlanner, STEP } = await bundle('Scripts/GuidePath.ts', 'GuidePath.mjs');
 const { ENEMIES } = await bundle('Scripts/Data.ts', 'Data.mjs');
+const { loadAreas } = await import(pathToFileURL(path.join(here, 'lib/areamaps.mjs')).href);
 const readJson = (rel) => JSON.parse(fs.readFileSync(path.join(game, rel), 'utf8').replace(/^\uFEFF/, ''));
 
 let failures = 0, checks = 0;
@@ -43,19 +44,9 @@ const ok = (cond, msg) => {
 };
 
 // ---------------------------------------------------------------- the map (as World.load reads it)
-const walk = readJson('Data/Walk.json');
-const bin = Buffer.from(walk.rle, 'base64').toString('latin1');
-const grid = new Uint8Array(walk.width * walk.height);
-for (let i = 0, k = 0; i < bin.length; i += 2) {
-  grid.fill(bin.charCodeAt(i), k, k + bin.charCodeAt(i + 1));
-  k += bin.charCodeAt(i + 1);
-}
-const map = { width: walk.width, height: walk.height, ox: walk.origin[0], oz: walk.origin[1], grid };
-const walkable = (x, z) => {
-  const i = Math.floor(x - map.ox), j = Math.floor(z - map.oz);
-  return i >= 0 && j >= 0 && i < map.width && j < map.height && (grid[j * map.width + i] & 1) === 1;
-};
-const places = readJson('Data/Places.json');
+// every area has its own grid; targets in another area are reached from where the player arrives there
+const AREAS = loadAreas(readJson, GuidePlanner);
+const { places, walkable } = AREAS;
 
 // ---------------------------------------------------------------- what targets can name (from the scene)
 const scene = readJson('Scenes/Cloudvale.scene.json');
@@ -71,13 +62,14 @@ const worldPos = (o) => {
   }
   return [x, z];
 };
-const things = { npc: new Map(), chest: new Map(), trigger: new Map(), shrine: new Map(), gate: [] };
+const things = { npc: new Map(), chest: new Map(), trigger: new Map(), shrine: new Map(), lair: new Map(), gate: [] };
 for (const o of scene.objects) {
   for (const c of o.components ?? []) {
     if (c.type === 'Npc') things.npc.set(c.data.npcId, worldPos(o));
     if (c.type === 'Chest') things.chest.set(c.data.chestId, worldPos(o));
     if (c.type === 'EventTrigger') things.trigger.set(c.data.eventId, worldPos(o));
     if (c.type === 'SavePoint') things.shrine.set(c.data.shrineId, worldPos(o));
+    if (c.type === 'BossLair') things.lair.set(c.data.enemyId, worldPos(o));
     if (c.type === 'Gate') {
       const [x, z] = worldPos(o);
       things.gate.push({ x, z, r: c.data.radius ?? 3 });
@@ -90,7 +82,10 @@ ok(things.npc.size > 0 && things.chest.size > 0 && things.trigger.size > 0, 'sce
 function resolve(spec) {
   const colon = spec.indexOf(':');
   const kind = spec.slice(0, colon), name = spec.slice(colon + 1);
-  if (kind === 'place') return places.places[name] ? [places.places[name]] : [];
+  if (kind === 'place') {
+    const p = places.places[name] ?? places.areaPlaces?.[name];
+    return p ? [p] : [];
+  }
   if (kind === 'monster') return ENEMIES[name] ? [] : null;
   const m = things[kind];
   if (!(m instanceof Map)) return null;
@@ -114,14 +109,19 @@ for (const [id, q] of Object.entries(quests)) {
 ok(targets.length >= 15, `targets with positions: ${targets.length}`);
 
 // ---------------------------------------------------------------- paths
-const planner = new GuidePlanner(map);
-const [sx, sz] = places.start;
 let worst = 0, longest = 0;
 for (const t of targets) {
+  const area = AREAS.areaAt(t.x, t.z);
+  const planner = AREAS.planners.get(area);
+  // the nearest place the player arrives at in the target's area (Cloudvale: the start)
+  let sx = 0, sz = 0, p = null;
   const t0 = performance.now();
-  const p = planner.find(sx, sz, t.x, t.z, []);
-  worst = Math.max(worst, performance.now() - t0);
-  ok(!!p, `${t.label}: reachable from the start`);
+  for (const [ax, az] of AREAS.starts(area)) {
+    const q = planner.find(ax, az, t.x, t.z, []);
+    if (q && (!p || q.length < p.length)) (p = q), (sx = ax), (sz = az);
+  }
+  worst = Math.max(worst, (performance.now() - t0) / Math.max(1, AREAS.starts(area).length));
+  ok(!!p, `${t.label}: reachable from the start of ${area}`);
   if (!p) continue;
   longest = Math.max(longest, p.length);
   const pts = p.points;
@@ -146,18 +146,27 @@ for (const t of targets) {
   }
   ok(offGrid === 0, `${t.label}: all ${p.count} points on walkable ground (${offGrid} off)`);
   ok(badStep === 0 && shortStep <= 2, `${t.label}: points ${STEP} m apart (${badStep} too far, ${shortStep} at kept corners)`);
-  ok(sharp <= 1, `${t.label}: smooth turns (${sharp} sharper than 40°)`);
+  // (piers and vault doors of the other areas: one more right-angle step onto a deck / through a door)
+  ok(sharp <= (area === 'cloudvale' ? 1 : 2), `${t.label}: smooth turns (${sharp} sharper than 40°)`);
   ok(p.length < Math.hypot(t.x - sx, t.z - sz) * 2.2 + 25, `${t.label}: no long detour (${p.length.toFixed(0)} m)`);
   // the same search again gives the same path
   const q = planner.find(sx, sz, t.x, t.z, []);
   ok(q && q.count === p.count && q.points.every((v, i) => v === pts[i]), `${t.label}: deterministic`);
   // with the seal still closed, everything before it stays reachable
-  if (!t.afterSeal) ok(!!planner.find(sx, sz, t.x, t.z, things.gate), `${t.label}: reachable with the gates closed`);
+  // (only Cloudvale: the Undercroft's targets lie behind its puzzle doors)
+  if (!t.afterSeal && area === 'cloudvale') ok(!!planner.find(sx, sz, t.x, t.z, things.gate), `${t.label}: reachable with the gates closed`);
 }
 ok(worst < 60, `slowest search ${worst.toFixed(1)} ms (< 60)`);
 // the sanctum is behind the seal: closed gates must cut it off (the guide stops at the seal instead of leading through)
 const sanctum = things.trigger.get('sanctum');
-if (sanctum && things.gate.length) ok(!planner.find(sx, sz, sanctum[0], sanctum[1], things.gate), 'the sealed gate blocks the way to the sanctum');
+if (sanctum && things.gate.length) ok(!AREAS.planners.get('cloudvale').find(places.start[0], places.start[1], sanctum[0], sanctum[1], things.gate), 'the sealed gate blocks the way to the sanctum');
+// the Undercroft's doors: closed, they keep the Keeper's vault and the Deep Sanctum out of reach
+for (const id of ['keeper_chamber', 'deep_sanctum']) {
+  const t = things.trigger.get(id);
+  if (!t) continue;
+  const [ax, az] = AREAS.starts('undercroft')[0];
+  ok(!AREAS.planners.get('undercroft').find(ax, az, t[0], t[1], things.gate), `the Undercroft doors block the way to ${id}`);
+}
 
 console.log(`${checks - failures}/${checks} checks passed · ${targets.length} targets · longest path ${longest.toFixed(0)} m · slowest search ${worst.toFixed(1)} ms`);
 process.exit(failures ? 1 : 0);

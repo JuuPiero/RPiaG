@@ -6,16 +6,17 @@
 // - the global `_Wetness` read by the Painted / Thatch / Foliage shaders (darker, sky sheen, puddles);
 // - snow cover (`_Snow`, same shaders: snow on faces turned up, on roofs and tree tops; terrain and grass turn pale):
 //   builds up while it snows, melts over a day and a half in winter and a few hours in other seasons.
-import { Color, type Material, Shader, Terrain, type TerrainLayer } from '@pia/core';
+import { Color, GameObject, type Material, Shader, Terrain, type TerrainLayer } from '@pia/core';
 import type { Rgb } from './Life';
 
-type LayerKind = 'grass' | 'ground' | 'stone';
+type LayerKind = 'grass' | 'ground' | 'stone' | 'fixed';
 
 interface LayerRt { layer: TerrainLayer; kind: LayerKind; tint: Rgb; tintMin: Rgb; smooth: number }
 interface FoliageRt { mat: Material; color: number[] }
 interface DetailRt { healthy: Rgb; dry: Rgb }
 
-const kindOf = (name: string): LayerKind => (/grass|meadow|moss/i.test(name) ? 'grass' : /cliff|cobble|rock|stone|path/i.test(name) ? 'stone' : 'ground');
+// the pass's own layers (snow, ice, frost rock) and the Undercroft's crypt rock keep their look all year
+const kindOf = (name: string): LayerKind => (/snow|ice|frost|crypt/i.test(name) ? 'fixed' : /grass|meadow|moss/i.test(name) ? 'grass' : /cliff|cobble|rock|stone|path/i.test(name) ? 'stone' : 'ground');
 /** grass colour steps (a change rebuilds the grass patches) */
 const GRASS_STEP = 0.035;
 /** snow albedo (sRGB) the terrain layers blend to through Diffuse Remap Min / Max */
@@ -26,6 +27,8 @@ export class Seasons {
   wetness = 0;
   /** 0 = none, 1 = deep snow */
   snowCover = 0;
+  /** the area's own snow (Frostpeak Pass: 1), used instead of snowCover while set */
+  forceSnow: number | null = null;
   private lastSnow = -1;
   /** the player's grass density setting (snow thins the grass below it) */
   private grassBase = 1;
@@ -33,24 +36,42 @@ export class Seasons {
   private layers: LayerRt[] = [];
   private foliage: FoliageRt[] = [];
   private details: DetailRt[] = [];
+  private detailsOf = new Map<object, DetailRt[]>();
   private grassApplied: Rgb = [-1, -1, -1];
   private lastWet = -1;
   private lastLook = '';
 
   constructor(foliageMaterials: Material[]) {
-    const d = Terrain.activeTerrain?.terrainData;
     this.grassBase = Terrain.activeTerrain?.detailObjectDensity ?? 1;
-    for (const l of d?.terrainLayers ?? []) {
-      if (!l) continue;
-      const c = l.diffuseRemapMax, m = l.diffuseRemapMin;
-      this.layers.push({ layer: l, kind: kindOf(l.name ?? ''), tint: [c.r, c.g, c.b], tintMin: [m.r, m.g, m.b], smooth: l.smoothness });
+    // every terrain's layers (areas share some of them), once each
+    for (const t of GameObject.findObjectsByType(Terrain, true)) {
+      for (const l of t.terrainData?.terrainLayers ?? []) {
+        if (!l || this.layers.some((x) => x.layer === l)) continue;
+        const c = l.diffuseRemapMax, m = l.diffuseRemapMin;
+        this.layers.push({ layer: l, kind: kindOf(l.name ?? ''), tint: [c.r, c.g, c.b], tintMin: [m.r, m.g, m.b], smooth: l.smoothness });
+      }
     }
-    for (const p of d?.detailPrototypes ?? []) this.details.push({ healthy: [p.healthyColor.r, p.healthyColor.g, p.healthyColor.b], dry: [p.dryColor.r, p.dryColor.g, p.dryColor.b] });
+    // grass colours as authored, per terrain (before any season touches them)
+    for (const t of GameObject.findObjectsByType(Terrain, true)) {
+      const d = t.terrainData;
+      if (!d || this.detailsOf.has(d)) continue;
+      this.detailsOf.set(d, d.detailPrototypes.map((p) => ({ healthy: [p.healthyColor.r, p.healthyColor.g, p.healthyColor.b] as Rgb, dry: [p.dryColor.r, p.dryColor.g, p.dryColor.b] as Rgb })));
+    }
+    this.retarget();
     for (const m of foliageMaterials) {
       if (!m) continue;
       const c = m.getColor('_Color');
       this.foliage.push({ mat: m, color: c ? [c.r, c.g, c.b, c.a] : [1, 1, 1, 1] });
     }
+  }
+
+  /** The party changed areas: the active terrain's grass is the one to colour / thin now. */
+  retarget() {
+    const d = Terrain.activeTerrain?.terrainData;
+    this.details = (d && this.detailsOf.get(d)) ?? [];
+    this.grassApplied = [-1, -1, -1];
+    this.densityApplied = -1;
+    this.lastLook = '';
   }
 
   /** the player's grass density (settings); snow cover thins it further */
@@ -74,9 +95,11 @@ export class Seasons {
    * `dt` = real seconds.
    */
   update(look: { grass: Rgb; foliage: Rgb; ground: Rgb }, wetTarget: number, hours: number, dt: number, snowing = false, winter = false) {
-    if (snowing) this.snowCover = Math.min(1, this.snowCover + dt / 40);
-    else this.snowCover = Math.max(0, this.snowCover - hours / (winter ? 36 : 4));
-    const sn = Math.round(this.snowCover * 50) / 50;
+    if (this.forceSnow === null) {
+      if (snowing) this.snowCover = Math.min(1, this.snowCover + dt / 40);
+      else this.snowCover = Math.max(0, this.snowCover - hours / (winter ? 36 : 4));
+    }
+    const sn = Math.round((this.forceSnow ?? this.snowCover) * 50) / 50;
     // soak in over ~20 s of rain, dry out over ~3 game hours
     if (wetTarget > this.wetness) this.wetness = Math.min(wetTarget, this.wetness + dt / 20);
     else this.wetness = Math.max(wetTarget, this.wetness - hours / 3);
@@ -94,6 +117,7 @@ export class Seasons {
     look = { grass: pale(look.grass, [1.6, 1.25, 1.85], sn * 0.85), foliage: pale(look.foliage, [1.05, 1.08, 1.15], sn * 0.5), ground: pale(look.ground, [1.4, 1.38, 1.5], sn * 0.85) };
     this.applyDensity(sn);
     for (const l of this.layers) {
+      if (l.kind === 'fixed') continue;
       const t = l.kind === 'grass' ? look.grass : l.kind === 'ground' ? look.ground : ([1, 1, 1] as Rgb);
       const dark = 1 - (l.kind === 'stone' ? 0.3 : 0.24) * w;
       // snow: albedo = texture × (max − min) + min, both moved towards the snow colour (paths and cliffs keep more texture)

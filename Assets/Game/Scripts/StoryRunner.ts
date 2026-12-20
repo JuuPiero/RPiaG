@@ -5,7 +5,7 @@
 import { Vector3 } from '@pia/core';
 import { Story as InkStory } from 'inkjs';
 import { Sfx } from './Audio';
-import { ENEMIES, REGION_MUSIC } from './Data';
+import { ENEMIES, HEROES, REGION_MUSIC, SKILLS } from './Data';
 import type { FxKind } from './Fx';
 import type { GameManager } from './GameManager';
 import type { Pose, PixelActor } from './PixelActor';
@@ -163,6 +163,16 @@ export class StoryRunner {
       start_quest: (id: string) => q.start(id),
       set_step: (id: string, n: number) => q.setStep(id, n),
       finish_quest: (id: string) => q.finish(id),
+      learn: (h: string, skill: string) => {
+        const m = st().member(h);
+        if (!m || !SKILLS[skill]) return;
+        m.learned ??= [];
+        if (m.learned.includes(skill)) return;
+        m.learned.push(skill);
+        Sfx.play('levelup');
+        this.g.ui.toast(`${HEROES[h].name} learned <b>${SKILLS[skill].name}</b>!`);
+      },
+      ng_plus: () => st().data.ngPlus ?? 0,
     };
     for (const [name, [, safe]] of Object.entries(EXTERNALS)) this.ink.BindExternalFunction(name, impl[name] as never, safe);
   }

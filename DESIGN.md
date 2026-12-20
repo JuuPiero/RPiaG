@@ -168,6 +168,42 @@ Tham khảo: Octopath Traveler (HD-2D, Break / Boost), Dragon Quest (làng, quá
   - NPC đứng ở chỗ lễ hội của mình, lời thoại `fest_<npc>`.
   - Thả đèn trời: một lần mỗi năm, timing 3 lần trúng, phần thưởng theo kết quả.
 
+## Các vùng đất mới (chương 4)
+
+- **Nhiều khu vực trong một scene**: mỗi khu là một root `Area <name>` (terrain, cây, nước, đồ vật riêng), chỉ
+  khu đang đứng được bật. `Data/Places.json`:
+  - `areas`: khung, terrain, độ cao nước, vùng (region) của mỗi khu.
+  - `travel`: điểm đi lại (cổng làng, bến tàu, phà ra đảo); bước vào điểm hiện lời hỏi, xác nhận thì màn tối
+    lại và nhóm sang khu kia.
+  - `areaPlaces`: địa điểm của từng khu (cho dải sáng chỉ đường, bản đồ, nhiệm vụ).
+  - Lưới đi / độ cao mỗi khu: `Data/Walk*.json` sinh bởi `Tools~/make-world.mjs` (`Tools~/lib/areas.mjs`).
+- **Saltmere** (vùng 7–9: bờ biển, cảng, đảo hải đăng):
+  - Câu cá biển; phà ra đảo; ngọn hải đăng thắp vào ban đêm (nhiệm vụ Lamplighter).
+  - Mini-boss Brinescale (lặn xuống: chỉ trúng khi nổi lên).
+- **Frostpeak** (vùng 10–12: đường đèo, hồ băng, đỉnh núi):
+  - Thời tiết `blizzard` (tuyết dày, băng mạnh hơn, lửa / cung yếu đi); câu cá trên hồ băng.
+  - Mini-boss Rimewyrm (đuôi gió, yếu lửa / cung).
+- **Undercroft** (vùng 13–14: hầm mộ dưới đồi):
+  - Câu đố **chậu lửa**: thắp đúng thứ tự (gợi ý trong knot `lore_braziers`).
+  - Câu đố **gương**: xoay gương để ánh trăng tới cửa (`lore_mirrors`).
+  - Cửa đá chặn phòng Moon Keeper và Deep Sanctum cho đến khi giải xong (guide-test kiểm tra).
+  - Moon Keeper đổi thế Mặt trời / Mặt trăng (tag thế ở thanh máu).
+- **Trùm cuối hậu truyện — The Hollow Season**:
+  - Cơ chế `seasons`: mùa đầu theo thời tiết (`SEASON_OF_WEATHER`), cứ 3 hiệp đổi mùa.
+  - Mỗi mùa đổi điểm yếu (khiên không hồi lại) và ưu tiên đòn của mùa đó; đánh 2 lần mỗi lượt.
+- **Câu chuyện riêng của nhân vật**: mỗi người một nhiệm vụ, xong thì học **tuyệt kỹ** (`learn(hero, skill)`):
+  Alden – Sunsunder (Oath), Mira – Tidevow (Vow), Sigrun giao Skypiercer (Hunter), Vivienne – Starfall
+  (Lamplighter).
+- **12 nhiệm vụ phụ** (nets, bottle, taste, lost, pelts, bells, echoes, letters, sanctum...), có lựa chọn và
+  nhiều kết thúc (chai thư: 3 kết thúc; thư của bà: đáp lại hay không).
+- **New Journey+** (`GameState.plusFrom`):
+  - Có ở màn tiêu đề khi một ô lưu đã xong game.
+  - Giữ đồ (trừ key item), vàng, huy hiệu, rèn, cá, điểm yếu đã biết, công thức; thành viên về `bench` và
+    trở lại khi gặp lại.
+  - Quái mạnh hơn mỗi vòng: máu / công × (1 + 0.3n), XP / vàng × (1 + 0.15n).
+- **Cân bằng**: `REGION_SCALE` cho vùng 7–14, kiểm bằng `Tools~/battle-sim.mjs` (trận thường ≤ ~5 hiệp,
+  mini-boss 6–8 hiệp, trùm cuối ~15 hiệp, tỉ lệ thắng ≥ 93 %).
+
 ## Dữ liệu cốt truyện
 
 Cốt truyện, nhiệm vụ, lời NPC và cutscene đều là **dữ liệu**. Code chỉ là bộ chạy chung (`StoryRunner.ts`).

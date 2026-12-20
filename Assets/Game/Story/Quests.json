@@ -10,7 +10,22 @@
     "festival_lantern": "The year the party last released a sky lantern at the festival (once a year).",
     "sight_*": "A one-time Lantern Sight scene was seen (flag = its knot name, sight_<npc>_<verb>).",
     "camp_*": "A Campfire Talk was had (camp_<talk>).",
-    "recipe_*": "Bram learned the recipe of a meal (recipe_<meal id>, Data.MEALS learn: flag)."
+    "recipe_*": "Bram learned the recipe of a meal (recipe_<meal id>, Data.MEALS learn: flag).",
+    "saltmere_seen": "The arrival scene of Saltmere Harbour was seen.",
+    "frost_seen": "The arrival scene of Frostpeak Pass was seen.",
+    "wyrmcrown_seen": "The Wyrmcrown summit scene was seen.",
+    "undercroft_seen": "The arrival scene of the Emberhold Undercroft was seen.",
+    "keeper_seen": "The Moon Keeper's vault scene was seen.",
+    "deep_seen": "The Deep Sanctum scene was seen.",
+    "uc_brz": "Braziers of the Door of Dawn that burn (bit mask, GameManager.usePuzzle).",
+    "uc_braziers": "The Door of Dawn is open (braziers puzzle solved).",
+    "uc_mir": "Mirror turns of the Door of Dusk (2 bits per mirror).",
+    "uc_mirrors": "The Door of Dusk is open (mirrors puzzle solved).",
+    "lighthouse_lit": "Vivienne lit the Brinewatch lighthouse (its flame object shows).",
+    "bottle_end": "How Message in a Bottle ended: 1 hope, 2 sealed for her mother, 3 read aloud.",
+    "letters_end": "How Letters Across the Valley ended: 1 Agnes wrote back, 2 left sealed, 3 read aloud to her.",
+    "lair:*": "A mini-boss of a lair was defeated (lair:<enemy id>).",
+    "weak:*": "A weakness the party has found (weak:<enemy>:<type>)."
   },
   "quests": {
     "main": {
@@ -64,6 +79,128 @@
         { "text": "Report back to Tobin the farmer.", "target": "npc:farmer" }
       ],
       "rewards": { "gold": 120, "items": { "tea": 3 } }
+    },
+    "vow": {
+      "title": "The Healer's Vow",
+      "giver": "maribel",
+      "steps": [
+        { "text": "Speak with the keeper of the Chapel of the Tides about the fever in Saltmere.", "target": "npc:maribel" },
+        { "text": "Find a Tidebloom in the tide pools of Brinewatch Isle — Brinescale guards them.", "objective": { "collect": "tidebloom", "count": 1 }, "target": "lair:brinescale" },
+        { "text": "Bring the Tidebloom to Sister Maribel.", "target": "npc:maribel" }
+      ],
+      "rewards": { "items": { "remedy": 3, "phoenix": 2 } }
+    },
+    "lamplighter": {
+      "title": "The Last Lamplighter",
+      "giver": "ysolde",
+      "steps": [
+        { "text": "Find the 3 Lighthouse Lenses: the Gullwing cliffs, the Frostpeak Pass, the Emberhold Undercroft.", "objective": { "collect": "lens", "count": 3 }, "target": ["chest:c_salt3", "chest:c_frost3", "chest:c_uc3"] },
+        { "text": "Bring the lenses to Ysolde in Saltmere.", "target": "npc:ysolde" },
+        { "text": "Return to Ysolde after dark to light the lighthouse.", "target": "npc:ysolde" }
+      ],
+      "rewards": { "items": { "starlantern": 1 } }
+    },
+    "hunter": {
+      "title": "The Hunter's Return",
+      "giver": "sigrun",
+      "steps": [
+        { "text": "Find Kael's old teacher at Frosthollow Lodge.", "target": "npc:sigrun" },
+        { "text": "Climb to the Wyrmcrown and defeat the Rimewyrm.", "objective": { "defeat": "rimewyrm", "count": 1 }, "target": "lair:rimewyrm" },
+        { "text": "Bring the Rimewyrm Scale to Sigrun.", "target": "npc:sigrun" }
+      ],
+      "rewards": { "gold": 500, "items": { "iceheart": 1 } }
+    },
+    "oath": {
+      "title": "The Squire's Oath",
+      "giver": "caddoc",
+      "steps": [
+        { "text": "Open the Doors of Dawn and Dusk, pass the Moon Door, and find the voice in the Undercroft.", "target": "npc:caddoc" },
+        { "text": "Defeat the Moon Keeper that guards the Order's vault.", "objective": { "defeat": "keeper", "count": 1 }, "target": "lair:keeper" },
+        { "text": "Take the Oathblade from the Keeper's vault.", "objective": { "collect": "oathblade", "count": 1 }, "target": "chest:c_oathblade" },
+        { "text": "Swear your oath before Sir Caddoc.", "target": "npc:caddoc" }
+      ],
+      "rewards": { "gold": 500 }
+    },
+    "nets": {
+      "title": "Nets in the Fog",
+      "giver": "garrick",
+      "steps": [
+        { "text": "Lay 4 Drowned Sailors to rest (the coast, at night or in fog).", "objective": { "defeat": "drownedsailor", "count": 4 }, "target": "monster:drownedsailor" },
+        { "text": "Report to Captain Garrick on the pier.", "target": "npc:garrick" }
+      ],
+      "rewards": { "gold": 500, "items": { "oilskin": 1 } }
+    },
+    "bottle": {
+      "title": "Message in a Bottle",
+      "giver": "wren",
+      "steps": [
+        { "text": "Look for a bottle the tide carried to Brinewatch Isle.", "objective": { "collect": "bottle", "count": 1 }, "target": "chest:c_isle1" },
+        { "text": "Bring the bottle to Little Wren.", "target": "npc:wren" }
+      ],
+      "rewards": { "items": { "pearl": 1, "shellring": 1 } }
+    },
+    "taste": {
+      "title": "A Taste of Home",
+      "giver": "finn",
+      "steps": [
+        { "text": "Catch a Snow Trout through the ice of the Mirrorfrost Lake.", "objective": { "collect": "snowtrout", "count": 1 }, "target": "place:frostlake" },
+        { "text": "Bring the Snow Trout to Finn on the Saltmere pier.", "target": "npc:finn" }
+      ],
+      "rewards": { "gold": 300, "items": { "sailorsale": 2 } }
+    },
+    "lost": {
+      "title": "Lost on the Pass",
+      "giver": "hale",
+      "steps": [
+        { "text": "Bring a Lodge Broth to Hale by the Mirrorfrost Lake.", "target": "npc:hale" }
+      ],
+      "rewards": { "items": { "icepick": 1 } }
+    },
+    "pelts": {
+      "title": "Pelts for the Hut",
+      "giver": "brann",
+      "steps": [
+        { "text": "Gather 4 Frost Pelts from the Snowmane Wolves.", "objective": { "collect": "frostpelt", "count": 4 }, "target": "monster:snowwolf" },
+        { "text": "Bring the pelts to Brann at Frosthollow Lodge.", "target": "npc:brann" }
+      ],
+      "rewards": { "items": { "furcoat": 1 } }
+    },
+    "bells": {
+      "title": "The Night Bells",
+      "giver": "maribel",
+      "steps": [
+        { "text": "Hear Sister Maribel out.", "target": "npc:maribel" },
+        { "text": "Find the old bell clapper on the cliffs of the Gullwing Coast and bring it to Sister Maribel.", "target": ["chest:c_salt2", "npc:maribel"] }
+      ],
+      "rewards": { "gold": 300, "items": { "remedy": 3 } }
+    },
+    "echoes": {
+      "title": "Echoes of the Order",
+      "giver": "caddoc",
+      "steps": [
+        { "text": "Release 5 Oathbound Soldiers in the Undercroft.", "objective": { "defeat": "lostsoldier", "count": 5 }, "target": "monster:lostsoldier" },
+        { "text": "Tell Sir Caddoc his brothers and sisters can rest.", "target": "npc:caddoc" }
+      ],
+      "rewards": { "gold": 600, "items": { "elixir": 2 } }
+    },
+    "letters": {
+      "title": "Letters Across the Valley",
+      "giver": "marlow",
+      "steps": [
+        { "text": "Carry the sealed letter to Old Agnes in Thornbury.", "target": "npc:granny" },
+        { "text": "Bring Agnes's answer back to Marlow in Saltmere.", "target": "npc:marlow" }
+      ],
+      "rewards": { "gold": 250, "items": { "skylantern": 2 } }
+    },
+    "sanctum": {
+      "title": "The Hollow Season",
+      "giver": "caddoc",
+      "steps": [
+        { "text": "Descend the Sealed Stair beneath the Undercroft into the Deep Sanctum.", "target": "trigger:deep_sanctum" },
+        { "text": "Defeat the Hollow Season.", "objective": { "defeat": "hollowseason", "count": 1 }, "target": "lair:hollowseason" },
+        { "text": "Tell Sir Caddoc the year has turned.", "target": "npc:caddoc" }
+      ],
+      "rewards": { "gold": 3000 }
     }
   }
 }

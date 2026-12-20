@@ -34,6 +34,7 @@ const bundle = (entry, name) => {
 const L = await bundle('Scripts/Life.ts', 'Life.mjs');
 const D = await bundle('Scripts/Data.ts', 'Data.mjs');
 const { GuidePlanner } = await bundle('Scripts/GuidePath.ts', 'GuidePath.mjs');
+const { loadAreas } = await import(pathToFileURL(path.join(here, 'lib/areamaps.mjs')).href);
 const readJson = (rel) => JSON.parse(fs.readFileSync(path.join(game, rel), 'utf8').replace(/^\uFEFF/, ''));
 const cal = readJson('Data/Calendar.json');
 const sched = readJson('Data/Schedules.json');
@@ -94,6 +95,7 @@ const ok = (cond, msg) => {
   const planner = new GuidePlanner(map);
   for (const [id, [x, z]] of Object.entries(sched.spots)) ok(walkable(x, z), `spot '${id}' (${x}, ${z}) is walkable`);
   const scene = fs.readFileSync(path.join(game, 'Scenes/Cloudvale.scene.json'), 'utf8');
+  const AREAS = loadAreas(readJson, GuidePlanner);
   const routes = new Set();
   for (const [npc, s] of Object.entries(sched.npcs)) {
     ok(scene.includes(`"npcId": "${npc}"`), `villager '${npc}' is in the scene`);
@@ -133,6 +135,12 @@ const ok = (cond, msg) => {
     return [x, z];
   };
   const square = sched.spots.square ?? Object.values(sched.spots)[0];
+  // other areas: from any place the player arrives at there (their travel destinations)
+  const reachable = (x, z) => {
+    const area = AREAS.areaAt(x, z);
+    if (area === 'cloudvale') return walkable(x, z) && planner.find(square[0], square[1], x, z);
+    return AREAS.walkable(x, z) && AREAS.starts(area).some(([ax, az]) => AREAS.planners.get(area).find(ax, az, x, z));
+  };
   const RADIUS = { CrestShrine: 2.3, BossLair: 3.2, FishingSpot: 2.4 };
   let checked = 0;
   for (const o of sceneJson.objects) {
@@ -143,7 +151,7 @@ const ok = (cond, msg) => {
     let reach = null;
     for (let dz = -r; dz <= r && !reach; dz += 0.5)
       for (let dx = -r; dx <= r && !reach; dx += 0.5)
-        if (dx * dx + dz * dz <= r * r && walkable(x + dx, z + dz) && planner.find(square[0], square[1], x + dx, z + dz)) reach = [x + dx, z + dz];
+        if (dx * dx + dz * dz <= r * r && reachable(x + dx, z + dz)) reach = [x + dx, z + dz];
     ok(reach, `${kind} '${o.name}' (${x.toFixed(1)}, ${z.toFixed(1)}) can be reached on foot`);
     checked++;
   }

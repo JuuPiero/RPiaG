@@ -1,0 +1,16 @@
+{
+  "version": 1,
+  "type": "Material",
+  "data": {
+    "shader": "0f799281e049b9310e3797a52b4072ac",
+    "properties": {
+      "_Color": [
+        5,
+        3.6,
+        1.4,
+        1
+      ],
+      "_Pulse": 0.15
+    }
+  }
+}

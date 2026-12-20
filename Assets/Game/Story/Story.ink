@@ -42,11 +42,16 @@ EXTERNAL heal_all()
 EXTERNAL start_quest(quest)
 EXTERNAL set_step(quest, n)
 EXTERNAL finish_quest(quest)   // gives the quest's rewards (Quests.json)
+EXTERNAL learn(hero, skill)    // the hero learns a skill outside levels / crests (the ultimates)
+EXTERNAL ng_plus()             // New Game+ round, 0 on the first journey
 
 INCLUDE Village.ink
 INCLUDE Journey.ink
 INCLUDE Crests.ink
 INCLUDE Life.ink
+INCLUDE Harbour.ink
+INCLUDE Frostpeak.ink
+INCLUDE Undercroft.ink
 
 -> END
 
@@ -79,5 +84,17 @@ Tip: *WASD / arrow keys* or a gamepad stick to walk, hold *Shift* to run, *Space
     alden: A stone wrapped in glowing moss... Gorm the smith might have a use for this.
 - item == "hairpin" && step("hairpin") < 0:
     alden: A silver hairpin engraved with flowers... Someone from the village must have lost it.
+- item == "lens" && step("lamplighter") < 0:
+    alden: A thick curved piece of glass, like a slice of a great lamp. Someone at the harbour might know what it is.
+- item == "lens":
+    {member("vivienne"): vivienne: A piece of the Brinewatch lens! That's {count("lens")} of three.}
+- item == "bottle" && step("bottle") < 0:
+    alden: A sealed bottle with a letter inside, washed up by the tide... Someone is waiting for this.
+- item == "bottle":
+    alden: A sealed bottle, rolled letter and all. Wren's father's ship... I should bring it to her.
+- item == "bell":
+    alden: A great bronze clapper, green with salt. A bell's tongue. {step("bells") >= 0: Sister Maribel's chapel bell!}
+- item == "oathblade":
+    alden: The Oathblade. It's heavier than I thought... and warm, as if someone has only just put it down.
 }
 -> END

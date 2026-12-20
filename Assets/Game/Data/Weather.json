@@ -1,5 +1,5 @@
 {
-  "// about": "Weather of Cloudvale (Scripts/Sky.ts). states = what each weather does; regions = per region (World.region numbers: 1 Thornbury, 2 Silvermere Riverside, 3 Windmere Hills, 4 Glimmerwood, 5 Emberhold Castle, 6 Ashfall Sanctum) a weighted table of states and how many game hours a state holds. damage = battle damage multipliers by damage type. Calendar.json season weights multiply the tables (snow only comes in winter).",
+  "// about": "Weather of Cloudvale (Scripts/Sky.ts). states = what each weather does; regions = per region (World.region numbers: 1 Thornbury, 2 Silvermere Riverside, 3 Windmere Hills, 4 Glimmerwood, 5 Emberhold Castle, 6 Ashfall Sanctum, 7 Saltmere Harbour, 8 Gullwing Coast, 9 Brinewatch Isle, 10 Frostpeak Road, 11 Mirrorfrost Lake, 12 Wyrmcrown Summit, 13 Emberhold Undercroft, 14 Deep Sanctum) a weighted table of states and how many game hours a state holds. damage = battle damage multipliers by damage type. Calendar.json season weights multiply the tables (snow only comes in winter).",
   "blendSeconds": 14,
   "states": {
     "clear":   { "label": "Clear",        "rain": 0,   "clouds": 0,    "fog": 0,    "wind": 0.25, "lightning": 0, "wet": 0 },
@@ -8,7 +8,8 @@
     "storm":   { "label": "Thunderstorm", "rain": 900, "clouds": 0.68, "fog": 0.45, "wind": 1,    "lightning": 9, "wet": 1,   "damage": { "fire": 0.65, "wind": 1.3, "light": 1.2 } },
     "mist":    { "label": "Mist",         "rain": 0,   "clouds": 0.25, "fog": 1,    "wind": 0.1,  "lightning": 0, "wet": 0.2, "damage": { "bow": 0.85 } },
     "snow":    { "label": "Snow",         "rain": 0,   "snow": 260, "clouds": 0.4, "fog": 0.4, "wind": 0.3, "lightning": 0, "wet": 0.35, "damage": { "ice": 1.2, "fire": 0.9 } },
-    "ashfall": { "label": "Ashfall",      "rain": 0,   "clouds": 0.4,  "fog": 0.55, "wind": 0.35, "lightning": 0, "wet": 0,   "damage": { "fire": 1.2, "light": 0.9 } }
+    "ashfall": { "label": "Ashfall",      "rain": 0,   "clouds": 0.4,  "fog": 0.55, "wind": 0.35, "lightning": 0, "wet": 0,   "damage": { "fire": 1.2, "light": 0.9 } },
+    "blizzard": { "label": "Blizzard", "rain": 0, "snow": 900, "clouds": 0.75, "fog": 0.85, "wind": 1, "lightning": 0, "wet": 0.5, "damage": { "ice": 1.35, "fire": 0.8, "bow": 0.85 } }
   },
   "regions": {
     "default": { "table": [["clear", 6], ["cloudy", 2], ["rain", 1.5], ["storm", 0.6], ["mist", 0.8], ["snow", 2.4]], "hold": [3, 8] },
@@ -17,6 +18,14 @@
     "3": { "table": [["clear", 6], ["cloudy", 2.5], ["rain", 1.4], ["storm", 0.8], ["mist", 0.6], ["snow", 3]], "hold": [3, 8] },
     "4": { "table": [["clear", 3], ["cloudy", 2], ["rain", 2], ["storm", 0.5], ["mist", 2.5], ["snow", 2.4]], "hold": [2, 6] },
     "5": { "table": [["cloudy", 3], ["storm", 1.2], ["ashfall", 3], ["mist", 1]], "hold": [2, 6] },
-    "6": { "table": [["ashfall", 5], ["storm", 1]], "hold": [2, 5] }
+    "6": { "table": [["ashfall", 5], ["storm", 1]], "hold": [2, 5] },
+    "7": { "table": [["clear", 5], ["cloudy", 3], ["rain", 2], ["storm", 1], ["mist", 2]], "hold": [3, 7] },
+    "8": { "table": [["clear", 5], ["cloudy", 3], ["rain", 2], ["storm", 1], ["mist", 2]], "hold": [3, 7] },
+    "9": { "table": [["clear", 4], ["cloudy", 3], ["rain", 2], ["storm", 1.4], ["mist", 2.4]], "hold": [2, 6] },
+    "10": { "table": [["snow", 5], ["clear", 3], ["cloudy", 2], ["blizzard", 1.4]], "hold": [3, 7] },
+    "11": { "table": [["snow", 4], ["clear", 4], ["cloudy", 2], ["mist", 1], ["blizzard", 1]], "hold": [3, 7] },
+    "12": { "table": [["snow", 4], ["blizzard", 3], ["cloudy", 2], ["clear", 1]], "hold": [2, 5] },
+    "13": { "table": [["cloudy", 4], ["mist", 2]], "hold": [3, 8] },
+    "14": { "table": [["mist", 3], ["ashfall", 2], ["cloudy", 1]], "hold": [2, 6] }
   }
 }

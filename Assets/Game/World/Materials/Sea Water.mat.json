@@ -1,0 +1,34 @@
+{
+  "version": 1,
+  "type": "Material",
+  "data": {
+    "shader": "46dc61794b29d5d2d822f7a673bb42ef",
+    "properties": {
+      "_NoiseTex": "5a152caf5d1239a8cd6a19606fa16a88",
+      "_Ramp": "e3150ca14b7a86f88f1a50c2a89f9f52",
+      "_ShallowColor": [
+        0.32,
+        0.72,
+        0.7,
+        1
+      ],
+      "_DeepColor": [
+        0.05,
+        0.22,
+        0.4,
+        1
+      ],
+      "_DepthRange": 4.5,
+      "_SkyColor": [
+        0.66,
+        0.8,
+        0.94,
+        1
+      ],
+      "_Reflect": 0.45,
+      "_FoamDepth": 0.3,
+      "_NoiseScale": 0.05,
+      "_Flow": 0.18
+    }
+  }
+}

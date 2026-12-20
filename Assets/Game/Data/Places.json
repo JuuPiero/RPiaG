@@ -11,6 +11,265 @@
     "y": 10.1,
     "arch": 0.8
   },
+  "areas": [
+    {
+      "id": "cloudvale",
+      "name": "Cloudvale Valley",
+      "bounds": [
+        -180,
+        -180,
+        360,
+        360
+      ],
+      "water": 9.2,
+      "decks": [],
+      "mood": null,
+      "snow": 0,
+      "regions": {
+        "1": "village",
+        "2": "riverside",
+        "3": "meadow",
+        "4": "forest",
+        "5": "ruins",
+        "6": "sanctum"
+      }
+    },
+    {
+      "id": "saltmere",
+      "name": "Saltmere Harbour",
+      "bounds": [
+        1800,
+        -128,
+        256,
+        256
+      ],
+      "water": 6,
+      "decks": [
+        [
+          1971.0881348598564,
+          50.400000000000006,
+          2009.0881348598564,
+          53.599999999999994,
+          7
+        ],
+        [
+          1953.8693562978103,
+          18.80000000000001,
+          1971.8693562978103,
+          21.19999999999999,
+          7
+        ],
+        [
+          1991.4382766158126,
+          -63.5,
+          2007.4382766158126,
+          -60.5,
+          7
+        ]
+      ],
+      "mood": [
+        [
+          0.8,
+          0.86,
+          0.9,
+          1
+        ],
+        70,
+        420
+      ],
+      "snow": 0,
+      "regions": {
+        "7": "saltmere",
+        "8": "coast",
+        "9": "isle"
+      }
+    },
+    {
+      "id": "frostpeak",
+      "name": "Frostpeak Pass",
+      "bounds": [
+        -128,
+        -2200,
+        256,
+        256
+      ],
+      "water": -1000000000,
+      "decks": [],
+      "mood": [
+        [
+          0.84,
+          0.88,
+          0.94,
+          1
+        ],
+        50,
+        320
+      ],
+      "snow": 1,
+      "regions": {
+        "10": "frostroad",
+        "11": "frostlake",
+        "12": "summit"
+      }
+    },
+    {
+      "id": "undercroft",
+      "name": "Emberhold Undercroft",
+      "bounds": [
+        -2200,
+        -64,
+        128,
+        128
+      ],
+      "water": -1000000000,
+      "decks": [],
+      "mood": [
+        [
+          0.32,
+          0.3,
+          0.36,
+          1
+        ],
+        18,
+        110
+      ],
+      "snow": 0,
+      "regions": {
+        "13": "undercroft",
+        "14": "deep"
+      }
+    }
+  ],
+  "travel": {
+    "cloudvale_south": {
+      "pos": [
+        0,
+        130
+      ],
+      "facing": "up",
+      "area": "cloudvale"
+    },
+    "cloudvale_north": {
+      "pos": [
+        -134,
+        19
+      ],
+      "facing": "right",
+      "area": "cloudvale"
+    },
+    "cloudvale_ruins": {
+      "pos": [
+        122,
+        -112
+      ],
+      "facing": "left",
+      "area": "cloudvale"
+    },
+    "saltmere_pier": {
+      "pos": [
+        2005.0881348598564,
+        52
+      ],
+      "facing": "left",
+      "area": "saltmere",
+      "y": 7
+    },
+    "saltmere_isle": {
+      "pos": [
+        1994.4382766158126,
+        -62
+      ],
+      "facing": "right",
+      "area": "saltmere",
+      "y": 7
+    },
+    "saltmere_entry": {
+      "pos": [
+        1816,
+        48
+      ],
+      "facing": "right",
+      "area": "saltmere"
+    },
+    "frostpeak_entry": {
+      "pos": [
+        0,
+        -1956
+      ],
+      "facing": "up",
+      "area": "frostpeak"
+    },
+    "undercroft_entry": {
+      "pos": [
+        -2136,
+        52
+      ],
+      "facing": "up",
+      "area": "undercroft"
+    }
+  },
+  "areaPlaces": {
+    "lighthouse": [
+      2032,
+      -66
+    ],
+    "saltmere": [
+      1904,
+      44
+    ],
+    "saltmere_inn": [
+      1898,
+      31
+    ],
+    "saltmere_chapel": [
+      1880,
+      67
+    ],
+    "isle": [
+      2022,
+      -62
+    ],
+    "gullwing": [
+      1928,
+      -58
+    ],
+    "lodge": [
+      28,
+      -2006
+    ],
+    "frostlake": [
+      -50,
+      -2072
+    ],
+    "summit": [
+      0,
+      -2158
+    ],
+    "hale": [
+      -70,
+      -2078
+    ],
+    "undercroft": [
+      -2136,
+      48
+    ],
+    "braziers": [
+      -2136,
+      12
+    ],
+    "mirrors": [
+      -2136,
+      -24
+    ],
+    "keeper": [
+      -2088,
+      -48
+    ],
+    "deep": [
+      -2176,
+      16
+    ]
+  },
   "places": {
     "village": [
       0,

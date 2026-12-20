@@ -86,6 +86,7 @@ const scene = readJson('Scenes/Cloudvale.scene.json');
 const sceneComps = (type) => scene.objects.flatMap((o) => o.components.filter((c) => c.type === type).map((c) => c.data));
 const npcIds = sceneComps('Npc').map((d) => d.npcId);
 const triggerIds = sceneComps('EventTrigger').map((d) => d.eventId);
+const loreKnots = sceneComps('Lore').map((d) => d.knot);
 const gateFlags = sceneComps('Gate').map((d) => d.flag);
 const sheetIds = new Set(fs.readdirSync(path.join(game, 'Art/Characters')).concat(fs.readdirSync(path.join(game, 'Art/Monsters'))).filter((f) => f.endsWith('.png')).map((f) => f.slice(0, -4)));
 
@@ -95,9 +96,10 @@ const known = {
   item: (v) => v in Data.ITEMS,
   quest: (v) => v in quests.quests,
   hero: (v) => v in Data.HEROES,
+  skill: (v) => v in Data.SKILLS,
   speaker: (v) => v in cast.speakers,
   enemy: (v) => v in Data.ENEMIES,
-  place: (v) => v in places.places,
+  place: (v) => v in places.places || v in (places.areaPlaces ?? {}),
   npc: (v) => npcIds.includes(v),
 };
 const tags = new Set();
@@ -205,6 +207,8 @@ const knots = new Set([...story.mainContentContainer.namedContent.keys()]);
 for (const k of ['intro', 'found', 'ending', 'crest_found', 'lair', 'campfire', 'festival_lantern', 'festival_wish']) if (!knots.has(k)) err(`missing knot '${k}'`);
 for (const id of npcIds) if (!knots.has(`npc_${id}`)) err(`Npc '${id}' of the scene has no knot npc_${id}`);
 for (const id of triggerIds) if (!knots.has(`trigger_${id}`)) err(`EventTrigger '${id}' of the scene has no knot trigger_${id}`);
+for (const k of loreKnots) if (!knots.has(k)) err(`Lore of the scene reads knot '${k}', which does not exist`);
+for (const k of ['puzzle_braziers', 'puzzle_mirrors']) if (!knots.has(k)) err(`missing knot '${k}'`);
 for (const k of knots) {
   if (k.startsWith('npc_') && !npcIds.includes(k.slice(4))) warn(`knot ${k}: no Npc '${k.slice(4)}' in the scene`);
   if (k.startsWith('trigger_') && !triggerIds.includes(k.slice(8))) warn(`knot ${k}: no EventTrigger '${k.slice(8)}' in the scene`);
@@ -213,7 +217,7 @@ for (const k of knots) {
   if (k.startsWith('sight_') && (!sight || !npcIds.includes(sight[1]) || !['ask', 'mend', 'barter', 'read'].includes(sight[2]))) err(`knot ${k}: expected sight_<npc of the scene>_<ask|mend|barter|read>`);
   if (k.startsWith('fest_') && !npcIds.includes(k.slice(5))) err(`knot ${k}: no Npc '${k.slice(5)}' in the scene`);
 }
-for (const f of gateFlags) if (!known.flag(f)) err(`Gate flag '${f}' of the scene is not declared in Quests.json flags`);
+for (const f of gateFlags) if (f && !known.flag(f)) err(`Gate flag '${f}' of the scene is not declared in Quests.json flags`);
 
 // ---- Quests.json / Cast.json / World.json
 for (const [id, q] of Object.entries(quests.quests)) {
@@ -281,6 +285,7 @@ function makeState(level) {
     st.quests.main.step = 6;
     for (const id of Object.keys(quests.quests)) st.quests[id].done = true;
     st.flags.seal_broken = 1;
+    st.flags.ending = 1;
     st.gold = 5;
   }
   return st;
@@ -321,6 +326,10 @@ function bind(s, st, where) {
       st.quests[id] ??= { step: 0, done: false, n: 0 };
       st.quests[id].done = true;
     },
+    learn: (h, skill) => {
+      if (!Data.SKILLS[skill]) err(`${where}: learn: unknown skill '${skill}'`);
+    },
+    ng_plus: () => st.ngPlus ?? 0,
   };
   for (const [name, [, safe]] of Object.entries(Spec.EXTERNALS)) s.BindExternalFunction(name, impl[name], safe);
   s.onError = (m) => err(`${where}: ink runtime: ${m}`);
@@ -364,7 +373,7 @@ function simulate(entry, args, level, choicePath) {
   }
   return branches;
 }
-const entries = [['intro', []], ['ending', []], ...[...knots].filter((k) => /^(npc|trigger|sight|fest)_/.test(k) || ['campfire', 'festival_lantern', 'festival_wish'].includes(k)).map((k) => [k, []]), ...Object.keys(Data.ITEMS).map((i) => ['found', [i]])];
+const entries = [['intro', []], ['ending', []], ...[...knots].filter((k) => /^(npc|trigger|sight|fest|lore|puzzle)_/.test(k) || ['campfire', 'festival_lantern', 'festival_wish'].includes(k)).map((k) => [k, []]), ...Object.keys(Data.ITEMS).map((i) => ['found', [i]])];
 for (const [entry, args] of entries)
   for (let level = 0; level <= 3; level++) {
     const queue = [[]];

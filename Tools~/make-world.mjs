@@ -13,6 +13,7 @@ import { Img } from './lib/textures.mjs';
 import * as P from './lib/whpaint.mjs';
 import * as WM from './lib/whmodels.mjs';
 import * as V from './lib/village.mjs';
+import { buildAreas } from './lib/areas.mjs';
 
 const quick = process.argv.includes('--quick');
 const projectDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -1027,6 +1028,16 @@ const SHRINES = [
 for (const [sid, name, x, z] of SHRINES) {
   place(G.Shrines, name, 'Shrine', x, z, 0, 1, { block: ['c', 0.8], comps: [{ type: 'SavePoint', enabled: true, data: { shrineId: sid, label: name } }] });
 }
+// the ways out of the valley (v1.5): TravelPoint = interact to travel (Places.json "travel" destinations)
+const CLOUDVALE_DESTS = {};
+const travelOut = (g, to, label, x, z, dest, facing, requires, lock, signDx = 1.6) => {
+  obj(`Travel ${label}`, [tr(W(x, z)), { type: 'TravelPoint', enabled: true, data: { to, label, requires, lock } }], { parent: g.id });
+  place(g, `${label} Sign`, 'Signpost', x + signDx, z - 0.5, 0, 1, { block: ['c', 0.3] });
+  CLOUDVALE_DESTS[dest[0]] = { pos: [dest[1] + OFF[0], dest[2] + OFF[2]], facing, area: 'cloudvale' };
+};
+travelOut(G.Village, 'saltmere_entry', 'Harbour Road', 180, 316, ['cloudvale_south', 180, 310], 'up', 'member:kael', 'The coast road runs south for days. Better to see where the ash mist comes from first.');
+travelOut(G.Forest, 'frostpeak_entry', 'Frostpeak Trail', 41, 199, ['cloudvale_north', 46, 199], 'right', 'member:vivienne', 'Snow already lies on the trail to Frostpeak Pass. Not without a mage\'s fire, and not before the lantern mage is found.', 2.2);
+travelOut(G.Ruins, 'undercroft_entry', 'Undercroft Stair', 306, 66, ['cloudvale_ruins', 302, 68], 'left', 'flag:seal_broken', 'A stair goes down beneath the castle, but the old seal still bars it.');
 for (const [x, z] of [[183, 205], [174, 182], [160, 141], [130, 134], [214, 137], [240, 130]]) place(G.Meadow, 'Lantern Post', 'Lantern Post', x, z, 90, 1, { block: ['c', 0.3] });
 place(G.Meadow, 'Crossroads Sign', 'Signpost', FORK[0] + 3, FORK[1] + 2, -20, 1, { block: ['c', 0.3] });
 // --- rocks
@@ -1066,7 +1077,8 @@ const torchAt = (g, x, z, light = false, yaw = 0) => {
 };
 // the Campfire Talk fire: GameManager hides it at start, then moves it to the shrine and turns it on
 {
-  const o = place(G.Shrines, 'Campfire', 'Campfire', 188, 300, 0, 1, { mats: { core: mats.glowEmber, wood: mats.woodDark } });
+  G.Camp = group('Camp');
+  const o = place(G.Camp, 'Campfire', 'Campfire', 188, 300, 0, 1, { mats: { core: mats.glowEmber, wood: mats.woodDark } });
   child(o, 'Fire', [tr([0, 0.3, 0]), fire(2.6)]);
   child(o, 'Embers', [tr([0, 0.45, 0]), embers(2)]);
   child(o, 'Campfire Light', [tr([0, 0.9, 0]), { type: 'Light', enabled: true, data: { type: 'Point', color: [1, 0.6, 0.3, 1], intensity: 3.2, range: 9, shadows: 'No Shadows' } }]);
@@ -1184,6 +1196,7 @@ npc('mira_npc', 'mira', 192, 271, 'left');
 {
   const t = actor(G.Characters, 'Actor Template', 'alden', 180, 268);
   t.active = false;
+  t.parent = null;
 }
 const chest = (chestId, x, z, yaw = 0, g = G.Chests) => {
   const o = place(g, `Chest ${chestId}`, 'Chest', x, z, yaw, 1, { block: ['c', 0.6], comps: [{ type: 'Chest', enabled: true, data: { chestId } }] });
@@ -1433,7 +1446,7 @@ for (let j = 0; j < GH; j++)
   }
   const bridgeOpen = (x, z) => true;
   const ents = {};
-  for (const o of objects) { const c = o.components.find((c) => ['Npc', 'Chest', 'SavePoint', 'EnemySpawn', 'EventTrigger'].includes(c.type)); if (c) { const p = o.components[0].data.position; ents[o.name] = [p[0] - OFF[0], p[2] - OFF[2] + (c.type === 'Npc' || c.type === 'EnemySpawn' || c.type === 'EventTrigger' ? 0 : 1.5)]; } }
+  for (const o of objects) { const c = o.components.find((c) => ['Npc', 'Chest', 'SavePoint', 'EnemySpawn', 'EventTrigger', 'TravelPoint'].includes(c.type)); if (c) { const p = o.components[0].data.position; ents[o.name] = [p[0] - OFF[0], p[2] - OFF[2] + (c.type === 'Npc' || c.type === 'EnemySpawn' || c.type === 'EventTrigger' ? 0 : 1.5)]; } }
   for (const [name, [x, z]] of Object.entries({ ...ents, VIL, MEAD, FOR, CLEAR, RUIN, ARENA, FORK, gateFront: [GATE[0] - 4, GATE[1] + 5], bridgeN: [BRIDGE_X, riverZ(BRIDGE_X) - 12] })) {
     let ok = false;
     for (let dz = -3; dz <= 3 && !ok; dz++) for (let dx = -3; dx <= 3 && !ok; dx++) ok = !!seen[(Math.round(z) + dz) * GW + Math.round(x) + dx];
@@ -1462,6 +1475,14 @@ for (let k = 0; k < grid.length; ) {
 }
 const walkGuid = putJson('Data/Walk.json', { width: GW, height: GH, origin: [OFF[0], OFF[2]], cell: 1, rle: Buffer.from(rle).toString('base64') });
 log('walk grid', `${rle.length / 2} runs`);
+
+// ---------------------------------------------------------------- the other areas (v1.5): Saltmere, Frostpeak, the Undercroft
+const AREAS = await buildAreas({
+  quick, log, obj, child, tr, meshComps, models, model, glb, mats, mat, painted, partMat, putJson, putPng, objects,
+  sheetMats, quadMesh, groundMesh, layerGuids, detail, TREE_PROTOS, TREE_R, fire, embers, ps, actorComps,
+  grass: { grassTall, grassShort, flowersWarm, flowersCool, reeds },
+  waterShader, waterNoiseGuid, rampGuid, glowShader,
+});
 
 // ---------------------------------------------------------------- volume profile
 const ov = (o) => ({ added: true, active: true, overrides: Object.keys(o), ...o });
@@ -1506,6 +1527,8 @@ const managerComps = [
       calendarData: dataFileGuid('Data/Calendar.json'),
       schedulesData: dataFileGuid('Data/Schedules.json'),
       foliageMaterials: [mats.foliage, mats.foliageDark, mats.foliageAutumn, mats.foliageForest],
+      areaWalks: AREAS.walks,
+      beamMaterial: AREAS.beamMat,
     },
   },
 ];
@@ -1540,6 +1563,12 @@ putJson('Scenes/Cloudvale.scene.json', {
 putJson('Data/Places.json', {
   start: [start[0], start[2]],
   bridge: { x: BRIDGE_X + OFF[0], z: riverZ(BRIDGE_X) + OFF[2], halfLen: 10, halfW: 1.7, y: WL + 0.9, arch: 0.8 },
+  areas: [
+    { id: 'cloudvale', name: 'Cloudvale Valley', bounds: [OFF[0], OFF[2], SIZE[0], SIZE[2]], water: WL, decks: [], mood: null, snow: 0, regions: { 1: 'village', 2: 'riverside', 3: 'meadow', 4: 'forest', 5: 'ruins', 6: 'sanctum' } },
+    ...AREAS.areas,
+  ],
+  travel: { ...CLOUDVALE_DESTS, ...AREAS.travel },
+  areaPlaces: AREAS.places,
   places: Object.fromEntries(Object.entries({ village: VIL, meadow: MEAD, forest: FOR, clearing: CLEAR, ruins: RUIN, arena: ARENA, gate: GATE, fork: FORK, bridgeN: [BRIDGE_X, riverZ(BRIDGE_X) - 12], bridgeS: [BRIDGE_X, riverZ(BRIDGE_X) + 12], lantern: [188, 266], inn: [205, 258], elder: [158, 259] }).map(([k, [x, z]]) => [k, [x + OFF[0], z + OFF[2]]])),
 });
 log('scene', `${objects.length} objects, ${trees.length} trees`);

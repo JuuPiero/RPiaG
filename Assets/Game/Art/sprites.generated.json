@@ -15,7 +15,19 @@
     "granny": "a26e20c7c6b66303e492b3d0f43b1e79",
     "traveler": "fb44992f53d2db0ddd2fd210dd94ad1c",
     "angler": "11c571280c73de487dbdca8dfe9101a6",
-    "ranger": "54345b52afda4d23e3d9c59793350316"
+    "ranger": "54345b52afda4d23e3d9c59793350316",
+    "marlow": "6c55caff4d7aecfbb908593734fb8283",
+    "nessa": "0ff10f807b9e6836dea9e82c75d028b1",
+    "oskar": "b0fb15f2318a85ee567a0a0b83db062a",
+    "ysolde": "379f5576ddd7b300f74b6cd1070c6800",
+    "garrick": "4db9195f97e0000dc052fcc4e46344ab",
+    "finn": "ecf6fb53aed74a92a54eea7aea4754ea",
+    "wren": "06198bf00f6919c2e574266c2f4e8ef0",
+    "maribel": "1a93827a625a423fddcf4efc13302c79",
+    "brann": "af7b37f63c757896a774a9bc6b5efe01",
+    "sigrun": "e468ba757f4e2a4a8c44d10b599fd6ff",
+    "hale": "afd4986e1d46ee62ecc79152f5bf0ee3",
+    "caddoc": "f9daa2d8c5bd56cb8e05d3f8914245c7"
   },
   "monsters": {
     "dewslime": "faca054c0153a51a2d708eb7a6088ede",
@@ -45,6 +57,24 @@
     "galecrest": "9f32bb23fd19ed51e373b6f6d1a2f225",
     "weaver": "8d0389441f81d023392cb3b1f49ad2a7",
     "hollowhelm": "71b374ee6440ba974166474e3bc142dd",
-    "warden": "36f04351a2be849d8564ffb6b0d493ca"
+    "warden": "36f04351a2be849d8564ffb6b0d493ca",
+    "tidecrab": "2a733491366201e50d47d602aa3f66cc",
+    "gullwing": "08e9368c3003a4e70cd037c58ddb1c32",
+    "brineslime": "e95401bdf66a28fa2e196feb59e62e30",
+    "seaserpent": "04f85546e8e07e68518141eab6e7b5cc",
+    "drownedsailor": "86f2ea3f340b8e0024aebc3ac6367b72",
+    "lanternjelly": "4bda98c2ee4878c2f8cad8721e0cdc37",
+    "brinescale": "ed62b8404753587050f0e11ed416d959",
+    "snowwolf": "a9a8abde7ff0662f4bc2813f6571385f",
+    "frosthawk": "8fd55bdb0027970f94b0d930f68d48ea",
+    "glaciergolem": "6df88eeca091ca4d8b97daee7fc5cb35",
+    "icebeetle": "56c3d12c5cfc25d212334301086bc6e5",
+    "rimewyrm": "9669f7bb8e5294e12c3c34a8b33b4edc",
+    "gravewisp": "47acfe863eb643a46ce077552dea876c",
+    "cryptbat": "e4c4dfee04b156d51304932ae64b9863",
+    "lostsoldier": "bfbf8cb6e3b1d7a1fe12deed10d08bb2",
+    "stonewarden": "88919e4469c71710dac0404cfb8eeffc",
+    "keeper": "b85cefd5cd293d255dc2447d86f30c5a",
+    "hollowseason": "097a34e03e8d9b60698f00095dd47b10"
   }
 }

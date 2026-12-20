@@ -49,6 +49,19 @@ export const CAST = {
   traveler: { skin: SKIN.tan, hair: H('#2a2a2a', '#141414', '#4a4a4a'), hairStyle: 'short', outfit: C('#4a6a6a', '#324a4a', '#6a9090', '#c8a050'), style: 'tunic', cape: hex('#7a5a3a'), hat: 'hood', hatColor: hex('#5a4a3a'), legs: hex('#3a3a30'), eye: hex('#141414') },
   angler: { skin: SKIN.warm, hair: H('#b8b2a8', '#8e887e', '#dcd6cc'), hairStyle: 'short', beard: hex('#c8c2b8'), outfit: C('#4a6a8a', '#344c66', '#6a8cae', '#d8b060'), style: 'tunic', build: 'old', legs: hex('#4a4034'), boots: hex('#3a2a1e'), hat: 'straw', eye: hex('#1a1a20') },
   ranger: { skin: SKIN.deep, hair: H('#2a1a12', '#140c08', '#4a3020'), hairStyle: 'long', outfit: C('#3a6a4a', '#284a34', '#5a8a6a', '#c8b070'), style: 'tunic', legs: hex('#3a3024'), weapon: 'bow', eye: hex('#140c08') },
+  // v1.5: Saltmere Harbour, Frostpeak Pass, the Undercroft
+  marlow: { skin: SKIN.warm, hair: H('#b8b4ae', '#8e8a84', '#dedad4'), hairStyle: 'short', beard: hex('#c8c4be'), outfit: C('#2e4a6e', '#1e3250', '#4a6c94', '#d8b048'), style: 'tunic', build: 'old', legs: hex('#3a3a44'), boots: hex('#2a2020'), eye: hex('#1a1a22') },
+  nessa: { skin: SKIN.fair, hair: H('#b8442a', '#8a2e1a', '#e0704a'), hairStyle: 'pony', outfit: C('#3a7a8a', '#285864', '#62a2b0', '#f4ecd8'), style: 'dress', boots: hex('#4a3020'), eye: hex('#1e2a2a') },
+  oskar: { skin: SKIN.tan, hair: H('#2a2a2a', '#141414', '#4a4a4a'), hairStyle: 'short', beard: hex('#2a2a2a'), outfit: C('#2a7a6a', '#1a5448', '#4aa292', '#e0c060'), style: 'tunic', build: 'big', legs: hex('#4a3a2a'), hat: 'bandana', hatColor: hex('#c8463c'), eye: hex('#141414') },
+  ysolde: { skin: SKIN.fair, hair: H('#d8d4ce', '#aeaaa4', '#f4f0ea'), hairStyle: 'bun', outfit: C('#4a5a6e', '#323e4e', '#6e7e94', '#e8d8a0'), style: 'dress', build: 'old', hat: 'hood', hatColor: hex('#2e3a4a'), eye: hex('#22222a') },
+  garrick: { skin: SKIN.deep, hair: H('#1a1414', '#0c0808', '#3a2e2e'), hairStyle: 'short', beard: hex('#1a1414'), outfit: C('#3a4a6a', '#26324a', '#5a6c8e', '#c8a050'), style: 'tunic', legs: hex('#4a4034'), boots: hex('#2a1e14'), hat: 'straw', eye: hex('#0c0808') },
+  finn: { skin: SKIN.warm, hair: H('#e0b060', '#b08038', '#f4d088'), hairStyle: 'spiky', outfit: C('#d8d0b8', '#aaa290', '#f4eed8', '#3a6a9a'), style: 'tunic', build: 'small', legs: hex('#3a5a7a'), eye: hex('#1a2030') },
+  wren: { skin: SKIN.tan, hair: H('#3a2418', '#22140c', '#5a3a28'), hairStyle: 'braid', outfit: C('#e8c040', '#b8922a', '#f8dc78', '#ffffff'), style: 'dress', build: 'small', eye: hex('#1a1008') },
+  maribel: { skin: SKIN.fair, hair: H('#4a3a2a', '#2e2418', '#6a5440'), hairStyle: 'long', outfit: C('#e8e4dc', '#b8b4ac', '#ffffff', '#4a7ab0'), style: 'robe', hat: 'hood', hatColor: hex('#4a7ab0'), weapon: 'staff', gem: hex('#a8d8ff'), eye: hex('#2a2a3a') },
+  brann: { skin: SKIN.fair, hair: H('#b84a2a', '#8a321a', '#e0704a'), hairStyle: 'short', beard: hex('#c0502e'), outfit: C('#7a5a3e', '#54402a', '#a08060', '#e8e4dc'), style: 'tunic', build: 'big', legs: hex('#4a3a30'), boots: hex('#2a1e18'), weapon: 'hammer', weaponColor: hex('#8a6a4a'), eye: hex('#1a1410') },
+  sigrun: { skin: SKIN.tan, hair: H('#c89848', '#9a6e2e', '#e8c070'), hairStyle: 'braid', outfit: C('#5a7a8a', '#3e5864', '#82a2b0', '#e8e4dc'), style: 'tunic', legs: hex('#4a4a3a'), boots: hex('#4a3020'), weapon: 'bow', cape: hex('#e8e4dc'), eye: hex('#23301e') },
+  hale: { skin: SKIN.warm, hair: H('#5a4030', '#3a2818', '#7a5a44'), hairStyle: 'long', beard: hex('#5a4030'), outfit: C('#6a5a44', '#4a3e2e', '#8e7c62', '#c8c0b0'), style: 'tunic', legs: hex('#3a3428'), hat: 'hood', hatColor: hex('#8a8478'), eye: hex('#1a1410') },
+  caddoc: { skin: hex('#c8e0f0'), hair: H('#e0f0ff', '#a8c8e0', '#ffffff'), hairStyle: 'short', outfit: C('#8ab0d0', '#6088aa', '#b8d8f0', '#f0e8a0'), style: 'armor', legs: hex('#6a88a0'), weapon: 'sword', hat: 'helm', hatColor: hex('#a8c8e0'), cape: hex('#4a6a9a'), eye: hex('#ffffff') },
 };
 
 const MON = {
@@ -81,6 +94,25 @@ const MON = {
   weaver: ['spider', 72, { main: hex('#3a2a40'), leg: hex('#5a4060'), mark: hex('#e84a6a'), silk: hex('#f0ecf8'), eye: hex('#ff4a6a'), fang: hex('#e8e0c8') }],
   hollowhelm: ['knight', 72, { armor: hex('#7a8090'), cape: hex('#3a3a6a'), trim: hex('#c8a858'), plume: hex('#d8d8e8'), glow: hex('#8ad8ff'), shield: hex('#3a4a7a'), sun: hex('#ffd860'), blade: hex('#c8d0e0') }],
   warden: ['warden', 96, { robe: hex('#3a3440'), armor: hex('#5a5262'), horn: hex('#d8d0c0'), ember: hex('#ff8a3a'), blade: hex('#9aa0b0') }],
+  // v1.5: the coast, the pass, the Undercroft, the post-game
+  tidecrab: ['crab', 40, { main: hex('#2a8a8a'), claw: hex('#4ab0a8'), accent: hex('#f0e8c0') }],
+  gullwing: ['hawk', 40, { main: hex('#c8ccd4'), belly: hex('#ffffff'), wing: hex('#8a92a0'), head: hex('#ffffff'), beak: hex('#f0b030'), eye: hex('#202020'), accent: hex('#a8d8ff') }],
+  brineslime: ['slime', 40, { main: hex('#3ab098'), accent: hex('#d8fff0') }],
+  seaserpent: ['snake', 40, { main: hex('#2a5a9a'), band: hex('#7ad0e0'), eye: hex('#ffe040'), tongue: hex('#e83a4a'), accent: hex('#a8f0ff') }],
+  drownedsailor: ['soldier', 48, { armor: hex('#4a6a6a'), cloak: hex('#2a3a3a'), trim: hex('#8ab0a0'), plume: hex('#3a8a7a'), blade: hex('#a8b8b0'), eye: hex('#7affd8'), ember: hex('#7affd8') }],
+  lanternjelly: ['wisp', 40, { main: hex('#f0a8e0'), mid: hex('#c878d0'), tip: hex('#8a58c8'), core: hex('#fff0ff') }],
+  brinescale: ['eel', 72, { main: hex('#2a6a7a'), belly: hex('#c8f0e8'), fin: hex('#1a4a5a'), whisker: hex('#f0e8c0'), eye: hex('#ff6a4a'), water: hex('#3a9ab8') }],
+  snowwolf: ['wolf', 48, { main: hex('#d8dce4'), belly: hex('#ffffff'), accent: hex('#7ab0e0'), eye: hex('#4ab0ff') }],
+  frosthawk: ['hawk', 40, { main: hex('#6a8ab0'), belly: hex('#e8f4ff'), wing: hex('#4a6a90'), head: hex('#e8f4ff'), beak: hex('#c8d8e8'), eye: hex('#2a2a40'), accent: hex('#c8f0ff') }],
+  glaciergolem: ['golem', 48, { main: hex('#8ab0c8'), moss: hex('#e8f4ff'), rune: hex('#4ad8ff') }],
+  icebeetle: ['beetle', 40, { main: hex('#2a4a6a'), shell: hex('#6aa8d8'), horn: hex('#e8f4ff'), eye: hex('#a8f0ff'), accent: hex('#c8ecff') }],
+  rimewyrm: ['snake', 72, { main: hex('#8ab8e0'), band: hex('#e8f4ff'), eye: hex('#4a6aff'), tongue: hex('#3a8ad8'), accent: hex('#c8f0ff') }],
+  gravewisp: ['wisp', 40, { main: hex('#b8a8e8'), mid: hex('#8a78c8'), tip: hex('#5a4aa0'), core: hex('#f4f0ff') }],
+  cryptbat: ['bat', 40, { main: hex('#2a2a3a'), wing: hex('#3a3a5a'), eye: hex('#a8ff7a'), accent: hex('#7ad87a') }],
+  lostsoldier: ['soldier', 48, { armor: hex('#6a7890'), cloak: hex('#2a3048'), trim: hex('#c8b070'), plume: hex('#4a6ab0'), blade: hex('#c8d0e0'), eye: hex('#a8d8ff'), ember: hex('#a8d8ff') }],
+  stonewarden: ['golem', 48, { main: hex('#4a4a52'), moss: hex('#6a6a7a'), rune: hex('#c8a0ff') }],
+  keeper: ['knight', 72, { armor: hex('#4a4a5a'), cape: hex('#6a2a2a'), trim: hex('#d8b858'), plume: hex('#e84a3a'), glow: hex('#ffb060'), shield: hex('#5a2a2a'), sun: hex('#ffd860'), blade: hex('#d0d8e8') }],
+  hollowseason: ['warden', 96, { robe: hex('#2a3a4a'), armor: hex('#6a7a8a'), horn: hex('#f0ecd8'), ember: hex('#a8f0ff'), blade: hex('#e8f0ff') }],
 };
 
 const out = { characters: {}, monsters: {} };

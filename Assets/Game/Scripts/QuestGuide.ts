@@ -17,7 +17,7 @@ const ARRIVED = 2.2;
 const PILLAR_RANGE = 30;
 
 export class QuestGuide {
-  readonly planner: GuidePlanner;
+  planner: GuidePlanner;
   private path: GuidePath | null = null;
   private targetKey = '';
   private tx = 0;
@@ -44,6 +44,12 @@ export class QuestGuide {
     this.renderer.castShadows = false;
     this.renderer.receiveShadows = false;
     this.renderer.enabled = false;
+  }
+
+  /** A new walk grid (the party changed areas). */
+  rebuild() {
+    this.planner = new GuidePlanner({ width: World.width, height: World.height, ox: World.ox, oz: World.oz, grid: World.grid });
+    this.reset();
   }
 
   /** Drops the path (teleports, scene changes). */

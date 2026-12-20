@@ -1,7 +1,7 @@
 // The game: title screen, exploration (player, followers, NPCs, chests, shrines, wandering monsters, story
 // triggers), menus and battles. The story itself is data (Story/*.ink, Quests.json, Cast.json, World.json) played by
 // StoryRunner; quests are tracked by QuestBook; menus live in Menus.ts.
-import { Color, GameObject, Input, JsonAsset, Light, Material, MonoBehaviour, QualitySettings, RenderSettings, Terrain, Time, TreeInstance, Vector3, destroy, field, instantiate } from '@pia/core';
+import { Color, GameObject, Input, JsonAsset, Light, Material, Mesh, MeshFilter, MeshRenderer, MonoBehaviour, QualitySettings, RenderSettings, Terrain, Time, TreeInstance, Vector3, destroy, field, instantiate } from '@pia/core';
 import { UIDocument } from 'com.pia.ui-toolkit';
 import { Volume } from 'com.pia.urp';
 import { Atmosphere } from './Atmosphere';
@@ -9,8 +9,8 @@ import { Sfx } from './Audio';
 import { Battle, type BattleResult } from './Battle';
 import { CameraRig } from './CameraRig';
 import { controls } from './Controls';
-import { CHESTS, CRESTS, ENCOUNTERS, ENEMIES, HEROES, ITEMS, LAIRS, MEALS, REGION_ENCOUNTER, REGION_MUSIC, encounterTable } from './Data';
-import { BossLair, Chest, CrestShrine, EnemySpawn, EventTrigger, FishingSpot, Gate, Npc, SavePoint } from './Entities';
+import { CHESTS, CRESTS, ENCOUNTERS, type FishSpot, ENEMIES, HEROES, ITEMS, LAIRS, MEALS, REGION_ENCOUNTER, REGION_MUSIC, encounterTable } from './Data';
+import { BossLair, Chest, CrestShrine, EnemySpawn, EventTrigger, FishingSpot, FlagObject, Gate, Lore, Npc, PuzzleSwitch, SavePoint, TravelPoint } from './Entities';
 import { type CalendarFile, type DateInfo, type Placement, type SchedulesFile, dateOf, festivalDay, festivalNow, fishCandidates, fishSize, pickFish, placementOf, reelOf, seasonLook } from './Life';
 import { Seasons } from './Seasons';
 import { Fx } from './Fx';
@@ -48,12 +48,12 @@ interface LairRt {
   puff: number;
 }
 
-type InteractKind = 'npc' | 'chest' | 'shrine' | 'crest' | 'lair' | 'fish' | 'stall' | 'lantern';
+type InteractKind = 'npc' | 'chest' | 'shrine' | 'crest' | 'lair' | 'fish' | 'stall' | 'lantern' | 'travel' | 'read' | 'puzzle';
 
 /** A Lantern Festival interaction point: the stalls (a shop) and the Sacred Lantern (sky lanterns). */
 interface FestivalSpot { kind: 'stall' | 'lantern'; x: number; z: number }
 
-type InteractObj = NpcRt | Chest | SavePoint | CrestShrine | LairRt | FishingSpot | FestivalSpot;
+type InteractObj = NpcRt | Chest | SavePoint | CrestShrine | LairRt | FishingSpot | FestivalSpot | TravelPoint | Lore | PuzzleSwitch;
 
 /**
  * The Lantern Sight: each hero's light opens another way into a villager's story (ink knot sight_<npc>_<verb>,
@@ -109,10 +109,28 @@ const MOODS: Record<number, [number[], number, number]> = {
   4: [[0.5, 0.6, 0.5, 1], 30, 170],
   5: [[0.62, 0.58, 0.56, 1], 30, 200],
   6: [[0.5, 0.42, 0.42, 1], 22, 150],
+  7: [[0.84, 0.88, 0.9, 1], 80, 440],
+  8: [[0.82, 0.87, 0.9, 1], 70, 420],
+  9: [[0.8, 0.86, 0.92, 1], 60, 380],
+  10: [[0.84, 0.88, 0.94, 1], 50, 320],
+  11: [[0.82, 0.88, 0.96, 1], 45, 300],
+  12: [[0.78, 0.82, 0.92, 1], 35, 240],
+  13: [[0.32, 0.3, 0.36, 1], 18, 110],
+  14: [[0.22, 0.24, 0.34, 1], 14, 90],
 };
+/** the field's ambient particles by region (Fx.setAmbient) */
+const FISH_TITLE: Record<FishSpot, string> = { river: 'Fishing · Silvermere', deep: 'Fishing · Deep Pool', sea: 'Fishing · Saltmere Sea', ice: 'Ice Fishing · Mirrorfrost' };
+const AMBIENT: Record<number, string> = { 1: 'village', 4: 'forest', 5: 'ruins', 6: 'ruins', 7: 'village', 13: 'ruins', 14: 'ruins' };
+/** root objects that belong to no area (the rest of the roots without "Area " are Cloudvale's) */
+const SHARED_ROOTS = new Set(['Main Camera', 'Sun', 'Global Volume', 'Game', 'UI', 'Player', 'FX', 'Camp', 'Actor Template', 'Quest Guide']);
+/** the solution of the brazier puzzle: the pair "that faces the rising sun" (east: braziers 1 and 3) */
+const BRAZIER_SOLUTION = 0b1010;
 
 export class GameManager extends MonoBehaviour {
   @field(JsonAsset) walkData: JsonAsset | null = null;
+  /** walk grids of the other areas (Places.json "areas" order after Cloudvale) */
+  @field([() => JsonAsset]) areaWalks: JsonAsset[] = [];
+  @field(() => Material) beamMaterial: Material | null = null;
   @field(JsonAsset) clockData: JsonAsset | null = null;
   @field(JsonAsset) weatherData: JsonAsset | null = null;
   @field(JsonAsset) placesData: JsonAsset | null = null;
@@ -168,6 +186,15 @@ export class GameManager extends MonoBehaviour {
   private lairs: LairRt[] = [];
   private triggers: EventTrigger[] = [];
   private gates: { gate: Gate; blocker: Blocker }[] = [];
+  private travelPoints: TravelPoint[] = [];
+  private lores: Lore[] = [];
+  private switches: PuzzleSwitch[] = [];
+  private flagObjects: FlagObject[] = [];
+  /** root objects of each area (switched on only where the party is) */
+  private areaRoots = new Map<string, GameObject[]>();
+  /** the area the party is in ('' before the first teleport) */
+  area = '';
+  private beams: GameObject[] = [];
   private monsters: FieldMonster[] = [];
   private region = -1;
   private waits: { until: number; resolve: () => void }[] = [];
@@ -217,7 +244,8 @@ export class GameManager extends MonoBehaviour {
     if (!this.template) {
       for (const a of GameObject.findObjectsByType(PixelActor, true)) if (a.gameObject.name === 'Actor Template') this.template = a.gameObject;
     }
-    World.load(this.walkData!.json, this.placesData!.json as PlacesData);
+    World.load(this.walkData!.json, this.placesData!.json as PlacesData, this.areaWalks.filter((a) => !!a).map((a) => a.json));
+    this.collectAreaRoots();
     for (const n of GameObject.findObjectsByType(Npc, true)) {
       const actor = n.getComponent(PixelActor)!;
       const p = n.transform.position.clone();
@@ -235,6 +263,10 @@ export class GameManager extends MonoBehaviour {
     for (const s of GameObject.findObjectsByType(EnemySpawn, true))
       this.monsters.push({ spawn: s, actor: null, group: [], home: s.transform.position.clone(), respawnAt: 0, stunUntil: 0, wanderTo: null, wait: 0 });
     this.fishing = GameObject.findObjectsByType(FishingSpot, true);
+    this.travelPoints = GameObject.findObjectsByType(TravelPoint, true);
+    this.lores = GameObject.findObjectsByType(Lore, true);
+    this.switches = GameObject.findObjectsByType(PuzzleSwitch, true);
+    this.flagObjects = GameObject.findObjectsByType(FlagObject, true);
     // the festival group: shown during the festival, its stalls / crates / poles block the way only then
     this.festivalRoot = GameObject.find('Festival') ?? null;
     for (const t of this.festivalRoot?.transform.children ?? []) {
@@ -307,7 +339,10 @@ export class GameManager extends MonoBehaviour {
 
   /** Difficulty multipliers (BattleHost). */
   difficulty() {
-    return DIFFICULTY[this.settings.difficulty] ?? DIFFICULTY.Normal;
+    const d = DIFFICULTY[this.settings.difficulty] ?? DIFFICULTY.Normal;
+    // New Game+: foes grow 30 % per round (EXP / gold a little)
+    const n = this.state?.data.ngPlus ?? 0;
+    return n > 0 ? { hp: d.hp * (1 + 0.3 * n), atk: d.atk * (1 + 0.3 * n), xp: d.xp * (1 + 0.15 * n), gold: d.gold * (1 + 0.15 * n) } : d;
   }
 
   /** Key hints on screen follow the device used last and the player's bindings. */
@@ -426,6 +461,7 @@ export class GameManager extends MonoBehaviour {
   }
 
   teleport(x: number, z: number, facing = 'down') {
+    this.enterArea(World.areaAt(x, z));
     const y = World.groundY(x, z);
     this.player.transform.position = new Vector3(x, y, z);
     this.player.facing = facing;
@@ -435,6 +471,224 @@ export class GameManager extends MonoBehaviour {
     this.rig.follow(this.player.transform);
     this.rig.snap();
     this.region = -1;
+  }
+
+  // ---------------------------------------------------------------- areas
+  /** Sorts the scene's root objects by area: "Area <name>" roots, the shared ones, the rest = Cloudvale. */
+  private collectAreaRoots() {
+    const roots = this.gameObject.scene?.getRootGameObjects() ?? [];
+    for (const a of World.areas) this.areaRoots.set(a.info.id, []);
+    for (const r of roots) {
+      if (SHARED_ROOTS.has(r.name)) continue;
+      const area = r.name.startsWith('Area ') ? World.areas.find((a) => `Area ${a.info.name}` === r.name)?.info.id : 'cloudvale';
+      if (area) this.areaRoots.get(area)?.push(r);
+    }
+  }
+
+  /**
+   * The party enters an area: only its roots stay on (terrain, props, people), the walk grid, map, quest guide,
+   * seasons and weather odds follow it; field monsters of the old area go away.
+   */
+  enterArea(id: string) {
+    if (id === this.area) return;
+    this.area = id;
+    for (const [aid, roots] of this.areaRoots) for (const r of roots) if (r.activeSelf !== (aid === id)) r.setActive(aid === id);
+    // keep the festival group hidden unless it runs (its root is Cloudvale's)
+    this.festivalRoot?.setActive(this.festivalOn && id === 'cloudvale');
+    World.setArea(id);
+    this.guide?.rebuild();
+    this.map?.rebuild();
+    this.seasons?.retarget();
+    for (const m of this.monsters) this.hideMonster(m);
+    if (this.atmo) this.applySeason();
+    this.lifeForce = true;
+    this.region = -1;
+    this.applyPuzzles();
+  }
+
+  /** A travel point: to another area (or across the water), when its condition holds. */
+  private async travel(tp: TravelPoint) {
+    if (tp.requires && !this.story.cond(tp.requires)) {
+      await this.say('', tp.lock || 'The way is closed for now.');
+      return;
+    }
+    const d = World.places?.travel?.[tp.to];
+    if (!d) return;
+    const other = d.area !== World.area;
+    const where = other ? World.areaInfo(d.area)?.name ?? tp.label : tp.label;
+    const i = await this.ui.list({ title: tp.label, items: [{ label: other ? `Travel to ${where}` : 'Board' }, { label: 'Stay' }], x: 640, y: 380, anchor: 'c', width: 360 });
+    if (i !== 0) return;
+    Sfx.play(other ? 'wind' : 'door');
+    await this.ui.fade(1, other ? 0.7 : 0.5);
+    this.teleport(d.pos[0], d.pos[1], d.facing);
+    await this.wait(other ? 0.5 : 0.3);
+    await this.ui.fade(0, 0.7);
+    if (other) this.ui.toast(`<b>${where}</b>`);
+    this.autoSave(true);
+  }
+
+  /** Gates (flags, night doors), flag objects and puzzle visuals from the state. */
+  private applyGates() {
+    const night = !!this.atmo?.night;
+    for (const g of this.gates) {
+      const open = g.gate.night ? night : this.state.flag(g.gate.flag) > 0;
+      g.blocker.active = !open;
+      if (g.gate.gameObject.activeSelf === open) g.gate.gameObject.setActive(!open);
+    }
+    for (const f of this.flagObjects) {
+      const on = (this.state.flag(f.flag) > 0) === f.show;
+      if (f.gameObject.activeSelf !== on) f.gameObject.setActive(on);
+    }
+  }
+
+  /** The Undercroft puzzles: lit braziers (flag uc_brz bits), mirror turns (flag uc_mir, 2 bits each), the beam. */
+  applyPuzzles() {
+    const solvedB = this.state.flag('uc_braziers') > 0;
+    const bits = solvedB ? BRAZIER_SOLUTION : this.state.flag('uc_brz');
+    for (const s of this.switches) {
+      if (s.puzzle === 'braziers') s.transform.find('Flame')?.gameObject.setActive(((bits >> s.index) & 1) === 1);
+      else if (s.puzzle === 'mirrors') s.transform.eulerAngles = new Vector3(0, this.mirrorState(s.index) * 45, 0);
+    }
+    this.drawBeam();
+  }
+
+  private mirrorState(i: number) {
+    return (this.state.flag('uc_mir') >> (i * 2)) & 3;
+  }
+
+  /**
+   * Traces the lantern stone's beam through the mirror hall: mirror states 1 = "/", 3 = "\" turn it, 0 / 2 let a
+   * beam along them pass and stop one that strikes their face. Returns the segments and whether the receiver is lit.
+   */
+  traceBeam(): { segs: [number, number, number, number][]; lit: boolean } {
+    const src = GameObject.find('Mirror Source'), rcv = GameObject.find('Mirror Receiver');
+    const segs: [number, number, number, number][] = [];
+    if (!src || !rcv) return { segs, lit: false };
+    const mirrors = this.switches.filter((s) => s.puzzle === 'mirrors');
+    const r = rcv.transform.position, s0 = src.transform.position;
+    const bounds = World.areaInfo('undercroft')?.bounds;
+    const ox = bounds?.[0] ?? 0, oz = bounds?.[1] ?? 0;
+    const minX = ox + 34, maxX = ox + 94, minZ = oz + 22, maxZ = oz + 56;
+    let x = s0.x, z = s0.z, dx = 1, dz = 0;
+    let lit = false;
+    let last: PuzzleSwitch | null = null;
+    for (let bounce = 0; bounce < 10; bounce++) {
+      // the nearest mirror / the receiver ahead on this line
+      let best = Infinity, hit: PuzzleSwitch | null = null, toRcv = false;
+      for (const m of mirrors) {
+        if (m === last) continue;
+        const p = m.transform.position;
+        const along = (p.x - x) * dx + (p.z - z) * dz, side = Math.abs((p.x - x) * dz - (p.z - z) * dx);
+        if (along > 0.3 && side < 0.6 && along < best) (best = along), (hit = m), (toRcv = false);
+      }
+      {
+        const along = (r.x - x) * dx + (r.z - z) * dz, side = Math.abs((r.x - x) * dz - (r.z - z) * dx);
+        if (along > 0.3 && side < 0.6 && along < best) (best = along), (hit = null), (toRcv = true);
+      }
+      if (best === Infinity) {
+        // to the wall of the hall
+        const t = dx > 0 ? maxX - x : dx < 0 ? x - minX : dz > 0 ? maxZ - z : z - minZ;
+        segs.push([x, z, x + dx * t, z + dz * t]);
+        break;
+      }
+      const nx = x + dx * best, nz = z + dz * best;
+      segs.push([x, z, nx, nz]);
+      x = nx;
+      z = nz;
+      if (toRcv) {
+        lit = true;
+        break;
+      }
+      const st = this.mirrorState(hit!.index);
+      if (st === 1) [dx, dz] = [-dz, -dx];
+      else if (st === 3) [dx, dz] = [dz, dx];
+      else if ((st === 0 && dz !== 0) || (st === 2 && dx !== 0)) break; // strikes the face edge-on: stops
+      last = hit;
+    }
+    return { segs, lit };
+  }
+
+  private drawBeam() {
+    if (this.area !== 'undercroft' || !this.beamMaterial) {
+      for (const b of this.beams) b.setActive(false);
+      return;
+    }
+    const { segs } = this.traceBeam();
+    const y = World.groundY(segs[0]?.[0] ?? 0, segs[0]?.[1] ?? 0) + 1.65;
+    while (this.beams.length < segs.length) {
+      const go = new GameObject('Mirror Beam');
+      go.addComponent(MeshFilter).mesh = Mesh.fromRef('builtin:Cube');
+      const mr = go.addComponent(MeshRenderer);
+      mr.sharedMaterials = [this.beamMaterial];
+      mr.castShadows = false;
+      mr.receiveShadows = false;
+      this.beams.push(go);
+    }
+    this.beams.forEach((b, i) => {
+      const s = segs[i];
+      b.setActive(!!s);
+      if (!s) return;
+      const len = Math.hypot(s[2] - s[0], s[3] - s[1]);
+      b.transform.position = new Vector3((s[0] + s[2]) / 2, y, (s[1] + s[3]) / 2);
+      b.transform.localScale = new Vector3(Math.abs(s[2] - s[0]) > 0.01 ? len : 0.14, 0.14, Math.abs(s[3] - s[1]) > 0.01 ? len : 0.14);
+    });
+  }
+
+  /** Lights / douses a brazier, or turns a mirror; solving opens the puzzle's door. */
+  private async usePuzzle(s: PuzzleSwitch) {
+    if (s.puzzle === 'braziers') {
+      if (this.state.flag('uc_braziers') > 0) {
+        await this.say('', 'The braziers burn steadily. The Door of Dawn stands open.');
+        return;
+      }
+      const bits = this.state.flag('uc_brz') ^ (1 << s.index);
+      this.state.setFlag('uc_brz', bits);
+      Sfx.play((bits >> s.index) & 1 ? 'fire' : 'cancel');
+      this.fx.burst(s.transform.position.add(new Vector3(0, 1.8, 0)), (bits >> s.index) & 1 ? 'fire' : 'ash');
+      this.applyPuzzles();
+      if (bits === BRAZIER_SOLUTION) {
+        await this.wait(0.5);
+        this.state.setFlag('uc_braziers');
+        await this.solvedDoor('Door of Dawn');
+        await this.story.run('puzzle_braziers');
+      }
+      return;
+    }
+    if (s.puzzle === 'mirrors') {
+      if (this.state.flag('uc_mirrors') > 0) {
+        await this.say('', 'The mirrors hold the beam on the receiver. The Door of Dusk stands open.');
+        return;
+      }
+      const v = this.state.flag('uc_mir');
+      const st = (this.mirrorState(s.index) + 1) & 3;
+      this.state.setFlag('uc_mir', (v & ~(3 << (s.index * 2))) | (st << (s.index * 2)));
+      Sfx.play('cursor');
+      this.applyPuzzles();
+      if (this.traceBeam().lit) {
+        await this.wait(0.5);
+        Sfx.play('levelup');
+        const r = GameObject.find('Mirror Receiver');
+        if (r) this.fx.burst(r.transform.position.add(new Vector3(0, 1.8, 0)), 'light');
+        this.state.setFlag('uc_mirrors');
+        await this.solvedDoor('Door of Dusk');
+        await this.story.run('puzzle_mirrors');
+      }
+    }
+  }
+
+  /** A puzzle door opens: the camera looks at it, it rises away in light. */
+  private async solvedDoor(name: string) {
+    const g = this.gates.find((x) => x.gate.gameObject.name === name);
+    if (!g) return;
+    const p = g.gate.transform.position.clone();
+    this.rig.frame(p, 12, 32);
+    await this.wait(0.6);
+    Sfx.play('door');
+    this.rig.shake(0.25);
+    this.fx.burst(p.add(new Vector3(0, 1.6, 0)), 'light');
+    this.applyGates();
+    await this.wait(1.0);
+    this.rig.follow(this.player.transform);
   }
 
   // ---------------------------------------------------------------- title + new game / load
@@ -455,7 +709,7 @@ export class GameManager extends MonoBehaviour {
     for (;;) {
       const last = GameState.lastSlot();
       const i = await this.ui.list({
-        items: [{ label: 'New Journey' }, { label: 'Continue', disabled: last < 0 }, { label: 'Load Game', disabled: last < 0 }, { label: 'Settings' }],
+        items: [{ label: 'New Journey' }, { label: 'Continue', disabled: last < 0 }, { label: 'Load Game', disabled: last < 0 }, { label: 'Settings' }, ...(GameState.clearedSlots().length ? [{ label: 'New Journey+' }] : [])],
         x: 0, y: 0, cancel: false, parent: this.ui.q('.title-menu'), index: last >= 0 ? 1 : 0,
       });
       if (i === 0) return this.newGame();
@@ -465,6 +719,11 @@ export class GameManager extends MonoBehaviour {
         if (slot >= 0) return this.loadGame(slot);
       }
       if (i === 3) await this.menus.settingsMenu(640, 380);
+      if (i === 4) {
+        const slot = await this.menus.slotList('New Journey+ · carry over from', false, true);
+        const old = slot >= 0 ? GameState.summary(slot) : null;
+        if (old) return this.newGame(GameState.plusFrom(old));
+      }
     }
   }
 
@@ -489,10 +748,10 @@ export class GameManager extends MonoBehaviour {
     this.ui.invalidateHud();
   }
 
-  async newGame() {
+  async newGame(plus?: GameState) {
     Sfx.play('confirm');
     await this.ui.fade(1, 0.8);
-    this.state = new GameState();
+    this.state = plus ?? new GameState();
     this.firedTriggers.clear();
     const [sx, sz] = World.places!.start;
     await this.enterWorld();
@@ -520,11 +779,8 @@ export class GameManager extends MonoBehaviour {
   /** Chests, gates, NPCs that left, the lantern: from the state. */
   applyWorldState() {
     for (const c of this.chests) this.setChestOpen(c, this.state.data.chests.includes(c.chestId));
-    for (const g of this.gates) {
-      const open = this.state.flag(g.gate.flag) > 0;
-      g.blocker.active = !open;
-      g.gate.gameObject.setActive(!open);
-    }
+    this.applyGates();
+    this.applyPuzzles();
     for (const n of this.npcs) {
       const id = n.npc.npcId;
       const gone = this.story.npcHidden(id);
@@ -898,6 +1154,21 @@ export class GameManager extends MonoBehaviour {
       const q = f.transform.position, s = probe(q.x, q.z, 2.4);
       if (s < best) (best = s), (t = { kind: 'fish', obj: f });
     }
+    for (const tp of this.travelPoints) {
+      if (!tp.gameObject.activeInHierarchy) continue;
+      const q = tp.transform.position, s = probe(q.x, q.z, 2.4);
+      if (s < best) (best = s), (t = { kind: 'travel', obj: tp });
+    }
+    for (const l of this.lores) {
+      if (!l.gameObject.activeInHierarchy) continue;
+      const q = l.transform.position, s = probe(q.x, q.z, 2.0);
+      if (s < best) (best = s), (t = { kind: 'read', obj: l });
+    }
+    for (const sw of this.switches) {
+      if (!sw.gameObject.activeInHierarchy) continue;
+      const q = sw.transform.position, s = probe(q.x, q.z, 2.2);
+      if (s < best) (best = s), (t = { kind: 'puzzle', obj: sw });
+    }
     if (this.festivalOn) {
       for (const fs of this.festivalSpots) {
         const s = probe(fs.x, fs.z, fs.kind === 'stall' ? 2.6 : 3.4);
@@ -909,7 +1180,15 @@ export class GameManager extends MonoBehaviour {
     pr.classList.toggle('hidden', !t);
     if (t) {
       const knock = t.kind === 'npc' && (t.obj as NpcRt).inside;
-      const label = knock ? 'Knock' : { npc: 'Talk', chest: 'Open', shrine: 'Shrine: Save / Rest', crest: 'Crest shrine', lair: 'Challenge', fish: 'Fish', stall: 'Festival stalls', lantern: 'Sky lanterns' }[t.kind];
+      const label = knock
+        ? 'Knock'
+        : t.kind === 'travel'
+          ? (t.obj as TravelPoint).label
+          : t.kind === 'read'
+            ? (t.obj as Lore).label
+            : t.kind === 'puzzle'
+              ? (t.obj as PuzzleSwitch).puzzle === 'mirrors' ? 'Turn the mirror' : 'Light / douse'
+              : { npc: 'Talk', chest: 'Open', shrine: 'Shrine: Save / Rest', crest: 'Crest shrine', lair: 'Challenge', fish: 'Fish', stall: 'Festival stalls', lantern: 'Sky lanterns' }[t.kind];
       (pr.querySelector('.prompt-text') as HTMLElement).textContent = label;
     }
   }
@@ -937,6 +1216,12 @@ export class GameManager extends MonoBehaviour {
       }
     } else if (kind === 'fish') {
       await this.goFishing(obj as FishingSpot);
+    } else if (kind === 'travel') {
+      await this.travel(obj as TravelPoint);
+    } else if (kind === 'read') {
+      await this.story.run((obj as Lore).knot);
+    } else if (kind === 'puzzle') {
+      await this.usePuzzle(obj as PuzzleSwitch);
     } else if (kind === 'stall') {
       await this.menus.shop('festival', this.story.tr('Festival Stalls'));
     } else if (kind === 'lantern') {
@@ -1287,9 +1572,9 @@ export class GameManager extends MonoBehaviour {
     return this.dateCache;
   }
 
-  /** The season's weather odds (Calendar.json weather weights: no snow outside winter). */
+  /** The season's weather odds (Calendar.json weather weights: no snow outside winter; the pass snows all year). */
   private applySeason() {
-    this.atmo.weather.weights = this.calendar.seasons[this.date().season].weather;
+    this.atmo.weather.weights = (World.areaInfo()?.snow ?? 0) > 0 ? null : this.calendar.seasons[this.date().season].weather;
   }
 
   /** Midnight (or a night at the inn): the day counter moves on. */
@@ -1307,8 +1592,11 @@ export class GameManager extends MonoBehaviour {
     this.lifeHours += hours;
     if (this.lifeT < 0.25 && !this.lifeForce) return;
     const cal = this.calendar, day = this.dayIndex, h = this.atmo.hour, sky = this.atmo.sky;
+    // night doors (the Moon Door) and flag objects
+    this.applyGates();
     if (this.seasons) {
       const snowing = (sky.snow ?? 0) > 1;
+      this.seasons.forceSnow = World.areaInfo()?.snow || null;
       if (this.lifeForce) {
         this.seasons.wetness = sky.wet;
         if (snowing) this.seasons.snowCover = 1;
@@ -1525,7 +1813,8 @@ export class GameManager extends MonoBehaviour {
     const q = f.transform.position, p = this.player.transform.position;
     faceToward(this.player, q.x - p.x, q.z - p.z);
     const d = this.date();
-    const fish = pickFish(fishCandidates(f.kind === 'deep' ? 'deep' : 'river', this.atmo.hour, this.atmo.weather.current, d.id), Math.random());
+    const spot: FishSpot = f.kind === 'deep' || f.kind === 'sea' || f.kind === 'ice' ? f.kind : 'river';
+    const fish = pickFish(fishCandidates(spot, this.atmo.hour, this.atmo.weather.current, d.id), Math.random());
     if (!fish) {
       await this.say('', 'Not a ripple. Nothing seems to bite here right now.');
       return;
@@ -1534,7 +1823,7 @@ export class GameManager extends MonoBehaviour {
     this.player.setPose('item');
     Sfx.play('wind');
     const r = await this.ui.timing({
-      title: f.kind === 'deep' ? 'Fishing · Deep Pool' : 'Fishing · Silvermere',
+      title: FISH_TITLE[spot],
       hint: `${controls().hint('ok')} when the float dips, then inside the gold zone · ${controls().hint('back')} gives up`,
       zone: reel.zone, speed: reel.speed, hits: reel.hits, misses: reel.misses, wait: 1.4 + Math.random() * 3.4, bite: reel.bite, cls: 'fishing',
     });
@@ -1617,8 +1906,8 @@ export class GameManager extends MonoBehaviour {
     }
     if (!first && this.mode === 'field') this.autoSave();
     Sfx.music(this.state.flag('ending') ? 'ending' : REGION_MUSIC[r] ?? 'field');
-    this.fx.setAmbient(this.player.transform, r === 4 ? 'forest' : r >= 5 ? 'ruins' : r === 1 ? 'village' : 'meadow');
-    this.atmo.setMood(MOODS[r] ?? MOODS[0]);
+    this.fx.setAmbient(this.player.transform, AMBIENT[r] ?? (r >= 10 && r <= 12 ? 'none' : 'meadow'));
+    this.atmo.setMood(MOODS[r] ?? World.areaInfo()?.mood ?? MOODS[0]);
     this.ui.invalidateHud();
   }
 
@@ -1638,7 +1927,7 @@ export class GameManager extends MonoBehaviour {
     }
     const inn = World.places?.places.inn;
     if (inn) out.push({ x: inn[0], z: inn[1], kind: 'inn', label: world ? 'Golden Goose Inn' : undefined });
-    for (const [id, kind, label] of [['hilda', 'shop', 'General Store'], ['smith', 'smith', 'Smithy']] as const) {
+    for (const [id, kind, label] of [['hilda', 'shop', 'General Store'], ['smith', 'smith', 'Smithy'], ['oskar', 'shop', 'Oskar\'s Wares'], ['nessa', 'inn', 'The Salted Gull'], ['brann', 'inn', 'Frosthollow Lodge']] as const) {
       const n = this.npcs.find((x) => x.npc.npcId === id && x.npc.gameObject.activeSelf);
       if (n) out.push({ x: n.home.x, z: n.home.z, kind, label: world ? label : undefined });
     }
@@ -1676,7 +1965,7 @@ export class GameManager extends MonoBehaviour {
     box.appendChild(legend);
     this.ui.layer.appendChild(box);
     const regions: Record<number, string> = {};
-    for (let r = 1; r <= 6; r++) regions[r] = this.story.regionName(r);
+    for (const r of Object.keys(World.areaInfo()?.regions ?? {})) regions[Number(r)] = this.story.regionName(Number(r));
     const visited = this.shrines.filter((s) => (this.state.data.shrines ?? []).includes(s.shrineId));
     let selected = '';
     let raf = 0;
@@ -1691,7 +1980,8 @@ export class GameManager extends MonoBehaviour {
       for (;;) {
         const items = visited.map((s) => {
           const p = s.transform.position;
-          return { label: s.label, right: `${Math.round(Math.hypot(p.x - here.x, p.z - here.z))} m`, desc: `${this.story.regionName(World.region(p.x, p.z))} · travel to this shrine.` };
+          const far = World.areaAt(p.x, p.z) !== World.area;
+          return { label: s.label, right: far ? World.areaInfo(World.areaAt(p.x, p.z))?.name ?? '' : `${Math.round(Math.hypot(p.x - here.x, p.z - here.z))} m`, desc: `${this.story.regionName(World.region(p.x, p.z))} · travel to this shrine.` };
         });
         items.push({ label: 'Close', right: '', desc: visited.length ? 'Shrines you have visited glow on the map.' : 'Visit a lantern shrine to travel back to it from here.' });
         const i = await this.ui.list({
@@ -1796,10 +2086,22 @@ export class GameManager extends MonoBehaviour {
     const p = this.player.transform.position;
     let best: GuideTarget | null = null, bestD = Infinity;
     for (const s of Array.isArray(spec) ? spec : [spec]) {
-      const at = this.resolveTarget(s);
+      let at = this.resolveTarget(s);
       if (!at) continue;
-      const d = Math.hypot(at[0] - p.x, at[1] - p.z);
-      if (d < bestD) (bestD = d), (best = { x: at[0], z: at[1], key: `${id}:${step}:${s}` });
+      let key = `${id}:${step}:${s}`;
+      const area = World.areaAt(at[0], at[1]);
+      if (area !== World.area) {
+        // the way there: a travel point of this area leading to that area, else back towards Cloudvale
+        const dests = World.places?.travel ?? {};
+        const tp =
+          this.travelPoints.find((x) => dests[x.to]?.area === area && x.gameObject.activeInHierarchy) ??
+          this.travelPoints.find((x) => dests[x.to]?.area === 'cloudvale' && x.gameObject.activeInHierarchy);
+        if (!tp) continue;
+        at = [tp.transform.position.x, tp.transform.position.z];
+        key += `>${tp.to}`;
+      }
+      const d = Math.hypot(at[0] - p.x, at[1] - p.z) + (key.includes('>') ? 10000 : 0);
+      if (d < bestD) (bestD = d), (best = { x: at[0], z: at[1], key });
     }
     return best;
   }
@@ -1829,6 +2131,11 @@ export class GameManager extends MonoBehaviour {
       }
       case 'place':
         return World.places?.places[name] ?? null;
+      case 'lair': {
+        if (this.state.flag(`lair:${name}`) > 0) return null;
+        const l = this.lairs.find((x) => x.lair.enemyId === name);
+        return l ? at(l.lair.transform) : null;
+      }
       case 'monster': {
         const p = this.player.transform.position;
         let best: [number, number] | null = null, bestD = Infinity;

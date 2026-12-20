@@ -137,13 +137,27 @@ const PROGRESS = {
   4: { level: 7, party: ['alden', 'mira', 'kael', 'vivienne'], gear: 1, crestJp: 120 },
   5: { level: 9, party: ['alden', 'mira', 'kael', 'vivienne'], gear: 1, crestJp: 220 },
   6: { level: 11, party: ['alden', 'mira', 'kael', 'vivienne'], gear: 2, crestJp: 300 },
+  // phase 4: the Harbour Road, the Frostpeak Trail and the Undercroft open around the middle of the main road;
+  // players reach them after the castle at the earliest (region 7 = Saltmere town has no battles)
+  7: { level: 11, party: ['alden', 'mira', 'kael', 'vivienne'], gear: 2, crestJp: 300 },
+  8: { level: 11, party: ['alden', 'mira', 'kael', 'vivienne'], gear: 2, crestJp: 300 },
+  9: { level: 12, party: ['alden', 'mira', 'kael', 'vivienne'], gear: 3, crestJp: 340 },
+  10: { level: 13, party: ['alden', 'mira', 'kael', 'vivienne'], gear: 3, crestJp: 360 },
+  11: { level: 14, party: ['alden', 'mira', 'kael', 'vivienne'], gear: 3, crestJp: 380 },
+  12: { level: 15, party: ['alden', 'mira', 'kael', 'vivienne'], gear: 3, crestJp: 400 },
+  13: { level: 15, party: ['alden', 'mira', 'kael', 'vivienne'], gear: 3, crestJp: 400 },
+  // post-game: every personal story done (ultimates, their weapons)
+  14: { level: 24, party: ['alden', 'mira', 'kael', 'vivienne'], gear: 4, crestJp: 700, ultimates: true },
 };
+const ULTIMATES = { alden: 'sunsunder', mira: 'tidevow', kael: 'skypiercer', vivienne: 'starfall' };
 /** field battles are fought back to back: HP / SP carry over this many battles (the fallen stand up with 1 HP) */
 const STREAK = Number(opt('streak', 4));
 const GEAR = [
   null,
   { alden: ['ironsword', 'leather', 'charm'], mira: ['willowstaff', 'silkrobe', 'amulet'], kael: ['huntbow', 'leather', 'ring'], vivienne: ['starbook', 'silkrobe', 'amulet'] },
   { alden: ['emberblade', 'chain', 'charm'], mira: ['dewstaff', 'silkrobe', 'fireflycharm'], kael: ['windbow', 'chain', 'ring'], vivienne: ['lanternbook', 'silkrobe', 'fireflycharm'] },
+  { alden: ['cutlass', 'oilskin', 'icepick'], mira: ['coralstaff', 'oilskin', 'shellring'], kael: ['whalebow', 'oilskin', 'icepick'], vivienne: ['tidebook', 'oilskin', 'shellring'] },
+  { alden: ['oathblade', 'moonmail', 'festivalcharm'], mira: ['tidebloomstaff', 'furcoat', 'shellring'], kael: ['skybow', 'furcoat', 'icepick'], vivienne: ['starlantern', 'furcoat', 'shellring'] },
 ];
 /** which crest each hero wears in the sim (the crests found by that region) */
 const SIM_CRESTS = { alden: 'bulwark', mira: 'dawn', kael: 'gale', vivienne: 'ember' };
@@ -175,6 +189,7 @@ function party(region) {
       m.jp = { [crest]: p.crestJp };
       State.fillPassiveSlots(m);
     }
+    if (p.ultimates) m.learned = [ULTIMATES[id]];
     const s = State.statsOf(m);
     m.hp = s.hp;
     m.sp = s.sp;
@@ -202,7 +217,7 @@ function headlessView(getCore) {
   };
 }
 const WEATHER_DAMAGE = {
-  clear: {}, cloudy: {}, rain: { fire: 0.75, ice: 1.15 }, storm: { fire: 0.65, wind: 1.3, light: 1.2 }, mist: { bow: 0.85 }, ashfall: { fire: 1.2, light: 0.9 },
+  clear: {}, cloudy: {}, rain: { fire: 0.75, ice: 1.15 }, storm: { fire: 0.65, wind: 1.3, light: 1.2 }, mist: { bow: 0.85 }, ashfall: { fire: 1.2, light: 0.9 }, snow: { ice: 1.2, fire: 0.9 }, blizzard: { ice: 1.35, fire: 0.8, bow: 0.85 },
 };
 
 async function fight(region, enemies, seed, members) {
@@ -271,15 +286,16 @@ async function row(label, region, enemies, kind) {
   rows.push({ label, region, kind, win, rounds, lost, kos: acc.kos / acc.n, breaks: acc.breaks / acc.n, links: acc.links / acc.n, charges: acc.charges / acc.n, cancelled: acc.cancelled / acc.n, bad });
 }
 
-const regions = ONLY ? [Number(ONLY)] : [1, 2, 3, 4, 5, 6];
+const regions = ONLY ? [Number(ONLY)] : [1, 2, 3, 4, 5, 6, 8, 9, 10, 11, 12, 13, 14];
 for (const r of regions) {
   const table = REGION_ENCOUNTER[r] ?? 'meadow';
   const groups = new Map();
   for (const key of [table, `${table}_night`, `${table}_${WEATHER}`]) for (const g of ENCOUNTERS[key] ?? []) groups.set(g.join('+'), g);
   for (const g of groups.values()) await row(g.join(' + '), r, g, 'normal');
-  for (const [id, l] of Object.entries(LAIRS)) if (l.region === r) await row(`★ ${ENEMIES[id].name}`, r, [id], 'mini');
+  for (const [id, l] of Object.entries(LAIRS)) if (l.region === r && ENEMIES[id].mini) await row(`★ ${ENEMIES[id].name}`, r, [id], 'mini');
   if (r === 4) await row('☠ Grimfang', r, ['alphawolf'], 'boss');
   if (r === 6) await row('☠ Morcant', r, ['warden'], 'boss');
+  if (r === 14) await row('☠ The Hollow Season', r, ['hollowseason'], 'boss');
 }
 
 const pct = (v) => `${Math.round(v * 100)}%`.padStart(5);

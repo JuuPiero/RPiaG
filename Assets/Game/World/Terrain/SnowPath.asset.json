@@ -1,0 +1,24 @@
+{
+  "version": 1,
+  "type": "TerrainLayer",
+  "data": {
+    "diffuseTexture": "bff18d30360d419524bf00f87de185ad",
+    "normalScale": 1,
+    "tileSize": [
+      4.5,
+      4.5
+    ],
+    "tileOffset": [
+      0,
+      0
+    ],
+    "diffuseRemapMax": [
+      1,
+      1,
+      1,
+      1
+    ],
+    "metallic": 0,
+    "smoothness": 0
+  }
+}

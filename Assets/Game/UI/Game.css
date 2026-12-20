@@ -38,6 +38,18 @@
 .pt-traveler { background-image: url(../Art/Portraits/traveler.png); }
 .pt-ranger { background-image: url(../Art/Portraits/ranger.png); }
 .pt-angler { background-image: url(../Art/Portraits/angler.png); }
+.pt-marlow { background-image: url(../Art/Portraits/marlow.png); }
+.pt-nessa { background-image: url(../Art/Portraits/nessa.png); }
+.pt-oskar { background-image: url(../Art/Portraits/oskar.png); }
+.pt-ysolde { background-image: url(../Art/Portraits/ysolde.png); }
+.pt-garrick { background-image: url(../Art/Portraits/garrick.png); }
+.pt-finn { background-image: url(../Art/Portraits/finn.png); }
+.pt-wren { background-image: url(../Art/Portraits/wren.png); }
+.pt-maribel { background-image: url(../Art/Portraits/maribel.png); }
+.pt-brann { background-image: url(../Art/Portraits/brann.png); }
+.pt-sigrun { background-image: url(../Art/Portraits/sigrun.png); }
+.pt-hale { background-image: url(../Art/Portraits/hale.png); }
+.pt-caddoc { background-image: url(../Art/Portraits/caddoc.png); }
 #portrait-preload { position: absolute; width: 1px; height: 1px; overflow: hidden; opacity: 0; }
 #portrait-preload i { display: block; width: 1px; height: 1px; }
 
@@ -291,6 +303,43 @@
 .mon-sentinel { background-image: url(../Art/Monsters/sentinel.png); }
 .mon-alphawolf { background-image: url(../Art/Monsters/alphawolf.png); }
 .mon-warden { background-image: url(../Art/Monsters/warden.png); }
+.mon-thornbeetle { background-image: url(../Art/Monsters/thornbeetle.png); }
+.mon-galehawk { background-image: url(../Art/Monsters/galehawk.png); }
+.mon-stormslime { background-image: url(../Art/Monsters/stormslime.png); }
+.mon-rivercrab { background-image: url(../Art/Monsters/rivercrab.png); }
+.mon-bogtoad { background-image: url(../Art/Monsters/bogtoad.png); }
+.mon-reedviper { background-image: url(../Art/Monsters/reedviper.png); }
+.mon-bramble { background-image: url(../Art/Monsters/bramble.png); }
+.mon-duskwolf { background-image: url(../Art/Monsters/duskwolf.png); }
+.mon-frostcap { background-image: url(../Art/Monsters/frostcap.png); }
+.mon-mossgolem { background-image: url(../Art/Monsters/mossgolem.png); }
+.mon-cinderimp { background-image: url(../Art/Monsters/cinderimp.png); }
+.mon-ashsoldier { background-image: url(../Art/Monsters/ashsoldier.png); }
+.mon-cinderbat { background-image: url(../Art/Monsters/cinderbat.png); }
+.mon-frostwisp { background-image: url(../Art/Monsters/frostwisp.png); }
+.mon-ironsentinel { background-image: url(../Art/Monsters/ironsentinel.png); }
+.mon-silvergill { background-image: url(../Art/Monsters/silvergill.png); }
+.mon-galecrest { background-image: url(../Art/Monsters/galecrest.png); }
+.mon-weaver { background-image: url(../Art/Monsters/weaver.png); }
+.mon-tidecrab { background-image: url(../Art/Monsters/tidecrab.png); }
+.mon-gullwing { background-image: url(../Art/Monsters/gullwing.png); }
+.mon-brineslime { background-image: url(../Art/Monsters/brineslime.png); }
+.mon-seaserpent { background-image: url(../Art/Monsters/seaserpent.png); }
+.mon-drownedsailor { background-image: url(../Art/Monsters/drownedsailor.png); }
+.mon-lanternjelly { background-image: url(../Art/Monsters/lanternjelly.png); }
+.mon-snowwolf { background-image: url(../Art/Monsters/snowwolf.png); }
+.mon-frosthawk { background-image: url(../Art/Monsters/frosthawk.png); }
+.mon-glaciergolem { background-image: url(../Art/Monsters/glaciergolem.png); }
+.mon-icebeetle { background-image: url(../Art/Monsters/icebeetle.png); }
+.mon-gravewisp { background-image: url(../Art/Monsters/gravewisp.png); }
+.mon-cryptbat { background-image: url(../Art/Monsters/cryptbat.png); }
+.mon-lostsoldier { background-image: url(../Art/Monsters/lostsoldier.png); }
+.mon-stonewarden { background-image: url(../Art/Monsters/stonewarden.png); }
+.mon-brinescale { background-image: url(../Art/Monsters/brinescale.png); }
+.mon-rimewyrm { background-image: url(../Art/Monsters/rimewyrm.png); }
+.mon-keeper { background-image: url(../Art/Monsters/keeper.png); }
+.mon-hollowseason { background-image: url(../Art/Monsters/hollowseason.png); }
+.mon-hollowhelm { background-image: url(../Art/Monsters/hollowhelm.png); }
 
 /* ---------------- timing games (fishing, festival lanterns) */
 .timing { position: absolute; left: 50%; bottom: 120px; width: 520px; margin-left: -260px; padding: 14px 20px 12px; background: var(--panel); border: 1px solid var(--gold-dim); border-radius: 8px; box-shadow: 0 8px 26px rgba(0, 0, 0, 0.55); text-align: center; }

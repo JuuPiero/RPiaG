@@ -43,9 +43,23 @@ trận tự đổi theo thiết bị vừa dùng (bàn phím hay tay cầm). Chu
 
 - **4 nhân vật**: Alden (Squire, kiếm), Mira (Healer Acolyte, gậy), Kael (Wandering Archer, cung), Vivienne
   (Lamplighter Mage, sách phép).
-- **6 vùng**: Thornbury Village, Silvermere Riverside, Windmere Hills, Glimmerwood, Emberhold Castle, Ashfall Sanctum.
+- **4 khu vực, 14 vùng**: thung lũng Cloudvale (Thornbury Village, Silvermere Riverside, Windmere Hills, Glimmerwood,
+  Emberhold Castle, Ashfall Sanctum); **Saltmere Harbour** (thị trấn cảng, Gullwing Coast, phà ra Brinewatch Isle có
+  hải đăng); **Frostpeak Pass** (Frostpeak Road, hồ băng Mirrorfrost, đỉnh Wyrmcrown — tuyết quanh năm, bão tuyết);
+  **Emberhold Undercroft** (hầm dưới lâu đài với 3 cửa câu đố, và Deep Sanctum sau ending). Đi giữa các khu vực bằng
+  các lối đi ở rìa thung lũng (Harbour Road cần Kael, Frostpeak Trail cần Vivienne, Undercroft Stair cần phá phong ấn).
 - **Cốt truyện chính** 7 bước tới trùm Morcant, the Ashen Warden (2 phase) và đoạn kết + credits.
-- **4 nhiệm vụ phụ**: The Lost Hairpin, Stones for the Forge, A Jar of Fireflies, The Trampled Field.
+- **Câu chuyện riêng của 4 nhân vật**, mỗi chuỗi kết bằng kỹ năng tối thượng: The Squire's Oath (Alden, *Sunsunder*),
+  The Healer's Vow (Mira, *Vow of the Tide*), The Hunter's Return (Kael, *Skypiercer*), The Last Lamplighter
+  (Vivienne thắp lại hải đăng, *Starfall Lantern*).
+- **12 nhiệm vụ phụ**: The Lost Hairpin, Stones for the Forge, A Jar of Fireflies, The Trampled Field, Nets in the Fog,
+  Message in a Bottle (3 kết thúc), A Taste of Home, Lost on the Pass, Pelts for the Hut, The Night Bells, Echoes of the
+  Order, Letters Across the Valley (3 kết thúc).
+- **Câu đố ánh sáng** trong Undercroft: Cửa Bình Minh (thắp các lò phía đông), Cửa Hoàng Hôn (xoay gương dẫn tia sáng tới
+  pha lê), Cửa Trăng (chỉ mở ban đêm).
+- **Post-game**: Deep Sanctum và siêu trùm *The Hollow Season* (20 khiên, đổi mùa mỗi 3 hiệp → đổi điểm yếu).
+  **New Game+** (màn hình tiêu đề, cần một save đã qua ending): giữ cấp, trang bị, kỹ năng, vàng, vật phẩm; quái mạnh
+  hơn 30 % mỗi vòng.
 - **Chiến đấu theo lượt**: thanh lượt, khiên + điểm yếu (8 loại sát thương), Break, BP / Boost, kỹ năng, vật phẩm,
   phòng thủ, bỏ chạy, hit-stop / rung / knockback. Trạng thái: độc, ATK / DEF ↑↓, Sleep, Blind, Silence, Burn,
   Frost, Stun, Webbed (thời tiết tương tác: mưa dập Burn, bão kéo dài Frost). Quái lớn **gồng chiêu** báo trước một
@@ -57,14 +71,15 @@ trận tự đổi theo thiết bị vừa dùng (bàn phím hay tay cầm). Chu
   (1 / 8 / 15 / 22).
 - **Lantern Link**: thanh chung đầy dần mỗi lần Break; tung đòn đôi của 2 nhân vật (6 cặp, mỗi
   cặp một đòn và một cảnh quay riêng).
-- **4 mini-boss** trong hang ổ (sông, đồi, rừng, lâu đài), đứng chờ ở chỗ của mình tới khi bị hạ; mỗi con có cơ
-  chế riêng. Tổng cộng 28 loại quái (có biến thể theo đêm / thời tiết).
+- **7 mini-boss** trong hang ổ (sông, đồi, rừng, lâu đài, đảo, đỉnh núi, hầm), đứng chờ ở chỗ của mình tới khi bị hạ;
+  mỗi con có cơ chế riêng. Tổng cộng 46 loại quái (có biến thể theo đêm / thời tiết).
 - **Phát triển**: EXP / cấp, kỹ năng mở theo cấp, trang bị (vũ khí / giáp / phụ kiện), cửa hàng, vàng, rương.
 - **Ngày đêm**: đồng hồ trong game (HUD góc phải trên), mặt trời / mặt trăng, màu ánh sáng, sương, grading; đèn
   lồng, cửa sổ, đuốc sáng lên khi trời tối; nhân vật cầm đèn; đom đóm ban đêm, chim hót ban ngày, dế / cú đêm.
   Gameplay: quái ban đêm khác (Shade Bat, Will-o-Wisp...), cửa hàng Hilda đóng cửa ban đêm, ngủ trọ ở quán
   Golden Goose tới sáng (`> sleep`), lời thoại thay đổi theo giờ / thời tiết.
-- **Thời tiết** theo vùng, chuyển mượt: Clear, Overcast, Rain, Thunderstorm (sấm chớp), Mist, Ashfall. Mưa có vệt mưa
+- **Thời tiết** theo vùng, chuyển mượt: Clear, Overcast, Rain, Thunderstorm (sấm chớp), Mist, Ashfall, Snow, Blizzard
+  (chỉ ở Frostpeak). Mưa có vệt mưa
   + vòng nước bắn trên đất, trời xám lại, âm thanh mưa / gió. Trong trận, thời tiết đổi sát thương (mưa làm lửa
   yếu đi, băng mạnh hơn; bão làm gió và ánh sáng mạnh hơn...).
 - **Lịch + mùa**: 4 mùa × 7 ngày (HUD ghi "Autumn 3"). Màu cỏ / lá / đất và thời tiết đổi theo mùa; mùa đông có
@@ -78,7 +93,8 @@ trận tự đổi theo thiết bị vừa dùng (bàn phím hay tay cầm). Chu
 - **Campfire Talk**: nghỉ ở đền thờ khi có từ 2 người trở lên → cả nhóm ngồi quanh lửa trại trò chuyện (mở dần theo
   tiến độ).
 - **Rèn đồ** ở lò của Gorm (temper +1..+5, rèn đồ mới từ nguyên liệu), **nấu ăn** ở Golden Goose (món ăn = buff
-  trong N trận), **câu cá** ở 7 bến sông (cá theo giờ / thời tiết / mùa, Fishing Log, quà của ông Wendel).
+  trong N trận; quán Salted Gull ở Saltmere cũng nấu), **câu cá** ở 7 bến sông, 3 cầu tàu ở Saltmere và 2 lỗ băng trên
+  hồ Mirrorfrost (cá theo giờ / thời tiết / mùa, Fishing Log, quà của ông Wendel).
 - **Lưu / tải**: 3 ô lưu + ô **Auto** (tự lưu khi sang vùng mới, sau 20 s trở lên, và khi nghỉ ở đền thờ) + Continue.
   Lưu cả giờ và thời tiết.
 - **Bản đồ**: minimap tròn góc dưới phải (tắt được), Menu ▸ Map / phím M = bản đồ giấy da vẽ từ terrain (đường, cây,
@@ -149,7 +165,7 @@ script, UI, scene) chứa ký tự tiếng Việt.
 ## Sinh lại thế giới
 
 ```sh
-node "Tools~/make-world.mjs"     # terrain, model, vật liệu, cây / cỏ, NPC, FX, scene (deterministic)
+node "Tools~/make-world.mjs"     # terrain, model, vật liệu, cây / cỏ, NPC, FX, scene (deterministic); các khu vực khác: Tools~/lib/areas.mjs
 node "Tools~/make-sprites.mjs"   # sprite sheet + chân dung pixel-art
 ```
 

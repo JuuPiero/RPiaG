@@ -17,11 +17,28 @@
     "angler": { "name": "Old Wendel the Angler", "portrait": "angler" },
     "ranger": { "name": "Wystan the Ranger", "portrait": "ranger" },
     "warden": { "name": "Morcant, the Ashen Warden" },
-    "alphawolf": { "name": "Grimfang" }
+    "alphawolf": { "name": "Grimfang" },
+    "marlow": { "name": "Marlow the Harbourmaster", "portrait": "marlow" },
+    "nessa": { "name": "Nessa of the Salted Gull", "portrait": "nessa" },
+    "oskar": { "name": "Oskar the Trader", "portrait": "oskar" },
+    "ysolde": { "name": "Ysolde the Lighthouse Keeper", "portrait": "ysolde" },
+    "garrick": { "name": "Captain Garrick", "portrait": "garrick" },
+    "finn": { "name": "Finn the Young Angler", "portrait": "finn" },
+    "wren": { "name": "Little Wren", "portrait": "wren" },
+    "maribel": { "name": "Sister Maribel", "portrait": "maribel" },
+    "brann": { "name": "Brann of Frosthollow", "portrait": "brann" },
+    "sigrun": { "name": "Sigrun the Huntress", "portrait": "sigrun" },
+    "hale": { "name": "Hale the Trapper", "portrait": "hale" },
+    "caddoc": { "name": "Sir Caddoc", "portrait": "caddoc" },
+    "brinescale": { "name": "Brinescale" },
+    "rimewyrm": { "name": "The Rimewyrm" },
+    "keeper": { "name": "The Moon Keeper" },
+    "hollowseason": { "name": "The Hollow Season" }
   },
   "npcs": {
     "mira_npc": { "hideWhen": "member:mira" },
     "kael_npc": { "hideWhen": "member:kael" },
-    "vivienne_npc": { "hideWhen": "member:vivienne" }
+    "vivienne_npc": { "hideWhen": "member:vivienne" },
+    "hale": { "hideWhen": "done:lost" }
   }
 }

@@ -1,7 +1,7 @@
 // The living world as plain data + pure logic (no engine imports, tested in Node by Tools~/life-test.mjs):
 // the calendar (days, seasons, the Lantern Festival), villagers' daily schedules, fishing, Gorm's forge and Bram's
 // meals. Data: Assets/Game/Data/Calendar.json, Schedules.json and the FISH / MEALS / FORGE_* tables of Data.ts.
-import { FISH, FORGE_LEVELS, ITEMS, MAX_FORGE, MEALS, type FishDef, type MealDef, type StatKey, type Stats } from './Data';
+import { FISH, FORGE_LEVELS, ITEMS, MAX_FORGE, MEALS, type FishDef, type FishSpot, type MealDef, type StatKey, type Stats } from './Data';
 
 export type Rgb = [number, number, number];
 
@@ -127,7 +127,7 @@ export function placementOf(file: SchedulesFile, npcId: string, hour: number, we
 const inHours = (h: number, r: [number, number]) => (r[0] <= r[1] ? h >= r[0] && h < r[1] : h >= r[0] || h < r[1]);
 
 /** Fish that may bite at a spot now, with their weights. */
-export function fishCandidates(spot: 'river' | 'deep', hour: number, weather: string, season: string): { fish: FishDef; weight: number }[] {
+export function fishCandidates(spot: FishSpot, hour: number, weather: string, season: string): { fish: FishDef; weight: number }[] {
   const out: { fish: FishDef; weight: number }[] = [];
   for (const f of Object.values(FISH)) {
     if (!f.spots.includes(spot)) continue;

@@ -102,7 +102,30 @@ CrestShrine / BossLair / FishingSpot đi bộ tới được từ quảng trư�
 
 ---
 
-## Giai đoạn 4 — v1.5 "Chương mới" (nội dung lớn)
+## Giai đoạn 4 — v1.5 "Chương mới" (nội dung lớn) — ✅ xong
+
+Đã làm hết 4.1–4.6. Cách làm / khác so với kế hoạch:
+- **Nhiều vùng trong một scene**: mỗi vùng là một root `Area <tên>` đặt xa Cloudvale, có Terrain + TerrainData +
+  lưới đi bộ riêng (`Data/Walk <tên>.json`). `GameManager.enterArea` bật / tắt các root; `World.setArea` đổi lưới,
+  mực nước, sàn cầu tàu. Đi giữa các vùng bằng `TravelPoint` (điều kiện `requires`: Harbour Road cần Kael,
+  Frostpeak Trail cần Vivienne, Undercroft Stair cần phá phong ấn). Sinh bởi `Tools~/lib/areas.mjs`.
+- **Saltmere Harbour** (vùng 7–9): thị trấn, bến tàu, phà ra Brinewatch Isle, ngọn hải đăng (sáng lên sau nhiệm vụ của
+  Vivienne), câu cá biển, cửa hàng Oskar, quán trọ Salted Gull (ngủ + nấu ăn).
+- **Frostpeak Pass** (vùng 10–12): tuyết quanh năm (`snow` của vùng), thời tiết mới **Blizzard**, hồ băng có lỗ câu cá,
+  Frosthollow Lodge (nghỉ + cửa hàng), vòng đá Wyrmcrown.
+- **Emberhold Undercroft** (vùng 13–14): Cửa Bình Minh (4 lò lửa, thắp phía đông), Cửa Hoàng Hôn (tia sáng + 4 gương
+  xoay 45°), Cửa Trăng (chỉ mở ban đêm), Moon Keeper, hiệp sĩ ma Sir Caddoc. Tầng sâu (Deep Sanctum) mở sau ending.
+- **Câu chuyện riêng** kết bằng kỹ năng tối thượng (ink `learn(hero, skill)`): Alden *Sunsunder*, Mira *Vow of the
+  Tide*, Kael *Skypiercer*, Vivienne *Starfall Lantern*.
+- **8 nhiệm vụ phụ**: Nets in the Fog, Message in a Bottle (3 kết thúc), A Taste of Home, Lost on the Pass, Pelts for
+  the Hut, The Night Bells, Echoes of the Order, Letters Across the Valley (3 kết thúc).
+- **Post-game**: siêu trùm *The Hollow Season* (khiên 20, mặc lần lượt 4 mùa: mùa đầu theo thời tiết trận đấu, đổi mùa
+  mỗi 3 hiệp → đổi điểm yếu; khiên không hồi). **New Game+** ở màn hình tiêu đề (khi có save đã qua ending): giữ
+  cấp / trang bị / kỹ năng / vàng / vật phẩm (trừ đồ chìa khóa); đồng đội chờ ở "bench" và quay lại đúng chỗ cốt truyện;
+  quái mạnh hơn 30 % mỗi vòng.
+- 3 mini-boss mới (Brinescale, The Rimewyrm, The Moon Keeper), 14 quái thường mới, 9 cá mới + 9 món ăn, đồ mới ở 2 cửa hàng.
+- Test: `guide-test` / `life-test` đọc lưới của mọi vùng (`Tools~/lib/areamaps.mjs`), `battle-sim` có vùng 8–14
+  (đã cân bằng), `story.mjs` kiểm tra knot của Lore / câu đố và `learn`.
 
 | # | Việc | Cỡ | Ghi chú |
 |---|---|---|---|

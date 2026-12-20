@@ -20,6 +20,8 @@ export interface MemberState {
   jp?: Record<string, number>;
   /** passives in the slots (Data.PASSIVES ids; passiveSlots(level) of them count) */
   passives?: string[];
+  /** skills learned outside levels / crests (the ultimates of the personal stories: ink `learn`) */
+  learned?: string[];
 }
 
 /** Progress of a quest (definitions: Story/Quests.json, logic: Quests.ts). n = defeats toward the step's objective. */
@@ -55,6 +57,10 @@ export interface SaveData {
   meal?: { id: string; battles: number };
   /** fish caught: count and the longest (cm) */
   fish?: Record<string, { n: number; best: number }>;
+  /** New Game+ round (0 / missing = the first journey) */
+  ngPlus?: number;
+  /** New Game+: members carried over who have not joined again yet (they come back as they were, Lv / gear / skills) */
+  bench?: MemberState[];
 }
 
 /**
@@ -175,6 +181,34 @@ export class GameState {
     };
   }
 
+  /**
+   * New Game+ from a cleared journey: heroes (levels, gear, crests, skills), gold, items and records carry over; key
+   * items, flags (but monster weaknesses and recipes), quests and chests start again. Everyone but Alden waits on the
+   * bench until the story brings them back.
+   */
+  static plusFrom(old: SaveData): GameState {
+    const d = GameState.fresh();
+    const keep = (k: string) => k.startsWith('weak:') || k.startsWith('recipe_');
+    const members = (JSON.parse(JSON.stringify([...old.party, ...(old.bench ?? [])])) as MemberState[]).map((m) => ({ ...m, poison: 0 }));
+    d.party = members.filter((m) => m.id === 'alden');
+    d.bench = members.filter((m) => m.id !== 'alden');
+    d.inventory = Object.fromEntries(Object.entries(old.inventory).filter(([k, n]) => n > 0 && ITEMS[k] && ITEMS[k].kind !== 'key'));
+    for (const m of members) for (const slot of ['weapon', 'armor', 'accessory'] as const) if (m.equip[slot] && ITEMS[m.equip[slot]]?.kind === 'key') m.equip[slot] = '';
+    d.gold = old.gold;
+    d.flags = Object.fromEntries(Object.entries(old.flags).filter(([k]) => keep(k)));
+    d.crests = [...(old.crests ?? [])];
+    d.forge = { ...(old.forge ?? {}) };
+    d.fish = { ...(old.fish ?? {}) };
+    d.ngPlus = (old.ngPlus ?? 0) + 1;
+    const g = new GameState(d);
+    for (const m of d.party) {
+      const s = statsOf(m);
+      m.hp = s.hp;
+      m.sp = s.sp;
+    }
+    return g;
+  }
+
   static newMember(id: string, level: number): MemberState {
     const h = HEROES[id];
     const m: MemberState = { id, level, xp: 0, hp: 1, sp: 1, equip: { ...h.startEquip }, poison: 0, jp: {}, passives: [] };
@@ -194,6 +228,15 @@ export class GameState {
   }
   addMember(id: string) {
     if (this.member(id)) return;
+    const back = this.data.bench?.findIndex((b) => b.id === id) ?? -1;
+    if (back >= 0) {
+      const m = this.data.bench!.splice(back, 1)[0];
+      const s = statsOf(m);
+      m.hp = s.hp;
+      m.sp = s.sp;
+      this.data.party.push(m);
+      return;
+    }
     const lv = Math.max(1, Math.round(this.data.party.reduce((a, m) => a + m.level, 0) / this.data.party.length));
     const m = GameState.newMember(id, lv);
     m.xp = 0;
@@ -279,6 +322,12 @@ export class GameState {
   static summary(slot: number): SaveData | null {
     return GameState.load(slot)?.data ?? null;
   }
+  /** Slots whose journey reached the ending (New Game+ can start from them). */
+  static clearedSlots(): number[] {
+    const out: number[] = [];
+    for (let i = AUTO_SLOT; i <= SLOT_COUNT; i++) if ((GameState.summary(i)?.flags.ending ?? 0) > 0) out.push(i);
+    return out;
+  }
   static lastSlot(): number {
     let best = -1, t = -1;
     for (let i = AUTO_SLOT; i <= SLOT_COUNT; i++) {
@@ -339,7 +388,7 @@ export function crestSkills(m: MemberState): SkillDef[] {
 
 /** The hero's own skills (by level), then the worn crest's. */
 export function skillsOf(m: MemberState): SkillDef[] {
-  return [...HEROES[m.id].skills.filter(([, lv]) => m.level >= lv).map(([id]) => SKILLS[id]), ...crestSkills(m)];
+  return [...HEROES[m.id].skills.filter(([, lv]) => m.level >= lv).map(([id]) => SKILLS[id]), ...(m.learned ?? []).filter((id) => SKILLS[id]).map((id) => SKILLS[id]), ...crestSkills(m)];
 }
 
 /** Passives a member can put in a slot: the hero's (by level) + those of every crest mastered by them. */

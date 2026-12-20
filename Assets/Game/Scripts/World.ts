@@ -1,12 +1,39 @@
-// The map as the game sees it: the walk / region grid written by Tools~/make-world.mjs, ground heights
-// (terrain + the bridge), dynamic blockers (closed gates, standing NPCs) and the places of the story.
+// The map as the game sees it: the walk / region grids written by Tools~/make-world.mjs (one per area: Cloudvale,
+// Saltmere Harbour, Frostpeak Pass, the Undercroft — the current area's grid is the one in width / height / ox / oz /
+// grid), ground heights (terrains + the bridge + piers), dynamic blockers (closed gates, standing NPCs) and the
+// places of the story.
 import { Terrain, Vector3 } from '@pia/core';
+
+export interface AreaInfo {
+  id: string;
+  name: string;
+  /** world x, z of the grid's corner + its size in metres */
+  bounds: [number, number, number, number];
+  /** water level (the map draws water below it), -1e9 = none */
+  water: number;
+  /** pier decks: [x0, z0, x1, z1, y] (world) */
+  decks: [number, number, number, number, number][];
+  /** fog colour / near / far (null = by region) */
+  mood: [number[], number, number] | null;
+  /** fixed snow cover (Frostpeak: 1) */
+  snow: number;
+  /** region number → encounter table / name key */
+  regions: Record<string, string>;
+}
+
+export interface TravelDest { pos: [number, number]; facing: string; area: string; y?: number }
 
 export interface PlacesData {
   start: [number, number];
   bridge: { x: number; z: number; halfLen: number; halfW: number; y: number; arch: number };
   places: Record<string, [number, number]>;
+  areas?: AreaInfo[];
+  travel?: Record<string, TravelDest>;
+  areaPlaces?: Record<string, [number, number]>;
 }
+
+interface WalkFile { width: number; height: number; origin: [number, number]; rle: string }
+interface AreaGrid { info: AreaInfo; width: number; height: number; ox: number; oz: number; grid: Uint8Array }
 
 export interface Blocker { x: number; z: number; r: number; active: boolean }
 
@@ -18,13 +45,13 @@ export class World {
   static grid: Uint8Array = new Uint8Array(0);
   static places: PlacesData | null = null;
   static blockers: Blocker[] = [];
+  /** every area's grid; the current one is also in width / height / ox / oz / grid */
+  static areas: AreaGrid[] = [];
+  static area = 'cloudvale';
+  static waterLevel = 9.2;
   private static _p = new Vector3();
 
-  static load(walk: { width: number; height: number; origin: [number, number]; rle: string }, places: PlacesData) {
-    World.width = walk.width;
-    World.height = walk.height;
-    World.ox = walk.origin[0];
-    World.oz = walk.origin[1];
+  private static decode(walk: WalkFile) {
     const bin = atob(walk.rle);
     const g = new Uint8Array(walk.width * walk.height);
     let k = 0;
@@ -33,14 +60,57 @@ export class World {
       g.fill(v, k, k + n);
       k += n;
     }
-    World.grid = g;
-    World.places = places;
+    return g;
+  }
+
+  /** `walk` = Cloudvale's grid, `areaWalks` = the other areas' (in Places.json "areas" order after Cloudvale). */
+  static load(walk: WalkFile, places: PlacesData, areaWalks: WalkFile[] = []) {
+    World.places = { ...places, places: { ...places.places, ...(places.areaPlaces ?? {}) } };
     World.blockers = [];
+    const infos = places.areas ?? [{ id: 'cloudvale', name: 'Cloudvale', bounds: [walk.origin[0], walk.origin[1], walk.width, walk.height], water: 9.2, decks: [], mood: null, snow: 0, regions: {} } as AreaInfo];
+    const walks = [walk, ...areaWalks];
+    World.areas = [];
+    infos.forEach((info, i) => {
+      const w = walks[i];
+      if (w) World.areas.push({ info, width: w.width, height: w.height, ox: w.origin[0], oz: w.origin[1], grid: World.decode(w) });
+    });
+    World.setArea('cloudvale');
+  }
+
+  /** Makes an area's grid the current one (the map, the quest guide and `cell` read it). */
+  static setArea(id: string) {
+    const a = World.areas.find((x) => x.info.id === id) ?? World.areas[0];
+    if (!a) return;
+    World.area = a.info.id;
+    World.width = a.width;
+    World.height = a.height;
+    World.ox = a.ox;
+    World.oz = a.oz;
+    World.grid = a.grid;
+    World.waterLevel = a.info.water;
+  }
+
+  /** The area a world position lies in (by grid bounds; Cloudvale when none). */
+  static areaAt(x: number, z: number): string {
+    for (const a of World.areas) if (x >= a.ox && z >= a.oz && x < a.ox + a.width && z < a.oz + a.height) return a.info.id;
+    return 'cloudvale';
+  }
+
+  static areaInfo(id = World.area): AreaInfo | null {
+    return World.areas.find((x) => x.info.id === id)?.info ?? null;
   }
 
   static cell(x: number, z: number) {
-    const i = Math.floor(x - World.ox), j = Math.floor(z - World.oz);
-    if (i < 0 || j < 0 || i >= World.width || j >= World.height) return 0;
+    let i = Math.floor(x - World.ox), j = Math.floor(z - World.oz);
+    if (i < 0 || j < 0 || i >= World.width || j >= World.height) {
+      // another area's grid (positions of things far from the party: region names of shrines, travel targets)
+      for (const a of World.areas) {
+        i = Math.floor(x - a.ox);
+        j = Math.floor(z - a.oz);
+        if (i >= 0 && j >= 0 && i < a.width && j < a.height) return a.grid[j * a.width + i];
+      }
+      return 0;
+    }
     return World.grid[j * World.width + i];
   }
 
@@ -66,14 +136,26 @@ export class World {
     return b;
   }
 
-  /** Ground height at (x, z): the terrain, or the bridge deck over the river. */
+  /** Ground height at (x, z): the terrain under it, the bridge deck over the river, a pier over the sea. */
   static groundY(x: number, z: number) {
-    const t = Terrain.activeTerrain;
+    let t = Terrain.activeTerrain;
+    if (t) {
+      const p = t.getPosition(), s = t.terrainData?.size;
+      if (s && (x < p.x || z < p.z || x > p.x + s.x || z > p.z + s.z)) {
+        t = null;
+        for (const o of Terrain.activeTerrains) {
+          const q = o.getPosition(), r = o.terrainData?.size;
+          if (r && x >= q.x && z >= q.z && x <= q.x + r.x && z <= q.z + r.z) (t = o);
+        }
+      }
+    }
     let y = 0;
     if (t) {
       World._p.set(x, 0, z);
       y = t.sampleHeight(World._p) + t.getPosition().y;
     }
+    const decks = World.areaInfo()?.decks;
+    if (decks) for (const d of decks) if (x >= d[0] - 0.2 && x <= d[2] + 0.2 && z >= d[1] - 0.2 && z <= d[3] + 0.2) y = Math.max(y, d[4]);
     const b = World.places?.bridge;
     if (b && Math.abs(x - b.x) < b.halfW + 0.3 && Math.abs(z - b.z) < b.halfLen) {
       const s = (z - (b.z - b.halfLen)) / (2 * b.halfLen);

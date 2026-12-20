@@ -141,6 +141,7 @@ alden: A knight of the Lamplighters' Order... I accept!
 elder: Then tonight, Thornbury celebrates! To the keepers of the flame!
 ~ finish_quest("main")
 > fade 0.6 1
+Far beneath Emberhold, under the Undercroft, a stair that had been sealed for three hundred years cracked open.
 > credits
 > fade 0 0.6
 > save_prompt
