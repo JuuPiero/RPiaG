@@ -37,6 +37,7 @@ EXTERNAL finish_quest(quest)   // gives the quest's rewards (Quests.json)
 
 INCLUDE Village.ink
 INCLUDE Journey.ink
+INCLUDE Crests.ink
 
 -> END
 

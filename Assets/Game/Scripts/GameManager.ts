@@ -1,7 +1,7 @@
 // The game: title screen, exploration (player, followers, NPCs, chests, shrines, wandering monsters, story
 // triggers), menus and battles. The story itself is data (Story/*.ink, Quests.json, Cast.json, World.json) played by
 // StoryRunner; quests are tracked by QuestBook; menus live in Menus.ts.
-import { Color, GameObject, Input, JsonAsset, Material, MonoBehaviour, QualitySettings, RenderSettings, Terrain, Time, Vector3, destroy, field, instantiate } from '@pia/core';
+import { Color, GameObject, Input, JsonAsset, Material, MonoBehaviour, QualitySettings, RenderSettings, Terrain, Time, TreeInstance, Vector3, destroy, field, instantiate } from '@pia/core';
 import { UIDocument } from 'com.pia.ui-toolkit';
 import { Volume } from 'com.pia.urp';
 import { Atmosphere } from './Atmosphere';
@@ -9,10 +9,11 @@ import { Sfx } from './Audio';
 import { Battle, type BattleResult } from './Battle';
 import { CameraRig } from './CameraRig';
 import { controls } from './Controls';
-import { CHESTS, ENCOUNTERS, ENEMIES, HEROES, ITEMS, REGION_ENCOUNTER, REGION_MUSIC } from './Data';
-import { Chest, EnemySpawn, EventTrigger, Gate, Npc, SavePoint } from './Entities';
+import { CHESTS, CRESTS, ENCOUNTERS, ENEMIES, HEROES, ITEMS, LAIRS, REGION_ENCOUNTER, REGION_MUSIC, encounterTable } from './Data';
+import { BossLair, Chest, CrestShrine, EnemySpawn, EventTrigger, Gate, Npc, SavePoint } from './Entities';
 import { Fx } from './Fx';
 import { Menus } from './Menus';
+import { AutoQuality } from './Perf';
 import { PixelActor } from './PixelActor';
 import { type MapMarker, MapView } from './MapView';
 import { AUTO_SLOT, DIFFICULTY, GameState, type Settings, statsOf } from './State';
@@ -36,6 +37,16 @@ interface FieldMonster {
   wanderTo: Vector3 | null;
   wait: number;
 }
+
+/** A mini-boss waiting in its lair (shown while the player is near). */
+interface LairRt {
+  lair: BossLair;
+  actor: PixelActor | null;
+  /** next aura puff (Time.time) */
+  puff: number;
+}
+
+type InteractKind = 'npc' | 'chest' | 'shrine' | 'crest' | 'lair';
 
 interface NpcRt {
   npc: Npc;
@@ -104,6 +115,8 @@ export class GameManager extends MonoBehaviour {
   /** time of day + weather */
   atmo!: Atmosphere;
   private clockShown = '';
+  private autoQuality = new AutoQuality();
+  private minimapAt = 0;
   private template: GameObject | null = null;
   /** the leader's footsteps: positions and distance walked (followers walk the same line FOLLOW_GAP apart) */
   private trailX: number[] = [];
@@ -115,8 +128,12 @@ export class GameManager extends MonoBehaviour {
   private guide: QuestGuide | null = null;
   private npcs: NpcRt[] = [];
   private battleHidden: NpcRt[] = [];
+  /** every terrain tree while some were lifted out for a battle (restored by afterBattle) */
+  private battleTrees: TreeInstance[] | null = null;
   private chests: Chest[] = [];
   private shrines: SavePoint[] = [];
+  private crestShrines: CrestShrine[] = [];
+  private lairs: LairRt[] = [];
   private triggers: EventTrigger[] = [];
   private gates: { gate: Gate; blocker: Blocker }[] = [];
   private monsters: FieldMonster[] = [];
@@ -130,7 +147,7 @@ export class GameManager extends MonoBehaviour {
   map: MapView | null = null;
   private hintsVer = -1;
   private lastAutoSave = -1e9;
-  private interactTarget: { kind: 'npc' | 'chest' | 'shrine'; obj: NpcRt | Chest | SavePoint } | null = null;
+  private interactTarget: { kind: InteractKind; obj: NpcRt | Chest | SavePoint | CrestShrine | LairRt } | null = null;
 
   awake() {
     GameManager.instance = this;
@@ -160,6 +177,8 @@ export class GameManager extends MonoBehaviour {
     }
     this.chests = GameObject.findObjectsByType(Chest, true);
     this.shrines = GameObject.findObjectsByType(SavePoint, true);
+    this.crestShrines = GameObject.findObjectsByType(CrestShrine, true);
+    this.lairs = GameObject.findObjectsByType(BossLair, true).map((lair) => ({ lair, actor: null, puff: 0 }));
     this.triggers = GameObject.findObjectsByType(EventTrigger, true);
     for (const g of GameObject.findObjectsByType(Gate, true)) {
       const p = g.transform.position;
@@ -199,6 +218,7 @@ export class GameManager extends MonoBehaviour {
     if (pe) pe.enabled = this.settings.tiltShift;
     // the diorama camera never sees farther than ~45 m: the default level's 150 m / 4 cascades cost most of the frame
     const low = this.settings.shadows === 'Low';
+    QualitySettings.shadows = this.settings.shadows === 'Off' ? 'Disable' : 'All';
     QualitySettings.shadowDistance = low ? 35 : 60;
     QualitySettings.shadowCascades = low ? 1 : 2;
     // grass density, render scale (FSR upscaling of the URP camera), post-processing volumes
@@ -454,7 +474,7 @@ export class GameManager extends MonoBehaviour {
 
   /** BattleHost: the weather of the battlefield. */
   weatherNow() {
-    return this.atmo.sky;
+    return { ...this.atmo.sky, id: this.atmo.weather.current, night: this.atmo.night };
   }
 
   /** A night at the inn: fade out, the clock runs to the morning (the weather moves on too), fade in. */
@@ -475,11 +495,17 @@ export class GameManager extends MonoBehaviour {
   }
 
   // ---------------------------------------------------------------- battles
-  async battle(group: string[], opts: { boss?: boolean; noEscape?: boolean; music?: string; intro?: string; noGameOver?: boolean } = {}): Promise<BattleResult> {
+  async battle(group: string[], opts: { boss?: boolean; noEscape?: boolean; music?: string; intro?: string; noGameOver?: boolean; region?: number } = {}): Promise<BattleResult> {
+    // foes grow with the region they are met in (Data.REGION_SCALE)
+    if (opts.region === undefined) {
+      const p = this.player.transform.position;
+      opts = { ...opts, region: Math.max(1, World.region(p.x, p.z)) };
+    }
     const prevMode = this.mode;
     this.setMode('battle');
     this.ui.show('#prompt', false);
     for (const m of this.monsters) if (m.actor) m.actor.gameObject.setActive(false);
+    for (const l of this.lairs) l.actor?.gameObject.setActive(false);
     // villagers standing on the battlefield step out of it for the fight
     const here = this.player.transform.position;
     this.battleHidden = this.npcs.filter((n) => n.actor.gameObject.activeSelf && Math.hypot(n.actor.transform.position.x - here.x, n.actor.transform.position.z - here.z) < 11);
@@ -488,6 +514,7 @@ export class GameManager extends MonoBehaviour {
     Sfx.play('encounter');
     this.rig.shake(0.3);
     const center = this.player.transform.position.clone();
+    this.clearBattleView(center);
     for (;;) {
       const b = new Battle(this, group, opts);
       const result = await b.run(center);
@@ -527,9 +554,32 @@ export class GameManager extends MonoBehaviour {
     this.ui.invalidateHud();
     this.rig.follow(this.player.transform);
     for (const m of this.monsters) if (m.actor) m.actor.gameObject.setActive(true);
+    for (const l of this.lairs) l.actor?.gameObject.setActive(true);
     for (const n of this.battleHidden) n.actor.gameObject.setActive(true);
     this.battleHidden = [];
+    if (this.battleTrees) Terrain.activeTerrain?.terrainData?.setTreeInstances(this.battleTrees, false);
+    this.battleTrees = null;
     this.region = -1;
+  }
+
+  /**
+   * Trees on the battlefield or between the battle camera and the fight (a wedge towards the camera's yaw) are lifted
+   * out of the terrain for the battle, so forest fights stay readable; afterBattle puts every tree back.
+   */
+  private clearBattleView(center: Vector3) {
+    const t = Terrain.activeTerrain, d = t?.terrainData;
+    if (!t || !d) return;
+    const all = d.treeInstances, size = d.size, o = t.transform.position;
+    const yaw = (this.rig.yaw * Math.PI) / 180, dx = Math.sin(yaw), dz = Math.cos(yaw);
+    const keep = all.filter((tr) => {
+      const x = o.x + tr.position.x * size.x - center.x, z = o.z + tr.position.z * size.z - center.z;
+      if (x * x + z * z < 7.5 * 7.5) return false;
+      const along = x * dx + z * dz;
+      return !(along > 0 && along < 20 && Math.abs(x * dz - z * dx) < 6 + along * 0.35);
+    });
+    if (keep.length === all.length) return;
+    this.battleTrees = all;
+    d.setTreeInstances(keep, false);
   }
 
   // ---------------------------------------------------------------- per frame
@@ -566,15 +616,26 @@ export class GameManager extends MonoBehaviour {
     if (this.mode === 'title') this.titleCamera(dt);
     if (this.mode === 'field' || this.mode === 'event') this.state.data.playTime += dt;
     if (this.mode === 'field') {
+      if (this.settings.autoQuality && !this.ui.busy) {
+        const lowered = this.autoQuality.update(this.settings);
+        if (lowered) {
+          this.applySettings();
+          GameState.saveSettings(this.settings);
+          this.ui.toast(`Lowered the <b>${lowered}</b> to keep the game smooth. (Settings ▸ Graphics)`);
+        }
+      }
       if (!this.ui.busy) this.fieldInput(dt);
       this.updateMonsters(dt);
+      this.updateLairs();
     }
     if (this.mode === 'field' || this.mode === 'event') {
       this.updateFollowers(dt);
       this.updateNpcs(dt);
       this.updateRegion();
       this.updateHud();
-      if (this.settings.minimap && this.map) {
+      // the minimap redraws 20 times a second (a 2D canvas redraw every frame cost ~1 ms on weak CPUs)
+      if (this.settings.minimap && this.map && Time.unscaledTime >= this.minimapAt) {
+        this.minimapAt = Time.unscaledTime + 0.05;
         const p = this.player.transform.position;
         this.map.updateMinimap(p.x, p.z, this.mapMarkers(false));
       }
@@ -729,13 +790,25 @@ export class GameManager extends MonoBehaviour {
       const q = sp.transform.position, s = probe(q.x, q.z, 2.3);
       if (s < best) (best = s), (t = { kind: 'shrine', obj: sp });
     }
+    for (const c of this.crestShrines) {
+      const q = c.transform.position, s = probe(q.x, q.z, 2.3);
+      if (s < best) (best = s), (t = { kind: 'crest', obj: c });
+    }
+    for (const l of this.lairs) {
+      if (!l.actor) continue;
+      const q = l.actor.transform.position, s = probe(q.x, q.z, 3.2);
+      if (s < best) (best = s), (t = { kind: 'lair', obj: l });
+    }
     this.interactTarget = t;
     const pr = this.ui.q('#prompt');
     pr.classList.toggle('hidden', !t);
-    if (t) (pr.querySelector('.prompt-text') as HTMLElement).textContent = t.kind === 'npc' ? 'Talk' : t.kind === 'chest' ? 'Open' : 'Shrine: Save / Rest';
+    if (t) {
+      const label = { npc: 'Talk', chest: 'Open', shrine: 'Shrine: Save / Rest', crest: 'Crest shrine', lair: 'Challenge' }[t.kind];
+      (pr.querySelector('.prompt-text') as HTMLElement).textContent = label;
+    }
   }
 
-  private async interact(kind: 'npc' | 'chest' | 'shrine', obj: NpcRt | Chest | SavePoint) {
+  private async interact(kind: InteractKind, obj: NpcRt | Chest | SavePoint | CrestShrine | LairRt) {
     this.ui.show('#prompt', false);
     if (kind === 'npc') {
       const n = obj as NpcRt;
@@ -746,6 +819,10 @@ export class GameManager extends MonoBehaviour {
       await this.story.run(`npc_${n.npc.npcId}`);
     } else if (kind === 'chest') {
       await this.openChest(obj as Chest);
+    } else if (kind === 'crest') {
+      await this.visitCrestShrine(obj as CrestShrine);
+    } else if (kind === 'lair') {
+      await this.challengeLair(obj as LairRt);
     } else {
       const s = obj as SavePoint;
       this.lastShrine = s;
@@ -789,6 +866,69 @@ export class GameManager extends MonoBehaviour {
     await this.story.run('found', id);
     const kind = ITEMS[id]?.kind;
     if (kind !== 'key' && kind !== 'consumable') await this.say('', `*${ITEMS[id].name}*: ${ITEMS[id].desc} (Equip it from Menu ▸ Equipment)`);
+  }
+
+  /** A Lantern Crest shrine: the first visit gives the crest (worn from Menu ▸ Crests). */
+  private async visitCrestShrine(s: CrestShrine) {
+    const c = CRESTS[s.crestId];
+    if (!c) return;
+    const owned = (this.state.data.crests ??= []);
+    if (owned.includes(c.id)) {
+      const who = this.state.party.find((m) => m.crest === c.id);
+      await this.say('', `The ${c.name} glows softly.${who ? ` ${HEROES[who.id].name} wears its light.` : ' Wear it from Menu ▸ Crests.'}`);
+      return;
+    }
+    owned.push(c.id);
+    Sfx.play('levelup');
+    this.fx.burst(s.transform.position.add(new Vector3(0, 1.2, 0)), 'levelup');
+    this.rig.shake(0.2);
+    await this.story.run('crest_found', c.id);
+    this.ui.toast(`Found the <b>${c.name}</b> (${c.job}). Wear it from Menu ▸ Crests (${controls().hint('menu')}).`);
+    this.autoSave(true);
+  }
+
+  /** Shows the mini-bosses of lairs near the player (until they are defeated), with a dark aura. */
+  private updateLairs() {
+    const pp = this.player.transform.position;
+    for (const l of this.lairs) {
+      const id = l.lair.enemyId;
+      const d = ENEMIES[id];
+      const h = l.lair.transform.position;
+      const near = Math.hypot(h.x - pp.x, h.z - pp.z) < 60;
+      const show = near && !!d && this.state.flag(`lair:${id}`) === 0;
+      if (show && !l.actor) {
+        l.actor = this.spawnActor(d.sheet, 'monster', d.size);
+        l.actor.transform.position = new Vector3(h.x, World.groundY(h.x, h.z), h.z);
+        l.actor.facing = 'down';
+        l.actor.setPose('idle');
+      } else if (!show && l.actor) {
+        this.despawn(l.actor);
+        l.actor = null;
+      }
+      if (l.actor && Time.time > l.puff) {
+        l.puff = Time.time + 1.6 + Math.random();
+        this.fx.burst(l.actor.transform.position.add(new Vector3(0, 0.4, 0)), 'dark');
+      }
+    }
+  }
+
+  /** A mini-boss in its lair: confirm, fight (no escape), remember the victory. */
+  private async challengeLair(l: LairRt) {
+    const id = l.lair.enemyId;
+    const d = ENEMIES[id];
+    if (!d || !l.actor) return;
+    this.face(this.player, l.actor);
+    await this.story.run('lair', id);
+    const i = await this.ui.list({ title: d.name, items: [{ label: 'Fight', desc: 'There is no escape once the battle starts.' }, { label: 'Leave' }], x: 640, y: 380, anchor: 'c', width: 320, showDesc: true });
+    if (i !== 0) return;
+    const res = await this.battle([id], { boss: true, noEscape: true, music: 'boss', intro: `${d.name} — the terror of ${LAIRS[id]?.title ?? 'this place'}!` });
+    if (res === 'win') {
+      this.state.setFlag(`lair:${id}`, 1);
+      if (l.actor) this.despawn(l.actor);
+      l.actor = null;
+      this.ui.toast(`<b>${d.name}</b> is defeated! The way is safe again.`);
+      this.autoSave(true);
+    }
   }
 
   /** A monster fell in battle (quest objectives). */
@@ -928,7 +1068,7 @@ export class GameManager extends MonoBehaviour {
       const far = Math.hypot(h.x - pp.x, h.z - pp.z) > 70;
       if (!m.actor) {
         if (off || far || now < m.respawnAt || Math.hypot(h.x - pp.x, h.z - pp.z) < 14) continue;
-        const table = (this.atmo.night && ENCOUNTERS[`${m.spawn.region}_night`]) || ENCOUNTERS[m.spawn.region];
+        const table = encounterTable(m.spawn.region, this.atmo.night, this.atmo.weather.current, Math.random());
         m.group = table[Math.floor(Math.random() * table.length)];
         const d = ENEMIES[m.group[0]];
         m.actor = this.spawnActor(d.sheet, 'monster', d.size);
@@ -1148,16 +1288,22 @@ export class GameManager extends MonoBehaviour {
   /** Where a monster lives (Monster Notes): the regions whose encounter tables list it, day / night. */
   habitats(id: string): string {
     const lairs: Record<string, number> = { alphawolf: 4, warden: 6 };
+    for (const [k, v] of Object.entries(LAIRS)) lairs[k] = v.region;
     if (lairs[id]) return this.story.regionName(lairs[id]);
+    const weathers: string[] = [];
     const out: string[] = [];
     for (const [r, table] of Object.entries(REGION_ENCOUNTER)) {
       const day = ENCOUNTERS[table]?.some((g) => g.includes(id));
       const night = ENCOUNTERS[`${table}_night`]?.some((g) => g.includes(id));
+      for (const [key, groups] of Object.entries(ENCOUNTERS)) {
+        const [r0, w] = key.split('_');
+        if (r0 === table && w && w !== 'night' && groups.some((g) => g.includes(id)) && !weathers.includes(`${this.story.regionName(Number(r))} (${w})`)) weathers.push(`${this.story.regionName(Number(r))} (${w})`);
+      }
       if (!day && !night) continue;
       const name = this.story.regionName(Number(r));
       if (!out.some((s) => s.startsWith(name))) out.push(day && night ? name : day ? name : `${name} (night)`);
     }
-    return out.join(', ');
+    return [...out, ...weathers.filter((w) => !out.includes(w.split(' (')[0]))].join(', ');
   }
 
   /** The quest the guide follows: the one picked in Menu ▸ Quests, else the main quest, else any open one. */

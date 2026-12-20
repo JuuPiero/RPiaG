@@ -1132,6 +1132,30 @@ trigger('meet_kael', 196, 160, 9);
 trigger('forest_clearing', CLEAR[0], CLEAR[1] + 8, 10);
 trigger('ruins_gate', GATE[0], GATE[1] + 3, 6);
 trigger('sanctum', ARENA[0], ARENA[1] + 10, 9);
+// Lantern Crests: a standing stone with a brazier beside it where each crest waits (Data.CRESTS, GameManager.visitCrestShrine)
+const CREST_STONES = [
+  ['bulwark', 121.5, 256.5, 20],
+  ['frost', 69.5, 216.5, -10],
+  ['dawn', 298.5, 240.5, 35],
+  ['gale', 176.5, 69.5, 0],
+  ['shade', 137.5, 75.5, -25],
+  ['ember', 287.5, 118.5, 15],
+];
+for (const [crestId, x, z, yaw] of CREST_STONES) {
+  place(G.Shrines, `Crest Stone ${crestId}`, 'Pillar Short', x, z, yaw, 0.85, { block: ['c', 0.6], comps: [{ type: 'CrestShrine', enabled: true, data: { crestId } }] });
+  circles.push([x, z, 3.5]); // a small glade around the stone (trees keep away)
+  const a = (yaw * Math.PI) / 180;
+  place(G.Shrines, `Crest Brazier ${crestId}`, 'Brazier', x + Math.cos(a) * 1.4, z - Math.sin(a) * 1.4, 0, 0.7, { block: ['c', 0.35] });
+}
+// mini-boss lairs (Data.LAIRS): the foe stands here until defeated
+const lair = (enemyId, x, z) => {
+  obj(`Lair ${enemyId}`, [tr(W(x, z)), { type: 'BossLair', enabled: true, data: { enemyId } }], { parent: G.Spawns.id });
+  circles.push([x, z, 8]); // the arena: no trees where the fight is framed
+};
+lair('silvergill', 290.5, 216.5);
+lair('galecrest', 223.5, 73.5);
+lair('weaver', 47.5, 170.5);
+lair('hollowhelm', 271.5, 77.5);
 // the seal: a glowing barrier at the gate
 {
   const seal = obj('Lantern Seal', [tr(W(GATE[0], GATE[1], 0.2), [0, 42, 0]), { type: 'Gate', enabled: true, data: { flag: 'seal_broken', radius: 3.6 } }], { parent: G.Ruins.id });

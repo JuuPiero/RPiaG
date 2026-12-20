@@ -26,6 +26,16 @@ export class EnemySpawn extends MonoBehaviour {
   region = 'meadow';
 }
 
+/** A Lantern Crest shrine: finding it gives the party the crest (Data.CRESTS) to wear as a secondary job. */
+export class CrestShrine extends MonoBehaviour {
+  crestId = '';
+}
+
+/** The lair of a mini-boss (Data.LAIRS / ENEMIES): it waits here until defeated (flag `lair:<enemyId>`). */
+export class BossLair extends MonoBehaviour {
+  enemyId = '';
+}
+
 /** A story event that runs when the player walks within `radius`. */
 export class EventTrigger extends MonoBehaviour {
   eventId = '';

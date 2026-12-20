@@ -75,7 +75,23 @@ Tham khảo: Octopath Traveler (HD-2D, Break / Boost), Dragon Quest (làng, quá
   - Đánh trúng điểm yếu trừ 1 khiên. Hết khiên thì **Break**: bỏ lượt và nhận ×2 sát thương tới hết lượt sau.
   - Điểm yếu chưa biết hiện "?" và được ghi nhớ sau khi lộ ra.
 - **BP** (Lantern Spirit): mỗi lượt +1, tối đa 5. Boost 1–3 BP để đánh thêm đòn hoặc tăng sức mạnh kỹ năng.
-- Kỹ năng theo nhân vật, trạng thái (độc, ATK / DEF ↑↓), vật phẩm, Guard, Flee (không chạy được khỏi trùm).
+- Kỹ năng theo nhân vật, vật phẩm, Guard, Flee (không chạy được khỏi trùm).
+- Luật trận nằm trong `BattleCore.ts` (không import engine: `Tools~/battle-sim.mjs` chạy nó trong Node), `Battle.ts`
+  chỉ là phần hiển thị.
+- **Trạng thái**: độc, ATK / DEF ↑↓, Sleep (mất lượt, tỉnh khi bị đánh), Blind (đòn vật lý hay trượt), Silence (không
+  dùng kỹ năng), Burn (mất máu; mưa / giông rút còn 1 lượt), Frost (chậm lượt; giông kéo dài thêm 2 lượt), Stun, Webbed. Trùm miễn Sleep / Stun /
+  Webbed.
+- **Chiêu gồng**: một số quái báo trước chiêu lớn ("... is gathering ..."), chiêu ra ở lượt sau của nó; Break nó trong
+  lượt đó thì chiêu bị hủy.
+- **Lantern Crests** (`CRESTS` trong Data.ts): tìm ở cột đá (`CrestShrine`), gắn trong Menu. Crest cho loại vũ khí
+  thứ hai, 4 kỹ năng mở theo JP, 1 bị động, chỉ số cộng. JP sau trận = tổng `jp` của quái (mặc định EXP / 3).
+- **Bị động** (`PASSIVES`): ô mở ở cấp 1 / 8 / 15 / 22; bị động của crest đang gắn được tính thêm.
+- **Lantern Link** (`LINKS`): thanh chung lên mỗi lần Break; đầy thì một nhân vật gọi đòn đôi với một
+  đồng đội còn đứng (6 cặp), camera quay riêng cho cặp đó.
+- **Hang ổ mini-boss** (`LAIRS`, component `BossLair`): quái đứng sẵn ở chỗ của nó (hiện khi người chơi trong 60 m),
+  bấm "Challenge" → lời thoại ink `lair` → đánh. Hạ rồi thì không xuất hiện lại.
+- Trận trong rừng: cây đứng trên chiến trường hoặc chắn giữa camera và trận được tạm nhấc khỏi terrain
+  (`clearBattleView`), trả lại khi trận xong.
 - **Thời tiết** nhân sát thương theo loại cho cả trận (Weather.json `damage`), báo ở đầu trận.
 - Trùm Morcant có 2 phase: đổi điểm yếu, gọi tro, Ember Rain.
 - **Tốc độ ×2** = `Time.timeScale` trong trận (hit-stop trả về đúng tốc độ trận). **Auto-battle**: hồi sinh trước,

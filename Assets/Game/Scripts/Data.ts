@@ -21,6 +21,8 @@ export interface HeroDef {
   growth: Stats;
   /** skill id → level it is learned at */
   skills: [string, number][];
+  /** passive id → level it is learned at (Data.PASSIVES; more come from mastered crests) */
+  passives: [string, number][];
   startEquip: { weapon: string; armor: string; accessory: string };
   bio: string;
 }
@@ -31,6 +33,7 @@ export const HEROES: Record<string, HeroDef> = {
     base: { hp: 120, sp: 22, atk: 15, def: 12, mag: 6, spd: 10 },
     growth: { hp: 15, sp: 2, atk: 3, def: 2, mag: 1, spd: 1 },
     skills: [['flameslash', 1], ['guardall', 3], ['crossslash', 5], ['dawnblade', 10]],
+    passives: [['vigor', 4], ['endure', 12]],
     startEquip: { weapon: 'woodsword', armor: 'cloth', accessory: '' },
     bio: 'Foster son of the village elder and night-keeper of Thornbury\'s lamps. Dreams of being knighted. Hot-headed, good-hearted.',
   },
@@ -39,6 +42,7 @@ export const HEROES: Record<string, HeroDef> = {
     base: { hp: 92, sp: 40, atk: 9, def: 9, mag: 14, spd: 11 },
     growth: { hp: 11, sp: 5, atk: 1.5, def: 1.5, mag: 3, spd: 1 },
     skills: [['heal', 1], ['breeze', 1], ['cleanse', 3], ['revive', 6], ['healall', 8]],
+    passives: [['meditate', 4], ['statusward', 11]],
     startEquip: { weapon: 'oakstaff', armor: 'cloth', accessory: '' },
     bio: 'Alden\'s childhood friend, a young acolyte of the village chapel. Gentle, but never one to back down.',
   },
@@ -47,6 +51,7 @@ export const HEROES: Record<string, HeroDef> = {
     base: { hp: 104, sp: 26, atk: 14, def: 10, mag: 8, spd: 15 },
     growth: { hp: 12, sp: 3, atk: 2.8, def: 1.8, mag: 1.2, spd: 1.6 },
     skills: [['poisonarrow', 1], ['arrowrain', 1], ['aim', 4], ['windshot', 7]],
+    passives: [['firststrike', 4], ['shieldbreaker', 11]],
     startEquip: { weapon: 'shortbow', armor: 'leather', accessory: '' },
     bio: 'A hunter from the northern mountains who tracked the thornwolf pack all the way down to the Windmere Hills.',
   },
@@ -55,6 +60,7 @@ export const HEROES: Record<string, HeroDef> = {
     base: { hp: 86, sp: 50, atk: 7, def: 8, mag: 19, spd: 12 },
     growth: { hp: 10, sp: 6, atk: 1, def: 1.4, mag: 3.4, spd: 1.2 },
     skills: [['fireball', 1], ['icicle', 1], ['lightray', 1], ['blizzard', 6], ['lanternglow', 9]],
+    passives: [['focus', 4], ['elementalist', 11]],
     startEquip: { weapon: 'primer', armor: 'silkrobe', accessory: '' },
     bio: 'The last apprentice of the Order of Lamplighters. She knows how to break the seal on the ruined castle.',
   },
@@ -77,13 +83,46 @@ export interface SkillDef {
   cure?: boolean;
   status?: { id: StatusId; chance: number; turns: number };
   buff?: { id: StatusId; turns: number };
+  /** more buffs on the same targets */
+  buffs?: { id: StatusId; turns: number }[];
+  /** cures every ailment (Data.AILMENTS), not only poison */
+  cureAll?: boolean;
   /** extra shields removed per hit whatever the weakness */
   pierce?: number;
+  /** takes one of the target's spoils (or a little gold) */
+  steal?: boolean;
+  /** every hero hit loses this many BP */
+  drainBp?: number;
+  /** heals the user by this share of the damage dealt */
+  lifesteal?: number;
   desc: string;
   fx: 'slash' | 'fire' | 'ice' | 'light' | 'wind' | 'heal' | 'arrow' | 'buff' | 'dark' | 'poison';
 }
-export type StatusId = 'poison' | 'atkUp' | 'defUp' | 'atkDown' | 'defDown';
-export const STATUS_NAMES: Record<StatusId, string> = { poison: 'Poison', atkUp: 'ATK ↑', defUp: 'DEF ↑', atkDown: 'ATK ↓', defDown: 'DEF ↓' };
+export type StatusId =
+  | 'poison' | 'atkUp' | 'defUp' | 'atkDown' | 'defDown'
+  | 'sleep' | 'blind' | 'silence' | 'burn' | 'frost' | 'stun' | 'webbed'
+  | 'taunt' | 'regen' | 'haste';
+export const STATUS_NAMES: Record<StatusId, string> = {
+  poison: 'Poison', atkUp: 'ATK ↑', defUp: 'DEF ↑', atkDown: 'ATK ↓', defDown: 'DEF ↓',
+  sleep: 'Sleep', blind: 'Blind', silence: 'Silence', burn: 'Burn', frost: 'Frost', stun: 'Stun', webbed: 'Webbed',
+  taunt: 'Taunt', regen: 'Regen', haste: 'Haste',
+};
+/** short labels for the battle HUD / enemy tags */
+export const STATUS_ICONS: Record<StatusId, string> = {
+  poison: '☠', atkUp: '⚔↑', defUp: '⛨↑', atkDown: '⚔↓', defDown: '⛨↓',
+  sleep: 'Zz', blind: '◌', silence: '✕', burn: '♨', frost: '❄', stun: '✱', webbed: '#',
+  taunt: '!', regen: '✚', haste: '»',
+};
+/** what Cleanse-all / Remedy cure (bad statuses); poison and burn hurt every turn, sleep breaks when hit */
+export const AILMENTS: StatusId[] = ['poison', 'atkDown', 'defDown', 'sleep', 'blind', 'silence', 'burn', 'frost', 'stun', 'webbed'];
+/** statuses bosses and mini-bosses shrug off */
+export const BOSS_IMMUNE: StatusId[] = ['sleep', 'stun', 'webbed'];
+export const STATUS_DESC: Record<StatusId, string> = {
+  poison: 'Loses 7% HP each turn.', atkUp: 'Deals 30% more damage.', defUp: 'Takes 35% less damage.', atkDown: 'Deals 25% less damage.', defDown: 'Takes 30% more damage.',
+  sleep: 'Skips turns until hit or it wears off.', blind: 'Physical attacks miss half the time.', silence: 'Cannot use skills.',
+  burn: 'Loses 6% HP each turn; rain puts it out.', frost: 'Speed −40%; storms make it last longer.', stun: 'Loses the next turn.', webbed: 'Caught in a web: cannot act.',
+  taunt: 'Foes aim their single attacks at this hero.', regen: 'Restores 6% HP each turn.', haste: 'Speed +40%.',
+};
 
 export const SKILLS: Record<string, SkillDef> = {
   flameslash: { id: 'flameslash', name: 'Flame Slash', sp: 6, target: 'enemy', type: 'fire', stat: 'phys', power: 1.5, desc: 'A sword stroke wreathed in fire (Fire).', fx: 'fire' },
@@ -104,6 +143,31 @@ export const SKILLS: Record<string, SkillDef> = {
   lightray: { id: 'lightray', name: 'Lightray', sp: 9, target: 'enemy', type: 'light', stat: 'mag', power: 1.9, desc: 'A ray from the Sacred Lantern (Light).', fx: 'light' },
   blizzard: { id: 'blizzard', name: 'Blizzard', sp: 13, target: 'allEnemies', type: 'ice', stat: 'mag', power: 1.05, desc: 'Snow and wind lash every foe (Ice).', fx: 'ice' },
   lanternglow: { id: 'lanternglow', name: 'Lantern Glory', sp: 16, target: 'allEnemies', type: 'light', stat: 'mag', power: 1.25, desc: 'The Sacred Lantern\'s light sears all darkness (Light).', fx: 'light' },
+  // ---- crest skills (Data.CRESTS)
+  shieldbash: { id: 'shieldbash', name: 'Shield Bash', sp: 6, target: 'enemy', type: 'sword', stat: 'phys', power: 1.2, status: { id: 'stun', chance: 0.3, turns: 1 }, desc: 'A crushing bash that may stun (Sword).', fx: 'slash' },
+  provoke: { id: 'provoke', name: 'Provoke', sp: 4, target: 'self', buff: { id: 'taunt', turns: 3 }, buffs: [{ id: 'defUp', turns: 3 }], desc: 'Draws every foe\'s single attacks for 3 turns and raises defense.', fx: 'buff' },
+  ironwill: { id: 'ironwill', name: 'Iron Will', sp: 8, target: 'self', buff: { id: 'atkUp', turns: 3 }, buffs: [{ id: 'defUp', turns: 3 }], desc: 'Raises your attack and defense for 3 turns.', fx: 'buff' },
+  bastion: { id: 'bastion', name: 'Bastion Strike', sp: 16, target: 'enemy', type: 'sword', stat: 'phys', power: 2.4, pierce: 1, desc: 'A guardian\'s mighty blow; breaks 1 extra shield (Sword).', fx: 'slash' },
+  quickshot: { id: 'quickshot', name: 'Quickshot', sp: 5, target: 'enemy', type: 'bow', stat: 'phys', power: 0.7, hits: 2, desc: 'Two arrows in a heartbeat (Bow).', fx: 'arrow' },
+  blindingdust: { id: 'blindingdust', name: 'Blinding Dust', sp: 7, target: 'allEnemies', status: { id: 'blind', chance: 0.65, turns: 3 }, desc: 'Gritty wind that may blind every foe.', fx: 'wind' },
+  tailwind: { id: 'tailwind', name: 'Tailwind', sp: 10, target: 'allAllies', buff: { id: 'haste', turns: 3 }, desc: 'The party moves 40% faster for 3 turns.', fx: 'wind' },
+  tempest: { id: 'tempest', name: 'Tempest', sp: 15, target: 'allEnemies', type: 'wind', stat: 'phys', power: 1.1, desc: 'A storm of arrows and wind on every foe (Wind).', fx: 'wind' },
+  kindle: { id: 'kindle', name: 'Kindle', sp: 6, target: 'enemy', type: 'fire', stat: 'mag', power: 1.3, status: { id: 'burn', chance: 0.5, turns: 3 }, desc: 'Sets a foe alight; may burn (Fire).', fx: 'fire' },
+  smolder: { id: 'smolder', name: 'Smolder', sp: 11, target: 'allEnemies', type: 'fire', stat: 'mag', power: 0.85, status: { id: 'burn', chance: 0.35, turns: 3 }, desc: 'Embers rain on every foe; may burn (Fire).', fx: 'fire' },
+  flare: { id: 'flare', name: 'Flare', sp: 14, target: 'enemy', type: 'fire', stat: 'mag', power: 2.4, desc: 'A searing burst of white flame (Fire).', fx: 'fire' },
+  inferno: { id: 'inferno', name: 'Inferno', sp: 22, target: 'allEnemies', type: 'fire', stat: 'mag', power: 1.5, desc: 'The battlefield becomes a furnace (Fire).', fx: 'fire' },
+  frostbite: { id: 'frostbite', name: 'Frostbite', sp: 6, target: 'enemy', type: 'ice', stat: 'mag', power: 1.3, status: { id: 'frost', chance: 0.5, turns: 3 }, desc: 'Biting cold that may slow a foe (Ice).', fx: 'ice' },
+  hail: { id: 'hail', name: 'Hailstorm', sp: 11, target: 'randomEnemies', type: 'ice', stat: 'mag', power: 0.7, hits: 4, desc: 'Four hailstones at random foes (Ice).', fx: 'ice' },
+  glacierveil: { id: 'glacierveil', name: 'Glacier Veil', sp: 12, target: 'allAllies', buff: { id: 'defUp', turns: 3 }, desc: 'A veil of ice raises the party\'s defense for 3 turns.', fx: 'ice' },
+  whiteout: { id: 'whiteout', name: 'Whiteout', sp: 22, target: 'allEnemies', type: 'ice', stat: 'mag', power: 1.4, status: { id: 'frost', chance: 0.4, turns: 3 }, desc: 'A howling blizzard; may slow every foe (Ice).', fx: 'ice' },
+  purify: { id: 'purify', name: 'Purify', sp: 8, target: 'allAllies', cureAll: true, heal: 0.5, desc: 'Cures every ailment of the party and restores a little HP.', fx: 'heal' },
+  sanctuary: { id: 'sanctuary', name: 'Sanctuary', sp: 12, target: 'allAllies', buff: { id: 'regen', turns: 4 }, desc: 'The party regains HP every turn for 4 turns.', fx: 'heal' },
+  radiance: { id: 'radiance', name: 'Radiance', sp: 16, target: 'allEnemies', type: 'light', stat: 'mag', power: 1.3, status: { id: 'blind', chance: 0.3, turns: 2 }, desc: 'Blinding holy light on every foe (Light).', fx: 'light' },
+  dawnchorus: { id: 'dawnchorus', name: 'Dawn Chorus', sp: 26, target: 'allAllies', revive: 0.3, heal: 1.0, desc: 'Raises every fallen ally (30% HP) and heals the party.', fx: 'light' },
+  steal: { id: 'steal', name: 'Pilfer', sp: 3, target: 'enemy', type: 'sword', stat: 'phys', power: 0.8, steal: true, desc: 'A quick cut that steals an item or some gold (Sword).', fx: 'slash' },
+  sleepdart: { id: 'sleepdart', name: 'Sleep Dart', sp: 6, target: 'enemy', type: 'sword', stat: 'phys', power: 0.5, status: { id: 'sleep', chance: 0.65, turns: 3 }, desc: 'A drugged dart; likely to put a foe to sleep (Sword).', fx: 'poison' },
+  silencestrike: { id: 'silencestrike', name: 'Hush Strike', sp: 8, target: 'enemy', type: 'sword', stat: 'phys', power: 1.1, status: { id: 'silence', chance: 0.6, turns: 3 }, desc: 'A strike to the throat; may silence (Sword).', fx: 'slash' },
+  shadowrend: { id: 'shadowrend', name: 'Shadowrend', sp: 18, target: 'enemy', type: 'sword', stat: 'phys', power: 1.4, hits: 2, pierce: 1, desc: 'Two cuts from the shadows; breaks 1 extra shield each (Sword).', fx: 'dark' },
   // enemy skills
   spore: { id: 'spore', name: 'Toxic Spores', sp: 0, target: 'enemy', stat: 'mag', power: 0.7, status: { id: 'poison', chance: 0.5, turns: 3 }, desc: '', fx: 'poison' },
   bite: { id: 'bite', name: 'Maul', sp: 0, target: 'enemy', stat: 'phys', power: 1.35, desc: '', fx: 'slash' },
@@ -114,7 +178,112 @@ export const SKILLS: Record<string, SkillDef> = {
   ashstorm: { id: 'ashstorm', name: 'Ashstorm', sp: 0, target: 'allEnemies', stat: 'mag', power: 0.9, status: { id: 'atkDown', chance: 0.4, turns: 2 }, desc: '', fx: 'dark' },
   ashblade: { id: 'ashblade', name: 'Ashen Blade', sp: 0, target: 'enemy', stat: 'phys', power: 1.6, desc: '', fx: 'dark' },
   cinder: { id: 'cinder', name: 'Ember Rain', sp: 0, target: 'allEnemies', stat: 'mag', power: 1.1, desc: '', fx: 'fire' },
+  slam: { id: 'slam', name: 'Slam', sp: 0, target: 'enemy', stat: 'phys', power: 1.1, status: { id: 'stun', chance: 0.25, turns: 1 }, desc: '', fx: 'slash' },
+  dive: { id: 'dive', name: 'Diving Talons', sp: 0, target: 'enemy', stat: 'phys', power: 1.3, desc: '', fx: 'wind' },
+  spark: { id: 'spark', name: 'Static Spark', sp: 0, target: 'enemy', stat: 'mag', power: 1.2, status: { id: 'stun', chance: 0.2, turns: 1 }, desc: '', fx: 'light' },
+  pinch: { id: 'pinch', name: 'Iron Pincer', sp: 0, target: 'enemy', stat: 'phys', power: 1.4, status: { id: 'defDown', chance: 0.3, turns: 2 }, desc: '', fx: 'slash' },
+  lullaby: { id: 'lullaby', name: 'Croaking Lullaby', sp: 0, target: 'allEnemies', status: { id: 'sleep', chance: 0.35, turns: 2 }, desc: '', fx: 'poison' },
+  venomfang: { id: 'venomfang', name: 'Venom Fang', sp: 0, target: 'enemy', stat: 'phys', power: 1.0, status: { id: 'poison', chance: 0.6, turns: 3 }, desc: '', fx: 'poison' },
+  thornlash: { id: 'thornlash', name: 'Thorn Lash', sp: 0, target: 'allEnemies', stat: 'phys', power: 0.7, desc: '', fx: 'slash' },
+  hex: { id: 'hex', name: 'Hushing Hex', sp: 0, target: 'enemy', stat: 'mag', power: 0.6, status: { id: 'silence', chance: 0.5, turns: 3 }, desc: '', fx: 'dark' },
+  chillspore: { id: 'chillspore', name: 'Chill Spores', sp: 0, target: 'enemy', stat: 'mag', power: 0.8, status: { id: 'frost', chance: 0.5, turns: 3 }, desc: '', fx: 'ice' },
+  chill: { id: 'chill', name: 'Rime Touch', sp: 0, target: 'enemy', stat: 'mag', power: 1.1, status: { id: 'frost', chance: 0.35, turns: 3 }, desc: '', fx: 'ice' },
+  flamebreath: { id: 'flamebreath', name: 'Flame Breath', sp: 0, target: 'enemy', stat: 'mag', power: 1.1, status: { id: 'burn', chance: 0.4, turns: 3 }, desc: '', fx: 'fire' },
+  shieldwall: { id: 'shieldwall', name: 'Shield Wall', sp: 0, target: 'self', buff: { id: 'defUp', turns: 3 }, desc: '', fx: 'buff' },
+  blinddust: { id: 'blinddust', name: 'Wing Dust', sp: 0, target: 'enemy', stat: 'mag', power: 0.5, status: { id: 'blind', chance: 0.5, turns: 3 }, desc: '', fx: 'wind' },
+  whirlpool: { id: 'whirlpool', name: 'Whirlpool', sp: 0, target: 'allEnemies', stat: 'mag', power: 0.8, status: { id: 'frost', chance: 0.2, turns: 2 }, desc: '', fx: 'ice' },
+  featherstorm: { id: 'featherstorm', name: 'Feather Storm', sp: 0, target: 'allEnemies', stat: 'mag', power: 0.6, drainBp: 1, desc: '', fx: 'wind' },
+  webshot: { id: 'webshot', name: 'Silk Snare', sp: 0, target: 'enemy', stat: 'phys', power: 0.5, status: { id: 'webbed', chance: 0.8, turns: 2 }, desc: '', fx: 'poison' },
+  // charged moves: announced one turn ahead (EnemyDef.charge); a Break before they land cancels them
+  landslide: { id: 'landslide', name: 'Landslide', sp: 0, target: 'allEnemies', stat: 'phys', power: 1.7, desc: '', fx: 'slash' },
+  cleave: { id: 'cleave', name: 'Ashen Cleave', sp: 0, target: 'enemy', stat: 'phys', power: 2.6, desc: '', fx: 'dark' },
+  tidalcrash: { id: 'tidalcrash', name: 'Tidal Crash', sp: 0, target: 'allEnemies', stat: 'mag', power: 1.6, desc: '', fx: 'ice' },
+  skyfall: { id: 'skyfall', name: 'Skyfall Dive', sp: 0, target: 'enemy', stat: 'phys', power: 2.4, status: { id: 'stun', chance: 0.6, turns: 1 }, desc: '', fx: 'wind' },
+  venomburst: { id: 'venomburst', name: 'Venom Burst', sp: 0, target: 'allEnemies', stat: 'mag', power: 1.3, status: { id: 'poison', chance: 0.6, turns: 4 }, desc: '', fx: 'poison' },
+  eclipse: { id: 'eclipse', name: 'Eclipse Blade', sp: 0, target: 'allEnemies', stat: 'phys', power: 1.6, desc: '', fx: 'dark' },
+  ashnova: { id: 'ashnova', name: 'Ash Nova', sp: 0, target: 'allEnemies', stat: 'mag', power: 1.9, desc: '', fx: 'fire' },
 };
+
+// ---------------------------------------------------------------- passives
+export interface PassiveDef { id: string; name: string; desc: string }
+export const PASSIVES: Record<string, PassiveDef> = {
+  vigor: { id: 'vigor', name: 'Vigor', desc: '+10% max HP.' },
+  focus: { id: 'focus', name: 'Deep Focus', desc: '+15% max SP.' },
+  endure: { id: 'endure', name: 'Last Stand', desc: 'Once per battle, survive a fatal blow with 1 HP.' },
+  meditate: { id: 'meditate', name: 'Meditation', desc: 'Restores 4% SP at the start of each turn.' },
+  statusward: { id: 'statusward', name: 'Steadfast', desc: 'Halves the chance of being afflicted by ailments.' },
+  firststrike: { id: 'firststrike', name: 'First Strike', desc: 'Acts first in the opening round.' },
+  shieldbreaker: { id: 'shieldbreaker', name: 'Shieldbreaker', desc: 'Weakness hits have a 25% chance to break an extra shield.' },
+  elementalist: { id: 'elementalist', name: 'Elementalist', desc: '+15% Fire, Ice, Light and Wind damage.' },
+  counter: { id: 'counter', name: 'Counter', desc: '30% chance to strike back when hit by a physical attack.' },
+  evasion: { id: 'evasion', name: 'Fleetfoot', desc: '15% chance to dodge physical attacks.' },
+  weakhunter: { id: 'weakhunter', name: 'Weakness Hunter', desc: '+20% damage when striking a weakness.' },
+  bpsaver: { id: 'bpsaver', name: 'BP Saver', desc: '30% chance that a Boost costs no BP.' },
+  regen: { id: 'regen', name: 'Lantern Warmth', desc: 'Restores 4% HP at the start of each turn.' },
+  nightowl: { id: 'nightowl', name: 'Night Owl', desc: '+20% damage after dark.' },
+};
+/** passive slots by level: 1 at level 1, then 8, 15 and 22 */
+export const passiveSlots = (level: number) => 1 + (level >= 8 ? 1 : 0) + (level >= 15 ? 1 : 0) + (level >= 22 ? 1 : 0);
+
+// ---------------------------------------------------------------- Lantern Crests (secondary jobs)
+export interface CrestDef {
+  id: string;
+  name: string;
+  /** the job it teaches */
+  job: string;
+  /** a second weapon type for Attack */
+  weapon: DamageType;
+  /** [skill id, total JP needed] (the first one is learned at once) */
+  skills: [string, number][];
+  /** learned when the crest is mastered (all of its JP) */
+  passive: string;
+  masterJp: number;
+  /** stat bonus while equipped */
+  bonus: Partial<Stats>;
+  /** UI colour (hex) */
+  color: string;
+  desc: string;
+}
+const CREST_JP: number[] = [0, 40, 110, 220];
+const crest = (o: Omit<CrestDef, 'skills' | 'masterJp'> & { skills: string[] }): CrestDef => ({ ...o, skills: o.skills.map((s, i) => [s, CREST_JP[i]]), masterJp: 350 });
+export const CRESTS: Record<string, CrestDef> = {
+  bulwark: crest({ id: 'bulwark', name: 'Crest of the Bulwark', job: 'Guardian', weapon: 'sword', skills: ['shieldbash', 'provoke', 'ironwill', 'bastion'], passive: 'counter', bonus: { hp: 30, def: 4 }, color: '#d8b060', desc: 'The oath of the castle guard: stand in front, strike back.' }),
+  frost: crest({ id: 'frost', name: 'Crest of the Frost', job: 'Rimeweaver', weapon: 'staff', skills: ['frostbite', 'hail', 'glacierveil', 'whiteout'], passive: 'bpsaver', bonus: { mag: 4, sp: 10 }, color: '#8ad0ff', desc: 'Winter\'s patience: slow the foe, shield the friend.' }),
+  gale: crest({ id: 'gale', name: 'Crest of the Gale', job: 'Windrunner', weapon: 'bow', skills: ['quickshot', 'blindingdust', 'tailwind', 'tempest'], passive: 'evasion', bonus: { spd: 4, atk: 2 }, color: '#9ae0a0', desc: 'Run with the hill wind and never be where the blow lands.' }),
+  shade: crest({ id: 'shade', name: 'Crest of the Shade', job: 'Nightblade', weapon: 'sword', skills: ['steal', 'sleepdart', 'silencestrike', 'shadowrend'], passive: 'nightowl', bonus: { spd: 3, atk: 3 }, color: '#a890d8', desc: 'The lamplighters\' night watch: quiet hands, quick knives.' }),
+  ember: crest({ id: 'ember', name: 'Crest of the Ember', job: 'Pyromancer', weapon: 'book', skills: ['kindle', 'smolder', 'flare', 'inferno'], passive: 'weakhunter', bonus: { mag: 5 }, color: '#ff9a50', desc: 'The first flame of the Lamplighters, kept in the castle forge.' }),
+  dawn: crest({ id: 'dawn', name: 'Crest of the Dawn', job: 'Lightbearer', weapon: 'book', skills: ['purify', 'sanctuary', 'radiance', 'dawnchorus'], passive: 'regen', bonus: { mag: 3, def: 2, sp: 8 }, color: '#fff0a0', desc: 'Morning after the longest night: mend, cleanse, rise.' }),
+};
+
+// ---------------------------------------------------------------- Lantern Link (duo attacks)
+export interface LinkDef {
+  id: string;
+  name: string;
+  /** the two heroes (either may start it) */
+  pair: [string, string];
+  target: 'enemy' | 'allEnemies';
+  type: DamageType;
+  /** power on the sum of both heroes' ATK (phys) / MAG (mag) / their best of each (mixed) */
+  stat: 'phys' | 'mag' | 'mixed';
+  power: number;
+  pierce: number;
+  /** party heal (share of each max HP) after the hit */
+  healParty?: number;
+  cureParty?: boolean;
+  buffParty?: { id: StatusId; turns: number };
+  status?: { id: StatusId; chance: number; turns: number };
+  desc: string;
+  fx: SkillDef['fx'];
+}
+export const LINKS: LinkDef[] = [
+  { id: 'sanctified', name: 'Sanctified Blade', pair: ['alden', 'mira'], target: 'enemy', type: 'light', stat: 'mixed', power: 2.0, pierce: 2, healParty: 0.2, desc: 'Mira blesses Alden\'s blade: a holy cut (Light) that heals the party.', fx: 'light' },
+  { id: 'falcon', name: 'Falcon Charge', pair: ['alden', 'kael'], target: 'allEnemies', type: 'sword', stat: 'phys', power: 1.15, pierce: 1, desc: 'Kael\'s arrows open the way for Alden\'s charge through every foe (Sword).', fx: 'slash' },
+  { id: 'lanterninferno', name: 'Lantern Inferno', pair: ['alden', 'vivienne'], target: 'allEnemies', type: 'fire', stat: 'mixed', power: 1.2, pierce: 1, status: { id: 'burn', chance: 0.5, turns: 3 }, desc: 'Vivienne sets Alden\'s sweep alight: fire on every foe.', fx: 'fire' },
+  { id: 'galemercy', name: 'Gale of Mercy', pair: ['mira', 'kael'], target: 'allEnemies', type: 'wind', stat: 'mixed', power: 0.95, pierce: 1, healParty: 0.3, cureParty: true, desc: 'A healing wind for friends, a cutting one for foes (Wind).', fx: 'wind' },
+  { id: 'starlit', name: 'Starlit Requiem', pair: ['mira', 'vivienne'], target: 'allEnemies', type: 'light', stat: 'mag', power: 1.1, pierce: 1, buffParty: { id: 'defUp', turns: 3 }, desc: 'Two voices, one hymn of starlight (Light); raises the party\'s defense.', fx: 'light' },
+  { id: 'frostfire', name: 'Frostfire Volley', pair: ['kael', 'vivienne'], target: 'enemy', type: 'ice', stat: 'mixed', power: 2.3, pierce: 2, status: { id: 'frost', chance: 0.7, turns: 3 }, desc: 'Vivienne frosts Kael\'s arrowheads: one piercing shot (Ice).', fx: 'ice' },
+];
+export const linkOf = (a: string, b: string) => LINKS.find((l) => (l.pair[0] === a && l.pair[1] === b) || (l.pair[0] === b && l.pair[1] === a)) ?? null;
 
 export type ItemKind = 'consumable' | 'weapon' | 'armor' | 'accessory' | 'key';
 export interface ItemDef {
@@ -128,6 +297,8 @@ export interface ItemDef {
   sp?: number;
   revive?: number;
   cure?: boolean;
+  /** cures every ailment (Data.AILMENTS) */
+  cureAll?: boolean;
   all?: boolean;
   escape?: boolean;
   /** equipment */
@@ -142,11 +313,13 @@ export const ITEMS: Record<string, ItemDef> = {
   dew: I({ id: 'dew', name: 'Holy Water', kind: 'consumable', price: 55, sp: 30, desc: 'Restores 30 SP to one ally.' }),
   phoenix: I({ id: 'phoenix', name: 'Phoenix Plume', kind: 'consumable', price: 140, revive: 0.5, desc: 'Revives one ally with 50% HP.' }),
   antidote: I({ id: 'antidote', name: 'Antidote', kind: 'consumable', price: 15, cure: true, desc: 'Cures poison.' }),
+  remedy: I({ id: 'remedy', name: 'Lamplight Remedy', kind: 'consumable', price: 70, cureAll: true, heal: 40, desc: 'Cures every ailment and restores 40 HP.' }),
   lanternoil: I({ id: 'lanternoil', name: 'Lantern Oil', kind: 'consumable', price: 180, heal: 150, all: true, desc: 'Restores 150 HP to the whole party.' }),
   smoke: I({ id: 'smoke', name: 'Smoke Bomb', kind: 'consumable', price: 40, escape: true, desc: 'A sure escape from battle (not from bosses).' }),
   // weapons
   woodsword: I({ id: 'woodsword', name: 'Oak Sword', kind: 'weapon', weaponType: 'sword', price: 30, bonus: { atk: 4 }, desc: 'Alden\'s practice sword.' }),
   ironsword: I({ id: 'ironsword', name: 'Iron Sword', kind: 'weapon', weaponType: 'sword', price: 240, bonus: { atk: 10 }, desc: 'Iron forged in the village smithy.' }),
+  hollowblade: I({ id: 'hollowblade', name: 'Hollowhelm\'s Oath', kind: 'weapon', weaponType: 'sword', price: 0, bonus: { atk: 23, spd: 2 }, desc: 'The blade of a knight who kept his watch for three hundred years.' }),
   emberblade: I({ id: 'emberblade', name: 'Emberblade', kind: 'weapon', weaponType: 'sword', price: 0, bonus: { atk: 19, mag: 4 }, desc: 'Forged from glowmoss stones; the blade is always warm.' }),
   oakstaff: I({ id: 'oakstaff', name: 'Oak Staff', kind: 'weapon', weaponType: 'staff', price: 30, bonus: { mag: 4, atk: 2 }, desc: 'A carved oak staff.' }),
   willowstaff: I({ id: 'willowstaff', name: 'Silver Willow Staff', kind: 'weapon', weaponType: 'staff', price: 220, bonus: { mag: 10, atk: 4 }, desc: 'Light and supple; it gathers magic well.' }),
@@ -162,6 +335,7 @@ export const ITEMS: Record<string, ItemDef> = {
   leather: I({ id: 'leather', name: 'Leather Jerkin', kind: 'armor', price: 150, bonus: { def: 8 }, desc: 'Sturdy tanned leather.' }),
   silkrobe: I({ id: 'silkrobe', name: 'Cloudsilk Robe', kind: 'armor', price: 180, bonus: { def: 6, mag: 4 }, desc: 'Woven of cloud-silk, light as air.' }),
   chain: I({ id: 'chain', name: 'Chainmail', kind: 'armor', price: 380, bonus: { def: 15, spd: -1 }, desc: 'Heavy, but very tough.' }),
+  silkmantle: I({ id: 'silkmantle', name: 'Weaver\'s Mantle', kind: 'armor', price: 0, bonus: { def: 16, mag: 8 }, desc: 'Spider silk finer than any loom\'s, tougher than mail.' }),
   ashguard: I({ id: 'ashguard', name: 'Warden Plate', kind: 'armor', price: 0, bonus: { def: 20, hp: 40 }, desc: 'Ancient armor found in the ruins.' }),
   // accessories
   charm: I({ id: 'charm', name: 'Cloud Charm', kind: 'accessory', price: 120, bonus: { hp: 40 }, desc: '+40 max HP.' }),
@@ -169,6 +343,8 @@ export const ITEMS: Record<string, ItemDef> = {
   amulet: I({ id: 'amulet', name: 'Amber Amulet', kind: 'accessory', price: 160, bonus: { def: 5, mag: 3 }, desc: '+5 DEF, +3 MAG.' }),
   fireflycharm: I({ id: 'fireflycharm', name: 'Firefly Charm', kind: 'accessory', price: 0, bonus: { sp: 20, mag: 4 }, desc: '+20 SP, +4 MAG.' }),
   naturalist: I({ id: 'naturalist', name: 'Naturalist\'s Badge', kind: 'accessory', price: 0, bonus: { atk: 3, mag: 3, spd: 2 }, desc: 'Half of the Monster Notes complete. +3 ATK, +3 MAG, +2 SPD.' }),
+  silverscale: I({ id: 'silverscale', name: 'Silverscale Charm', kind: 'accessory', price: 0, bonus: { def: 6, mag: 6, sp: 20 }, desc: 'A scale of Old Silvergill, cool as the river. +6 DEF, +6 MAG, +20 SP.' }),
+  galefeather: I({ id: 'galefeather', name: 'Galecrest Plume', kind: 'accessory', price: 0, bonus: { spd: 8, atk: 4 }, desc: 'Light as the hill wind. +8 SPD, +4 ATK.' }),
   monocle: I({ id: 'monocle', name: 'Hunter\'s Monocle', kind: 'accessory', price: 0, bonus: { hp: 30, atk: 6, mag: 6, spd: 4 }, desc: 'Every Monster Notes page complete. +30 HP, +6 ATK, +6 MAG, +4 SPD.' }),
   // key items
   hairpin: I({ id: 'hairpin', name: 'Silver Hairpin', kind: 'key', price: 0, desc: 'The hairpin Old Agnes dropped.' }),
@@ -191,7 +367,23 @@ export interface EnemyDef {
   /** [skill id, weight]; 'attack' = plain attack */
   moves: [string, number][];
   boss?: boolean;
+  /** an optional boss guarding a lair in the field (Data.LAIRS) */
+  mini?: boolean;
   actions?: number;
+  /** JP for the party's crests (default: XP / 3) */
+  jp?: number;
+  /**
+   * A big move announced one turn ahead: the turn it is chosen the foe only gathers its strength (`text`),
+   * its next turn unleashes `skill` — unless it was broken in between, which cancels it.
+   */
+  charge?: { skill: string; chance: number; text: string };
+  /**
+   * Special rules: submerge = every other turn under water (only Bow, Ice and Wind reach it); stance = changes
+   * its weaknesses every 3 rounds (sun / moon, starting with the time of day); tailwind = acts twice when the
+   * weather feeds the wind or below half HP.
+   */
+  mech?: 'submerge' | 'stance' | 'tailwind';
+  stances?: { sun: DamageType[]; moon: DamageType[] };
 }
 export const ENEMIES: Record<string, EnemyDef> = {
   dewslime: { id: 'dewslime', name: 'Dew Slime', sheet: 'dewslime', size: 40, stats: { hp: 55, sp: 0, atk: 13, def: 5, mag: 6, spd: 6 }, shields: 2, weak: ['sword', 'fire'], xp: 9, gold: 6, drops: [['ricecake', 0.25]], moves: [['attack', 1]] },
@@ -199,27 +391,73 @@ export const ENEMIES: Record<string, EnemyDef> = {
   thornwolf: { id: 'thornwolf', name: 'Thornwolf', sheet: 'thornwolf', size: 48, stats: { hp: 120, sp: 0, atk: 21, def: 9, mag: 6, spd: 14 }, shields: 3, weak: ['staff', 'ice'], xp: 22, gold: 12, drops: [['ricecake', 0.3]], moves: [['attack', 3], ['bite', 1]] },
   shadebat: { id: 'shadebat', name: 'Shade Bat', sheet: 'shadebat', size: 40, stats: { hp: 85, sp: 0, atk: 18, def: 6, mag: 14, spd: 18 }, shields: 2, weak: ['bow', 'light'], xp: 18, gold: 10, drops: [['dew', 0.2]], moves: [['attack', 2], ['drain', 1]] },
   emberslime: { id: 'emberslime', name: 'Ember Slime', sheet: 'emberslime', size: 40, stats: { hp: 150, sp: 0, atk: 20, def: 10, mag: 22, spd: 8 }, shields: 3, weak: ['ice', 'staff'], xp: 30, gold: 18, drops: [['tea', 0.2]], moves: [['attack', 1], ['ember', 2]] },
-  wisp: { id: 'wisp', name: 'Will-o-Wisp', sheet: 'wisp', size: 40, stats: { hp: 170, sp: 0, atk: 18, def: 12, mag: 28, spd: 16 }, shields: 4, weak: ['light', 'wind'], xp: 42, gold: 22, drops: [['dew', 0.35]], moves: [['drain', 2], ['ember', 1]] },
-  sentinel: { id: 'sentinel', name: 'Stone Sentinel', sheet: 'sentinel', size: 48, stats: { hp: 380, sp: 0, atk: 34, def: 24, mag: 10, spd: 6 }, shields: 6, weak: ['staff', 'wind', 'book'], xp: 80, gold: 40, drops: [['tea', 0.4]], moves: [['attack', 2], ['quake', 1]] },
-  alphawolf: { id: 'alphawolf', name: 'Grimfang', sheet: 'alphawolf', size: 48, stats: { hp: 1100, sp: 0, atk: 27, def: 13, mag: 10, spd: 16 }, shields: 7, weak: ['fire', 'staff', 'bow'], xp: 260, gold: 160, moves: [['attack', 3], ['bite', 2], ['howl', 1]], boss: true },
-  warden: { id: 'warden', name: 'Morcant', sheet: 'warden', size: 96, stats: { hp: 4200, sp: 0, atk: 40, def: 22, mag: 36, spd: 13 }, shields: 10, weak: ['light', 'ice', 'sword', 'bow'], xp: 0, gold: 0, moves: [['attack', 2], ['ashblade', 2], ['ashstorm', 1], ['cinder', 1]], boss: true },
+  wisp: { id: 'wisp', name: 'Will-o-Wisp', sheet: 'wisp', size: 40, stats: { hp: 170, sp: 0, atk: 18, def: 12, mag: 22, spd: 16 }, shields: 4, weak: ['light', 'wind'], xp: 42, gold: 22, drops: [['dew', 0.35]], moves: [['drain', 2], ['ember', 1]] },
+  sentinel: { id: 'sentinel', name: 'Stone Sentinel', sheet: 'sentinel', size: 48, stats: { hp: 380, sp: 0, atk: 34, def: 24, mag: 10, spd: 6 }, shields: 6, weak: ['staff', 'wind', 'book'], xp: 80, gold: 40, drops: [['tea', 0.4]], moves: [['attack', 2], ['quake', 1]], charge: { skill: 'landslide', chance: 0.2, text: 'The Stone Sentinel is gathering stone...' } },
+  alphawolf: { id: 'alphawolf', name: 'Grimfang', sheet: 'alphawolf', size: 48, stats: { hp: 7150, sp: 0, atk: 65, def: 13, mag: 24, spd: 16 }, shields: 7, weak: ['fire', 'staff', 'bow'], xp: 260, gold: 160, moves: [['attack', 3], ['bite', 2], ['howl', 1]], boss: true },
+  warden: { id: 'warden', name: 'Morcant', sheet: 'warden', size: 96, stats: { hp: 10920, sp: 0, atk: 60, def: 22, mag: 54, spd: 13 }, shields: 10, weak: ['light', 'ice', 'sword', 'bow'], xp: 0, gold: 0, moves: [['attack', 2], ['ashblade', 2], ['ashstorm', 1], ['cinder', 1]], boss: true, charge: { skill: 'ashnova', chance: 0.18, text: 'Morcant\'s lantern swells with ash and fire...' } },
+  // ---- v1.2: meadow / hills
+  thornbeetle: { id: 'thornbeetle', name: 'Thornback Beetle', sheet: 'thornbeetle', size: 40, stats: { hp: 90, sp: 0, atk: 16, def: 12, mag: 4, spd: 5 }, shields: 3, weak: ['staff', 'fire'], xp: 14, gold: 9, drops: [['antidote', 0.3]], moves: [['attack', 2], ['slam', 1]] },
+  galehawk: { id: 'galehawk', name: 'Galehawk', sheet: 'galehawk', size: 40, stats: { hp: 70, sp: 0, atk: 17, def: 6, mag: 8, spd: 19 }, shields: 2, weak: ['bow', 'ice'], xp: 15, gold: 8, drops: [['ricecake', 0.3]], moves: [['attack', 2], ['dive', 1], ['blinddust', 1]] },
+  stormslime: { id: 'stormslime', name: 'Storm Slime', sheet: 'stormslime', size: 40, stats: { hp: 80, sp: 0, atk: 15, def: 6, mag: 16, spd: 9 }, shields: 3, weak: ['sword', 'staff'], xp: 20, gold: 14, drops: [['dew', 0.35]], moves: [['attack', 1], ['spark', 2]] },
+  // ---- riverside
+  rivercrab: { id: 'rivercrab', name: 'Rivershell Crab', sheet: 'rivercrab', size: 40, stats: { hp: 100, sp: 0, atk: 17, def: 16, mag: 5, spd: 6 }, shields: 4, weak: ['fire', 'staff'], xp: 16, gold: 10, drops: [['ricecake', 0.3]], moves: [['attack', 2], ['pinch', 1]] },
+  bogtoad: { id: 'bogtoad', name: 'Bog Toad', sheet: 'bogtoad', size: 40, stats: { hp: 85, sp: 0, atk: 13, def: 8, mag: 14, spd: 8 }, shields: 3, weak: ['sword', 'ice'], xp: 14, gold: 8, drops: [['remedy', 0.15]], moves: [['attack', 2], ['lullaby', 1]] },
+  reedviper: { id: 'reedviper', name: 'Reed Viper', sheet: 'reedviper', size: 40, stats: { hp: 75, sp: 0, atk: 18, def: 7, mag: 6, spd: 15 }, shields: 2, weak: ['sword', 'ice'], xp: 15, gold: 9, drops: [['antidote', 0.4]], moves: [['attack', 2], ['venomfang', 1]] },
+  // ---- forest
+  bramble: { id: 'bramble', name: 'Bramble Sprite', sheet: 'bramble', size: 40, stats: { hp: 130, sp: 0, atk: 19, def: 11, mag: 18, spd: 9 }, shields: 3, weak: ['fire', 'wind'], xp: 26, gold: 14, drops: [['remedy', 0.2]], moves: [['attack', 1], ['thornlash', 1], ['hex', 1]] },
+  duskwolf: { id: 'duskwolf', name: 'Duskfang', sheet: 'duskwolf', size: 48, stats: { hp: 140, sp: 0, atk: 25, def: 10, mag: 6, spd: 17 }, shields: 3, weak: ['light', 'fire'], xp: 28, gold: 14, drops: [['tea', 0.15]], moves: [['attack', 3], ['bite', 1]] },
+  frostcap: { id: 'frostcap', name: 'Frostcap', sheet: 'frostcap', size: 40, stats: { hp: 110, sp: 0, atk: 15, def: 9, mag: 20, spd: 8 }, shields: 3, weak: ['fire', 'sword'], xp: 24, gold: 12, drops: [['dew', 0.25]], moves: [['attack', 1], ['chillspore', 2]] },
+  mossgolem: { id: 'mossgolem', name: 'Moss Golem', sheet: 'mossgolem', size: 48, stats: { hp: 300, sp: 0, atk: 28, def: 18, mag: 8, spd: 6 }, shields: 5, weak: ['fire', 'bow', 'wind'], xp: 58, gold: 26, drops: [['tea', 0.35]], moves: [['attack', 2], ['slam', 1]], charge: { skill: 'landslide', chance: 0.25, text: 'The Moss Golem gathers stone and root...' } },
+  // ---- ruins / castle
+  cinderimp: { id: 'cinderimp', name: 'Cinder Imp', sheet: 'cinderimp', size: 40, stats: { hp: 150, sp: 0, atk: 22, def: 10, mag: 30, spd: 18 }, shields: 3, weak: ['ice', 'bow'], xp: 40, gold: 20, drops: [['remedy', 0.2]], moves: [['attack', 1], ['flamebreath', 2]] },
+  ashsoldier: { id: 'ashsoldier', name: 'Ashen Soldier', sheet: 'ashsoldier', size: 48, stats: { hp: 260, sp: 0, atk: 33, def: 20, mag: 8, spd: 10 }, shields: 5, weak: ['light', 'staff', 'book'], xp: 60, gold: 30, drops: [['tea', 0.3]], moves: [['attack', 2], ['shieldwall', 1], ['slam', 1]], charge: { skill: 'cleave', chance: 0.22, text: 'The Ashen Soldier raises its greatsword high...' } },
+  cinderbat: { id: 'cinderbat', name: 'Cinder Bat', sheet: 'cinderbat', size: 40, stats: { hp: 120, sp: 0, atk: 24, def: 8, mag: 22, spd: 22 }, shields: 3, weak: ['ice', 'wind'], xp: 36, gold: 18, drops: [['dew', 0.3]], moves: [['attack', 2], ['drain', 1], ['flamebreath', 1]] },
+  frostwisp: { id: 'frostwisp', name: 'Rime Wisp', sheet: 'frostwisp', size: 40, stats: { hp: 180, sp: 0, atk: 16, def: 12, mag: 30, spd: 15 }, shields: 4, weak: ['fire', 'light'], xp: 46, gold: 22, drops: [['dew', 0.35]], moves: [['chill', 2], ['drain', 1]] },
+  ironsentinel: { id: 'ironsentinel', name: 'Iron Sentinel', sheet: 'ironsentinel', size: 48, stats: { hp: 480, sp: 0, atk: 38, def: 30, mag: 10, spd: 5 }, shields: 7, weak: ['wind', 'book', 'fire'], xp: 110, gold: 55, drops: [['tea', 0.5]], moves: [['attack', 2], ['quake', 1]], charge: { skill: 'landslide', chance: 0.25, text: 'The Iron Sentinel is gathering stone...' } },
+  // ---- mini-bosses (Data.LAIRS)
+  silvergill: { id: 'silvergill', name: 'Old Silvergill', sheet: 'silvergill', size: 72, stats: { hp: 2470, sp: 0, atk: 48, def: 12, mag: 41, spd: 12 }, shields: 6, weak: ['ice', 'bow', 'staff'], xp: 280, gold: 220, jp: 60, drops: [['silverscale', 1]], moves: [['attack', 2], ['whirlpool', 1], ['bite', 1]], boss: true, mini: true, mech: 'submerge', charge: { skill: 'tidalcrash', chance: 0.25, text: 'The river swells around Old Silvergill...' } },
+  galecrest: { id: 'galecrest', name: 'Galecrest Roc', sheet: 'galecrest', size: 72, stats: { hp: 7500, sp: 0, atk: 71, def: 11, mag: 46, spd: 20 }, shields: 6, weak: ['bow', 'ice', 'light'], xp: 300, gold: 240, jp: 60, drops: [['galefeather', 1]], moves: [['attack', 2], ['dive', 1], ['featherstorm', 1]], boss: true, mini: true, mech: 'tailwind', charge: { skill: 'skyfall', chance: 0.22, text: 'Galecrest Roc climbs high into the clouds...' } },
+  weaver: { id: 'weaver', name: 'The Weaver Queen', sheet: 'weaver', size: 72, stats: { hp: 9900, sp: 0, atk: 78, def: 14, mag: 60, spd: 14 }, shields: 7, weak: ['fire', 'sword', 'light'], xp: 420, gold: 300, jp: 80, drops: [['silkmantle', 1]], moves: [['attack', 2], ['webshot', 2], ['venomfang', 1]], boss: true, mini: true, charge: { skill: 'venomburst', chance: 0.22, text: 'The Weaver Queen swells with venom...' } },
+  hollowhelm: { id: 'hollowhelm', name: 'Sir Hollowhelm', sheet: 'hollowhelm', size: 72, stats: { hp: 9360, sp: 0, atk: 92, def: 24, mag: 40, spd: 11 }, shields: 8, weak: ['light', 'sword', 'wind'], xp: 600, gold: 400, jp: 100, drops: [['hollowblade', 1]], moves: [['attack', 2], ['slam', 1], ['shieldwall', 1]], boss: true, mini: true, mech: 'stance', stances: { sun: ['light', 'sword', 'wind'], moon: ['fire', 'bow', 'book'] }, charge: { skill: 'eclipse', chance: 0.22, text: 'Sir Hollowhelm lifts his blade to the sky...' } },
+};
+/** the field lairs of the mini-bosses (scene markers BossLair carry the enemy id; region = World.region) */
+export const LAIRS: Record<string, { region: number; title: string }> = {
+  silvergill: { region: 2, title: 'a deep pool of the Silvermere' },
+  galecrest: { region: 3, title: 'a windswept crag of the Windmere Hills' },
+  weaver: { region: 4, title: 'the silk-hung hollow of Glimmerwood' },
+  hollowhelm: { region: 5, title: 'the old watch post of Emberhold' },
 };
 /** weaknesses of the Warden in its second phase */
 export const WARDEN_PHASE2_WEAK: DamageType[] = ['light', 'wind', 'staff', 'book'];
 
 export const ENCOUNTERS: Record<string, string[][]> = {
-  meadow: [['dewslime'], ['dewslime', 'dewslime'], ['dewslime', 'ashcap'], ['ashcap', 'ashcap'], ['dewslime', 'dewslime', 'dewslime']],
-  riverside: [['dewslime', 'dewslime'], ['shadebat', 'dewslime'], ['ashcap', 'dewslime']],
-  forest: [['thornwolf'], ['thornwolf', 'ashcap'], ['shadebat', 'shadebat'], ['thornwolf', 'shadebat'], ['emberslime', 'ashcap']],
+  meadow: [['dewslime'], ['dewslime', 'dewslime'], ['dewslime', 'ashcap'], ['ashcap', 'ashcap'], ['dewslime', 'dewslime', 'dewslime'], ['thornbeetle'], ['thornbeetle', 'dewslime'], ['galehawk', 'ashcap']],
+  riverside: [['dewslime', 'dewslime'], ['shadebat', 'dewslime'], ['ashcap', 'dewslime'], ['rivercrab'], ['reedviper', 'dewslime'], ['rivercrab', 'reedviper']],
+  forest: [['thornwolf'], ['thornwolf', 'ashcap'], ['shadebat', 'shadebat'], ['thornwolf', 'shadebat'], ['emberslime', 'ashcap'], ['bramble', 'ashcap'], ['bramble', 'thornwolf'], ['mossgolem']],
   // after dark (Data/Clock.json nightFrom..nightTo) these replace the region's table
-  meadow_night: [['shadebat'], ['shadebat', 'dewslime'], ['wisp'], ['shadebat', 'shadebat']],
-  riverside_night: [['shadebat', 'shadebat'], ['wisp', 'dewslime'], ['shadebat', 'ashcap']],
-  forest_night: [['wisp'], ['thornwolf', 'shadebat'], ['shadebat', 'shadebat', 'shadebat'], ['wisp', 'thornwolf']],
-  ruins: [['wisp', 'wisp'], ['sentinel'], ['emberslime', 'wisp'], ['sentinel', 'wisp'], ['emberslime', 'emberslime', 'wisp']],
+  meadow_night: [['shadebat'], ['shadebat', 'dewslime'], ['wisp'], ['shadebat', 'shadebat'], ['galehawk', 'shadebat']],
+  riverside_night: [['shadebat', 'shadebat'], ['wisp', 'dewslime'], ['shadebat', 'ashcap'], ['reedviper', 'shadebat'], ['bogtoad', 'wisp']],
+  forest_night: [['wisp'], ['thornwolf', 'shadebat'], ['shadebat', 'shadebat', 'shadebat'], ['wisp', 'thornwolf'], ['duskwolf'], ['duskwolf', 'shadebat'], ['duskwolf', 'duskwolf']],
+  ruins: [['wisp', 'wisp'], ['sentinel'], ['emberslime', 'wisp'], ['sentinel', 'wisp'], ['emberslime', 'emberslime', 'wisp'], ['cinderimp', 'wisp'], ['ashsoldier'], ['cinderbat', 'cinderimp'], ['ironsentinel'], ['ashsoldier', 'cinderbat']],
+  // weather: half of the battles come from these while the weather holds (Data/Weather.json state ids)
+  meadow_storm: [['stormslime'], ['stormslime', 'stormslime'], ['stormslime', 'galehawk']],
+  riverside_storm: [['stormslime', 'dewslime'], ['stormslime', 'reedviper']],
+  meadow_rain: [['bogtoad'], ['bogtoad', 'dewslime']],
+  riverside_rain: [['bogtoad', 'bogtoad'], ['bogtoad', 'rivercrab']],
+  forest_mist: [['frostcap', 'ashcap'], ['frostcap', 'frostcap'], ['frostcap', 'thornwolf']],
+  forest_rain: [['frostcap', 'bramble']],
+  ruins_mist: [['frostwisp'], ['frostwisp', 'wisp']],
+  ruins_ashfall: [['cinderbat', 'cinderbat'], ['cinderimp', 'cinderimp'], ['cinderbat', 'emberslime']],
 };
+/** The table a battle is drawn from: night replaces the region's, the weather's table wins half of the time. */
+export function encounterTable(region: string, night: boolean, weather: string, roll: number): string[][] {
+  const w = ENCOUNTERS[`${region}_${weather}`];
+  if (w && roll < 0.5) return w;
+  return (night && ENCOUNTERS[`${region}_night`]) || ENCOUNTERS[region];
+}
 
 export const SHOPS: Record<string, string[]> = {
-  hilda: ['ricecake', 'tea', 'dew', 'antidote', 'phoenix', 'smoke', 'lanternoil', 'leather', 'silkrobe', 'chain', 'charm', 'amulet'],
+  hilda: ['ricecake', 'tea', 'dew', 'antidote', 'remedy', 'phoenix', 'smoke', 'lanternoil', 'leather', 'silkrobe', 'chain', 'charm', 'amulet'],
   smith: ['ironsword', 'willowstaff', 'huntbow', 'starbook', 'ring'],
 };
 
@@ -241,6 +479,19 @@ export const CHESTS: Record<string, string> = {
 
 export const REGION_MUSIC: Record<number, string> = { 1: 'village', 2: 'field', 3: 'field', 4: 'forest', 5: 'ruins', 6: 'ruins' };
 export const REGION_ENCOUNTER: Record<number, string> = { 2: 'riverside', 3: 'meadow', 4: 'forest', 5: 'ruins', 6: 'ruins' };
+/**
+ * Field foes grow with the region they are met in: the tables are shared (the meadow's slimes meet a Lv 2 pair in
+ * Thornbury and a Lv 6 party of four in the Windmere Hills). Bosses and mini-bosses keep their own numbers.
+ * Tuned with Tools~/battle-sim.mjs.
+ */
+export const REGION_SCALE: Record<number, { hp: number; atk: number; def: number; xp: number; gold: number }> = {
+  1: { hp: 0.75, atk: 0.85, def: 1, xp: 1, gold: 1 },
+  2: { hp: 1.35, atk: 1.25, def: 1.1, xp: 1, gold: 1 },
+  3: { hp: 5, atk: 3, def: 2.2, xp: 1.3, gold: 1.3 },
+  4: { hp: 4.5, atk: 2.4, def: 2, xp: 1.3, gold: 1.3 },
+  5: { hp: 3.5, atk: 2, def: 1.7, xp: 1.2, gold: 1.2 },
+  6: { hp: 4.5, atk: 2.3, def: 1.9, xp: 1.2, gold: 1.2 },
+};
 
 /** XP needed to go from level `lv` to `lv + 1`. */
 export const xpToNext = (lv: number) => Math.round(18 * Math.pow(lv, 1.75) + 12);

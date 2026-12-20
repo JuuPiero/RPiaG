@@ -1,0 +1,10 @@
+{
+  "version": 1,
+  "type": "Material",
+  "data": {
+    "shader": "7bd9a2252628744bc78a52710da8491c",
+    "properties": {
+      "_MainTex": "9f32bb23fd19ed51e373b6f6d1a2f225"
+    }
+  }
+}

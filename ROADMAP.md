@@ -47,7 +47,16 @@ của game): bỏ qua khi `Material._version` không đổi. ✅ PiaEngine 36737
 
 ---
 
-## Giai đoạn 2 — v1.2 "Chiến đấu sâu hơn"
+## Giai đoạn 2 — v1.2 "Chiến đấu sâu hơn" — ✅ xong
+
+Đã làm hết 2.1–2.7. Khác kế hoạch: crest nằm ở 6 cột đá ngoài trời (không phải đền ẩn) và dữ liệu ở `Data.ts`
+(`CRESTS`, `PASSIVES`, `LINKS`, `LAIRS`) thay vì `Crests.json`; lời thoại crest / hang ổ ở `Story/Crests.ink`.
+`Tools~/battle-sim.mjs --check`: 77 trận mẫu, 0 trận lệch mục tiêu.
+
+**Hiệu năng máy yếu (làm cùng đợt):** preset Lite + tự chọn preset theo máy + Auto-Adjust (Perf.ts). Phía engine
+(PiaEngine 1153f79): cỏ terrain gộp theo ô 40 m (97 → 28 draw call), particle ngoài màn hình tạm dừng (Culling
+Mode của Unity), cả frame chỉ tính ma trận thế giới một lần. Còn lại: sync renderer của engine vẫn duyệt từng
+GameObject mỗi frame (~35–40 % CPU khi CPU yếu) — sẽ thay bằng hệ thống render dạng dữ liệu phẳng (ECS-style).
 
 | # | Việc | Cỡ | Ghi chú |
 |---|---|---|---|

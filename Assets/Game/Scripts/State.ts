@@ -1,7 +1,8 @@
 // The saved state of a Cloudvale game (party, inventory, flags, quests, position) + derived stats and the
 // save slots (PlayerPrefs, JSON).
 import { PlayerPrefs } from '@pia/core';
-import { HEROES, ITEMS, MAX_LEVEL, SKILLS, type StatKey, type Stats, xpToNext } from './Data';
+import { GRAPHICS_PRESETS, guessPreset } from './Perf';
+import { CRESTS, HEROES, ITEMS, MAX_LEVEL, PASSIVES, SKILLS, type SkillDef, type StatKey, type Stats, passiveSlots, xpToNext } from './Data';
 import type { WeatherSave } from './Sky';
 
 export interface MemberState {
@@ -12,6 +13,12 @@ export interface MemberState {
   sp: number;
   equip: { weapon: string; armor: string; accessory: string };
   poison: number;
+  /** the Lantern Crest worn (Data.CRESTS id; missing = none) */
+  crest?: string;
+  /** JP earned per crest (kept when the crest is taken off) */
+  jp?: Record<string, number>;
+  /** passives in the slots (Data.PASSIVES ids; passiveSlots(level) of them count) */
+  passives?: string[];
 }
 
 /** Progress of a quest (definitions: Story/Quests.json, logic: Quests.ts). n = defeats toward the step's objective. */
@@ -37,6 +44,8 @@ export interface SaveData {
   tracked?: string;
   /** shrines visited (fast travel between them from the world map); missing in old saves */
   shrines?: string[];
+  /** Lantern Crests found (Data.CRESTS ids) */
+  crests?: string[];
 }
 
 export interface Settings {
@@ -47,15 +56,15 @@ export interface Settings {
   encounterRate: number;
   /** the light trail toward the tracked quest's target */
   questGuide: boolean;
-  /** 'High' = sun shadows up to 60 m (2 cascades), 'Low' = 35 m (1 cascade) */
-  shadows: 'High' | 'Low';
+  /** 'High' = sun shadows up to 60 m (2 cascades), 'Low' = 35 m (1 cascade), 'Off' = none */
+  shadows: 'High' | 'Low' | 'Off';
   /** enemy strength: Story (weaker foes, more EXP) / Normal / Hard (stronger foes, more gold) */
   difficulty: Difficulty;
   /** battle animation speed (1 or 2) */
   battleSpeed: number;
   /** saves into the Auto slot when entering a region, before a boss and after resting */
   autoSave: boolean;
-  /** terrain grass density (0.25 - 1) */
+  /** terrain grass density (0 = no grass - 1) */
   grass: number;
   /** rendered pixels per screen pixel (0.5 - 1), upscaled with FSR */
   renderScale: number;
@@ -63,6 +72,8 @@ export interface Settings {
   post: boolean;
   /** the round map in the corner of the screen */
   minimap: boolean;
+  /** lower the graphics by itself while the game runs slowly (Perf.ts AutoQuality) */
+  autoQuality: boolean;
 }
 
 export type Difficulty = 'Story' | 'Normal' | 'Hard';
@@ -83,6 +94,8 @@ export class GameState {
 
   constructor(data?: SaveData) {
     this.data = data ?? GameState.fresh();
+    // saves from before crests / passives (v1.2): fill the passive slots once
+    for (const m of this.data.party) if (!m.passives) fillPassiveSlots(m);
   }
 
   static fresh(): SaveData {
@@ -104,7 +117,8 @@ export class GameState {
 
   static newMember(id: string, level: number): MemberState {
     const h = HEROES[id];
-    const m: MemberState = { id, level, xp: 0, hp: 1, sp: 1, equip: { ...h.startEquip }, poison: 0 };
+    const m: MemberState = { id, level, xp: 0, hp: 1, sp: 1, equip: { ...h.startEquip }, poison: 0, jp: {}, passives: [] };
+    fillPassiveSlots(m);
     const s = statsOf(m);
     m.hp = s.hp;
     m.sp = s.sp;
@@ -124,6 +138,15 @@ export class GameState {
     const m = GameState.newMember(id, lv);
     m.xp = 0;
     this.data.party.push(m);
+  }
+  /** Puts a crest on a member (taking it off whoever wore it); '' takes theirs off. */
+  wearCrest(member: MemberState, crest: string) {
+    if (crest) for (const m of this.data.party) if (m.crest === crest) delete m.crest;
+    if (crest) member.crest = crest;
+    else delete member.crest;
+    const s = statsOf(member);
+    member.hp = Math.min(member.hp, s.hp);
+    member.sp = Math.min(member.sp, s.sp);
   }
   healAll() {
     for (const m of this.data.party) {
@@ -207,10 +230,13 @@ export class GameState {
   static loadSettings(): Settings {
     const def: Settings = {
       music: 0.55, sfx: 0.7, textSpeed: 1, tiltShift: true, encounterRate: 1, questGuide: true, shadows: 'High',
-      difficulty: 'Normal', battleSpeed: 1, autoSave: true, grass: 1, renderScale: 1, post: true, minimap: true,
+      difficulty: 'Normal', battleSpeed: 1, autoSave: true, grass: 1, renderScale: 1, post: true, minimap: true, autoQuality: true,
     };
     try {
-      return { ...def, ...JSON.parse(PlayerPrefs.getString(`${PREFIX}settings`, '{}')) };
+      const saved = PlayerPrefs.getString(`${PREFIX}settings`, '');
+      // first run: graphics guessed from the machine (integrated GPUs / few cores start lighter)
+      if (!saved) return { ...def, ...GRAPHICS_PRESETS[guessPreset()] };
+      return { ...def, ...JSON.parse(saved) };
     } catch {
       return def;
     }
@@ -221,7 +247,7 @@ export class GameState {
   }
 }
 
-/** Stats of a member: base + growth × (level − 1) + equipment bonuses. */
+/** Stats of a member: base + growth × (level − 1) + equipment and crest bonuses, then Vigor / Deep Focus. */
 export function statsOf(m: MemberState): Stats {
   const h = HEROES[m.id];
   const s = {} as Stats;
@@ -230,11 +256,64 @@ export function statsOf(m: MemberState): Stats {
     const b = id ? ITEMS[id]?.bonus : undefined;
     if (b) for (const k of Object.keys(b) as StatKey[]) s[k] += b[k] ?? 0;
   }
+  const cb = m.crest ? CRESTS[m.crest]?.bonus : undefined;
+  if (cb) for (const k of Object.keys(cb) as StatKey[]) s[k] += cb[k] ?? 0;
+  const p = activePassives(m);
+  if (p.includes('vigor')) s.hp = Math.round(s.hp * 1.1);
+  if (p.includes('focus')) s.sp = Math.round(s.sp * 1.15);
   return s;
 }
 
-export function skillsOf(m: MemberState) {
-  return HEROES[m.id].skills.filter(([, lv]) => m.level >= lv).map(([id]) => SKILLS[id]);
+/** JP a member has in a crest. */
+export const jpOf = (m: MemberState, crest: string) => m.jp?.[crest] ?? 0;
+
+/** Skills of the worn crest learned so far (enough JP in it). */
+export function crestSkills(m: MemberState): SkillDef[] {
+  const c = m.crest ? CRESTS[m.crest] : undefined;
+  if (!c) return [];
+  const jp = jpOf(m, c.id);
+  return c.skills.filter(([, need]) => jp >= need).map(([id]) => SKILLS[id]);
+}
+
+/** The hero's own skills (by level), then the worn crest's. */
+export function skillsOf(m: MemberState): SkillDef[] {
+  return [...HEROES[m.id].skills.filter(([, lv]) => m.level >= lv).map(([id]) => SKILLS[id]), ...crestSkills(m)];
+}
+
+/** Passives a member can put in a slot: the hero's (by level) + those of every crest mastered by them. */
+export function knownPassives(m: MemberState): string[] {
+  const out = HEROES[m.id].passives.filter(([, lv]) => m.level >= lv).map(([id]) => id);
+  for (const c of Object.values(CRESTS)) if (jpOf(m, c.id) >= c.masterJp && !out.includes(c.passive)) out.push(c.passive);
+  return out;
+}
+
+/** The passives at work: the slotted ones the member knows, as many as the level's slots. */
+export function activePassives(m: MemberState): string[] {
+  const known = knownPassives(m);
+  return (m.passives ?? []).filter((p) => known.includes(p) && PASSIVES[p]).slice(0, passiveSlots(m.level));
+}
+
+/** Puts newly known passives into free slots (the player can rearrange them in Menu ▸ Passives). */
+export function fillPassiveSlots(m: MemberState) {
+  const slots = passiveSlots(m.level);
+  const cur = activePassives(m);
+  for (const p of knownPassives(m)) if (cur.length < slots && !cur.includes(p)) cur.push(p);
+  m.passives = cur;
+}
+
+/** Adds JP to the worn crest; returns the skills (and the passive, once mastered) learned. */
+export function gainJp(m: MemberState, jp: number): string[] {
+  const c = m.crest ? CRESTS[m.crest] : undefined;
+  if (!c || jp <= 0) return [];
+  const before = jpOf(m, c.id);
+  const after = Math.min(c.masterJp, before + jp);
+  (m.jp ??= {})[c.id] = after;
+  const learned = c.skills.filter(([, need]) => before < need && after >= need).map(([id]) => SKILLS[id].name);
+  if (before < c.masterJp && after >= c.masterJp) {
+    learned.push(`${PASSIVES[c.passive].name} (passive)`);
+    fillPassiveSlots(m);
+  }
+  return learned;
 }
 
 /** Adds XP; returns the levels gained and skills learned. */
@@ -252,6 +331,11 @@ export function gainXp(m: MemberState, xp: number): { levels: number; learned: s
     m.sp += s.sp - old.sp;
   }
   const learned = skillsOf(m).slice(before).map((k) => k.name);
+  if (levels > 0) {
+    // passives learned at these levels
+    for (const [p, lv] of HEROES[m.id].passives) if (lv > m.level - levels && lv <= m.level) learned.push(`${PASSIVES[p].name} (passive)`);
+    fillPassiveSlots(m);
+  }
   return { levels, learned };
 }
 

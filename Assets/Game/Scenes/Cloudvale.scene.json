@@ -283,6 +283,25 @@
               "19bbf154e0d31b1dbf989efeed63622a",
               "dab417790ca097e9c02dd182c026149f",
               "0ff489693fdad2cd4d4de74490adef8b",
+              "58dc74c835468b93e1b3c40cd354e890",
+              "0a749518f5f384d5c9bd1fb46af802e7",
+              "e156f20e58f46bc3bf4d2a0efa955ed1",
+              "0a99d948cb3165326262e54bec4d75c4",
+              "ae40b32751dc7acb95ec516cf52e7c70",
+              "7e0a700e8ec063faaf0f443b3bc72559",
+              "890f812dad34813b64b6be332159cd1b",
+              "b8fd3194fa993dcc6858d844afb17cf3",
+              "bef426e82cfb88dbb5d01ff117bf58f0",
+              "172e0e4e842fe85d087975ff9b35cf16",
+              "6a0115544d7e1a34490c7b4f65d3048f",
+              "2e50c026d91384d25f182a74e13e4b60",
+              "2de97dcdc48318bcb3a8b12b43518db5",
+              "1f2ed914cf81a265e82c2728c211c974",
+              "9d5684d9e138843f747f05a1b1629601",
+              "0308cdf36acb96dd9e9e773eb0055a84",
+              "e98bd5b17edc591606f7814cacc472ea",
+              "f5c21c5929b93b81e6469887f954e75c",
+              "f96cee6c23a511e498612ae53b177ec1",
               "353f3e364a09d9cab9d66b0f7f85f6da"
             ],
             "placesData": "99396634d834922df7561eeb801d8316",
@@ -31501,6 +31520,1708 @@
     },
     {
       "id": "cv00io",
+      "name": "Crest Stone bulwark",
+      "active": true,
+      "tag": "Untagged",
+      "layer": 0,
+      "parent": "cv0007",
+      "components": [
+        {
+          "type": "Transform",
+          "data": {
+            "position": [
+              -58.5,
+              13.43184217810631,
+              76.5
+            ],
+            "rotation": [
+              0,
+              20,
+              0
+            ],
+            "scale": [
+              0.85,
+              0.85,
+              0.85
+            ]
+          }
+        },
+        {
+          "type": "CrestShrine",
+          "enabled": true,
+          "data": {
+            "crestId": "bulwark"
+          }
+        }
+      ]
+    },
+    {
+      "id": "cv00ip",
+      "name": "stone",
+      "active": true,
+      "tag": "Untagged",
+      "layer": 0,
+      "parent": "cv00io",
+      "components": [
+        {
+          "type": "Transform",
+          "data": {
+            "position": [
+              0,
+              0,
+              0
+            ],
+            "rotation": [
+              0,
+              0,
+              0
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          }
+        },
+        {
+          "type": "MeshFilter",
+          "enabled": true,
+          "data": {
+            "mesh": "ac082cf1d03d27ee0f8c532f858be0aa#mesh:stone"
+          }
+        },
+        {
+          "type": "MeshRenderer",
+          "enabled": true,
+          "data": {
+            "sharedMaterials": [
+              "3e716a098f603fc5a1eb14b60ac616f8"
+            ],
+            "castShadows": true,
+            "receiveShadows": true
+          }
+        }
+      ]
+    },
+    {
+      "id": "cv00iq",
+      "name": "moss",
+      "active": true,
+      "tag": "Untagged",
+      "layer": 0,
+      "parent": "cv00io",
+      "components": [
+        {
+          "type": "Transform",
+          "data": {
+            "position": [
+              0,
+              0,
+              0
+            ],
+            "rotation": [
+              0,
+              0,
+              0
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          }
+        },
+        {
+          "type": "MeshFilter",
+          "enabled": true,
+          "data": {
+            "mesh": "ac082cf1d03d27ee0f8c532f858be0aa#mesh:moss"
+          }
+        },
+        {
+          "type": "MeshRenderer",
+          "enabled": true,
+          "data": {
+            "sharedMaterials": [
+              "cb1c9ce51eaaf82aad98b13c955eceb8"
+            ],
+            "castShadows": true,
+            "receiveShadows": true
+          }
+        }
+      ]
+    },
+    {
+      "id": "cv00ir",
+      "name": "Crest Brazier bulwark",
+      "active": true,
+      "tag": "Untagged",
+      "layer": 0,
+      "parent": "cv0007",
+      "components": [
+        {
+          "type": "Transform",
+          "data": {
+            "position": [
+              -57.18443033089973,
+              13.396336235069448,
+              76.02117179934407
+            ],
+            "rotation": [
+              0,
+              0,
+              0
+            ],
+            "scale": [
+              0.7,
+              0.7,
+              0.7
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "cv00is",
+      "name": "stone",
+      "active": true,
+      "tag": "Untagged",
+      "layer": 0,
+      "parent": "cv00ir",
+      "components": [
+        {
+          "type": "Transform",
+          "data": {
+            "position": [
+              0,
+              0,
+              0
+            ],
+            "rotation": [
+              0,
+              0,
+              0
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          }
+        },
+        {
+          "type": "MeshFilter",
+          "enabled": true,
+          "data": {
+            "mesh": "a961182b1e47f15561fcffaab78d1faa#mesh:stone"
+          }
+        },
+        {
+          "type": "MeshRenderer",
+          "enabled": true,
+          "data": {
+            "sharedMaterials": [
+              "3e716a098f603fc5a1eb14b60ac616f8"
+            ],
+            "castShadows": true,
+            "receiveShadows": true
+          }
+        }
+      ]
+    },
+    {
+      "id": "cv00it",
+      "name": "core",
+      "active": true,
+      "tag": "Untagged",
+      "layer": 0,
+      "parent": "cv00ir",
+      "components": [
+        {
+          "type": "Transform",
+          "data": {
+            "position": [
+              0,
+              0,
+              0
+            ],
+            "rotation": [
+              0,
+              0,
+              0
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          }
+        },
+        {
+          "type": "MeshFilter",
+          "enabled": true,
+          "data": {
+            "mesh": "a961182b1e47f15561fcffaab78d1faa#mesh:core"
+          }
+        },
+        {
+          "type": "MeshRenderer",
+          "enabled": true,
+          "data": {
+            "sharedMaterials": [
+              "af1dd37c8a7dc25f330bf358bd4efe56"
+            ],
+            "castShadows": true,
+            "receiveShadows": true
+          }
+        }
+      ]
+    },
+    {
+      "id": "cv00iu",
+      "name": "Crest Stone frost",
+      "active": true,
+      "tag": "Untagged",
+      "layer": 0,
+      "parent": "cv0007",
+      "components": [
+        {
+          "type": "Transform",
+          "data": {
+            "position": [
+              -110.5,
+              12.27752677599589,
+              36.5
+            ],
+            "rotation": [
+              0,
+              -10,
+              0
+            ],
+            "scale": [
+              0.85,
+              0.85,
+              0.85
+            ]
+          }
+        },
+        {
+          "type": "CrestShrine",
+          "enabled": true,
+          "data": {
+            "crestId": "frost"
+          }
+        }
+      ]
+    },
+    {
+      "id": "cv00iv",
+      "name": "stone",
+      "active": true,
+      "tag": "Untagged",
+      "layer": 0,
+      "parent": "cv00iu",
+      "components": [
+        {
+          "type": "Transform",
+          "data": {
+            "position": [
+              0,
+              0,
+              0
+            ],
+            "rotation": [
+              0,
+              0,
+              0
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          }
+        },
+        {
+          "type": "MeshFilter",
+          "enabled": true,
+          "data": {
+            "mesh": "ac082cf1d03d27ee0f8c532f858be0aa#mesh:stone"
+          }
+        },
+        {
+          "type": "MeshRenderer",
+          "enabled": true,
+          "data": {
+            "sharedMaterials": [
+              "3e716a098f603fc5a1eb14b60ac616f8"
+            ],
+            "castShadows": true,
+            "receiveShadows": true
+          }
+        }
+      ]
+    },
+    {
+      "id": "cv00iw",
+      "name": "moss",
+      "active": true,
+      "tag": "Untagged",
+      "layer": 0,
+      "parent": "cv00iu",
+      "components": [
+        {
+          "type": "Transform",
+          "data": {
+            "position": [
+              0,
+              0,
+              0
+            ],
+            "rotation": [
+              0,
+              0,
+              0
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          }
+        },
+        {
+          "type": "MeshFilter",
+          "enabled": true,
+          "data": {
+            "mesh": "ac082cf1d03d27ee0f8c532f858be0aa#mesh:moss"
+          }
+        },
+        {
+          "type": "MeshRenderer",
+          "enabled": true,
+          "data": {
+            "sharedMaterials": [
+              "cb1c9ce51eaaf82aad98b13c955eceb8"
+            ],
+            "castShadows": true,
+            "receiveShadows": true
+          }
+        }
+      ]
+    },
+    {
+      "id": "cv00ix",
+      "name": "Crest Brazier frost",
+      "active": true,
+      "tag": "Untagged",
+      "layer": 0,
+      "parent": "cv0007",
+      "components": [
+        {
+          "type": "Transform",
+          "data": {
+            "position": [
+              -109.1212691457829,
+              12.230496240785106,
+              36.743107448733696
+            ],
+            "rotation": [
+              0,
+              0,
+              0
+            ],
+            "scale": [
+              0.7,
+              0.7,
+              0.7
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "cv00iy",
+      "name": "stone",
+      "active": true,
+      "tag": "Untagged",
+      "layer": 0,
+      "parent": "cv00ix",
+      "components": [
+        {
+          "type": "Transform",
+          "data": {
+            "position": [
+              0,
+              0,
+              0
+            ],
+            "rotation": [
+              0,
+              0,
+              0
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          }
+        },
+        {
+          "type": "MeshFilter",
+          "enabled": true,
+          "data": {
+            "mesh": "a961182b1e47f15561fcffaab78d1faa#mesh:stone"
+          }
+        },
+        {
+          "type": "MeshRenderer",
+          "enabled": true,
+          "data": {
+            "sharedMaterials": [
+              "3e716a098f603fc5a1eb14b60ac616f8"
+            ],
+            "castShadows": true,
+            "receiveShadows": true
+          }
+        }
+      ]
+    },
+    {
+      "id": "cv00iz",
+      "name": "core",
+      "active": true,
+      "tag": "Untagged",
+      "layer": 0,
+      "parent": "cv00ix",
+      "components": [
+        {
+          "type": "Transform",
+          "data": {
+            "position": [
+              0,
+              0,
+              0
+            ],
+            "rotation": [
+              0,
+              0,
+              0
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          }
+        },
+        {
+          "type": "MeshFilter",
+          "enabled": true,
+          "data": {
+            "mesh": "a961182b1e47f15561fcffaab78d1faa#mesh:core"
+          }
+        },
+        {
+          "type": "MeshRenderer",
+          "enabled": true,
+          "data": {
+            "sharedMaterials": [
+              "af1dd37c8a7dc25f330bf358bd4efe56"
+            ],
+            "castShadows": true,
+            "receiveShadows": true
+          }
+        }
+      ]
+    },
+    {
+      "id": "cv00j0",
+      "name": "Crest Stone dawn",
+      "active": true,
+      "tag": "Untagged",
+      "layer": 0,
+      "parent": "cv0007",
+      "components": [
+        {
+          "type": "Transform",
+          "data": {
+            "position": [
+              118.5,
+              14.058933095799555,
+              60.5
+            ],
+            "rotation": [
+              0,
+              35,
+              0
+            ],
+            "scale": [
+              0.85,
+              0.85,
+              0.85
+            ]
+          }
+        },
+        {
+          "type": "CrestShrine",
+          "enabled": true,
+          "data": {
+            "crestId": "dawn"
+          }
+        }
+      ]
+    },
+    {
+      "id": "cv00j1",
+      "name": "stone",
+      "active": true,
+      "tag": "Untagged",
+      "layer": 0,
+      "parent": "cv00j0",
+      "components": [
+        {
+          "type": "Transform",
+          "data": {
+            "position": [
+              0,
+              0,
+              0
+            ],
+            "rotation": [
+              0,
+              0,
+              0
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          }
+        },
+        {
+          "type": "MeshFilter",
+          "enabled": true,
+          "data": {
+            "mesh": "ac082cf1d03d27ee0f8c532f858be0aa#mesh:stone"
+          }
+        },
+        {
+          "type": "MeshRenderer",
+          "enabled": true,
+          "data": {
+            "sharedMaterials": [
+              "3e716a098f603fc5a1eb14b60ac616f8"
+            ],
+            "castShadows": true,
+            "receiveShadows": true
+          }
+        }
+      ]
+    },
+    {
+      "id": "cv00j2",
+      "name": "moss",
+      "active": true,
+      "tag": "Untagged",
+      "layer": 0,
+      "parent": "cv00j0",
+      "components": [
+        {
+          "type": "Transform",
+          "data": {
+            "position": [
+              0,
+              0,
+              0
+            ],
+            "rotation": [
+              0,
+              0,
+              0
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          }
+        },
+        {
+          "type": "MeshFilter",
+          "enabled": true,
+          "data": {
+            "mesh": "ac082cf1d03d27ee0f8c532f858be0aa#mesh:moss"
+          }
+        },
+        {
+          "type": "MeshRenderer",
+          "enabled": true,
+          "data": {
+            "sharedMaterials": [
+              "cb1c9ce51eaaf82aad98b13c955eceb8"
+            ],
+            "castShadows": true,
+            "receiveShadows": true
+          }
+        }
+      ]
+    },
+    {
+      "id": "cv00j3",
+      "name": "Crest Brazier dawn",
+      "active": true,
+      "tag": "Untagged",
+      "layer": 0,
+      "parent": "cv0007",
+      "components": [
+        {
+          "type": "Transform",
+          "data": {
+            "position": [
+              119.6468128620046,
+              14.275981747014074,
+              59.69699298910854
+            ],
+            "rotation": [
+              0,
+              0,
+              0
+            ],
+            "scale": [
+              0.7,
+              0.7,
+              0.7
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "cv00j4",
+      "name": "stone",
+      "active": true,
+      "tag": "Untagged",
+      "layer": 0,
+      "parent": "cv00j3",
+      "components": [
+        {
+          "type": "Transform",
+          "data": {
+            "position": [
+              0,
+              0,
+              0
+            ],
+            "rotation": [
+              0,
+              0,
+              0
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          }
+        },
+        {
+          "type": "MeshFilter",
+          "enabled": true,
+          "data": {
+            "mesh": "a961182b1e47f15561fcffaab78d1faa#mesh:stone"
+          }
+        },
+        {
+          "type": "MeshRenderer",
+          "enabled": true,
+          "data": {
+            "sharedMaterials": [
+              "3e716a098f603fc5a1eb14b60ac616f8"
+            ],
+            "castShadows": true,
+            "receiveShadows": true
+          }
+        }
+      ]
+    },
+    {
+      "id": "cv00j5",
+      "name": "core",
+      "active": true,
+      "tag": "Untagged",
+      "layer": 0,
+      "parent": "cv00j3",
+      "components": [
+        {
+          "type": "Transform",
+          "data": {
+            "position": [
+              0,
+              0,
+              0
+            ],
+            "rotation": [
+              0,
+              0,
+              0
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          }
+        },
+        {
+          "type": "MeshFilter",
+          "enabled": true,
+          "data": {
+            "mesh": "a961182b1e47f15561fcffaab78d1faa#mesh:core"
+          }
+        },
+        {
+          "type": "MeshRenderer",
+          "enabled": true,
+          "data": {
+            "sharedMaterials": [
+              "af1dd37c8a7dc25f330bf358bd4efe56"
+            ],
+            "castShadows": true,
+            "receiveShadows": true
+          }
+        }
+      ]
+    },
+    {
+      "id": "cv00j6",
+      "name": "Crest Stone gale",
+      "active": true,
+      "tag": "Untagged",
+      "layer": 0,
+      "parent": "cv0007",
+      "components": [
+        {
+          "type": "Transform",
+          "data": {
+            "position": [
+              -3.5,
+              12.82558595140775,
+              -110.5
+            ],
+            "rotation": [
+              0,
+              0,
+              0
+            ],
+            "scale": [
+              0.85,
+              0.85,
+              0.85
+            ]
+          }
+        },
+        {
+          "type": "CrestShrine",
+          "enabled": true,
+          "data": {
+            "crestId": "gale"
+          }
+        }
+      ]
+    },
+    {
+      "id": "cv00j7",
+      "name": "stone",
+      "active": true,
+      "tag": "Untagged",
+      "layer": 0,
+      "parent": "cv00j6",
+      "components": [
+        {
+          "type": "Transform",
+          "data": {
+            "position": [
+              0,
+              0,
+              0
+            ],
+            "rotation": [
+              0,
+              0,
+              0
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          }
+        },
+        {
+          "type": "MeshFilter",
+          "enabled": true,
+          "data": {
+            "mesh": "ac082cf1d03d27ee0f8c532f858be0aa#mesh:stone"
+          }
+        },
+        {
+          "type": "MeshRenderer",
+          "enabled": true,
+          "data": {
+            "sharedMaterials": [
+              "3e716a098f603fc5a1eb14b60ac616f8"
+            ],
+            "castShadows": true,
+            "receiveShadows": true
+          }
+        }
+      ]
+    },
+    {
+      "id": "cv00j8",
+      "name": "moss",
+      "active": true,
+      "tag": "Untagged",
+      "layer": 0,
+      "parent": "cv00j6",
+      "components": [
+        {
+          "type": "Transform",
+          "data": {
+            "position": [
+              0,
+              0,
+              0
+            ],
+            "rotation": [
+              0,
+              0,
+              0
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          }
+        },
+        {
+          "type": "MeshFilter",
+          "enabled": true,
+          "data": {
+            "mesh": "ac082cf1d03d27ee0f8c532f858be0aa#mesh:moss"
+          }
+        },
+        {
+          "type": "MeshRenderer",
+          "enabled": true,
+          "data": {
+            "sharedMaterials": [
+              "cb1c9ce51eaaf82aad98b13c955eceb8"
+            ],
+            "castShadows": true,
+            "receiveShadows": true
+          }
+        }
+      ]
+    },
+    {
+      "id": "cv00j9",
+      "name": "Crest Brazier gale",
+      "active": true,
+      "tag": "Untagged",
+      "layer": 0,
+      "parent": "cv0007",
+      "components": [
+        {
+          "type": "Transform",
+          "data": {
+            "position": [
+              -2.0999999999999943,
+              12.849410882923337,
+              -110.5
+            ],
+            "rotation": [
+              0,
+              0,
+              0
+            ],
+            "scale": [
+              0.7,
+              0.7,
+              0.7
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "cv00ja",
+      "name": "stone",
+      "active": true,
+      "tag": "Untagged",
+      "layer": 0,
+      "parent": "cv00j9",
+      "components": [
+        {
+          "type": "Transform",
+          "data": {
+            "position": [
+              0,
+              0,
+              0
+            ],
+            "rotation": [
+              0,
+              0,
+              0
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          }
+        },
+        {
+          "type": "MeshFilter",
+          "enabled": true,
+          "data": {
+            "mesh": "a961182b1e47f15561fcffaab78d1faa#mesh:stone"
+          }
+        },
+        {
+          "type": "MeshRenderer",
+          "enabled": true,
+          "data": {
+            "sharedMaterials": [
+              "3e716a098f603fc5a1eb14b60ac616f8"
+            ],
+            "castShadows": true,
+            "receiveShadows": true
+          }
+        }
+      ]
+    },
+    {
+      "id": "cv00jb",
+      "name": "core",
+      "active": true,
+      "tag": "Untagged",
+      "layer": 0,
+      "parent": "cv00j9",
+      "components": [
+        {
+          "type": "Transform",
+          "data": {
+            "position": [
+              0,
+              0,
+              0
+            ],
+            "rotation": [
+              0,
+              0,
+              0
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          }
+        },
+        {
+          "type": "MeshFilter",
+          "enabled": true,
+          "data": {
+            "mesh": "a961182b1e47f15561fcffaab78d1faa#mesh:core"
+          }
+        },
+        {
+          "type": "MeshRenderer",
+          "enabled": true,
+          "data": {
+            "sharedMaterials": [
+              "af1dd37c8a7dc25f330bf358bd4efe56"
+            ],
+            "castShadows": true,
+            "receiveShadows": true
+          }
+        }
+      ]
+    },
+    {
+      "id": "cv00jc",
+      "name": "Crest Stone shade",
+      "active": true,
+      "tag": "Untagged",
+      "layer": 0,
+      "parent": "cv0007",
+      "components": [
+        {
+          "type": "Transform",
+          "data": {
+            "position": [
+              -42.5,
+              14.297171980142593,
+              -104.5
+            ],
+            "rotation": [
+              0,
+              -25,
+              0
+            ],
+            "scale": [
+              0.85,
+              0.85,
+              0.85
+            ]
+          }
+        },
+        {
+          "type": "CrestShrine",
+          "enabled": true,
+          "data": {
+            "crestId": "shade"
+          }
+        }
+      ]
+    },
+    {
+      "id": "cv00jd",
+      "name": "stone",
+      "active": true,
+      "tag": "Untagged",
+      "layer": 0,
+      "parent": "cv00jc",
+      "components": [
+        {
+          "type": "Transform",
+          "data": {
+            "position": [
+              0,
+              0,
+              0
+            ],
+            "rotation": [
+              0,
+              0,
+              0
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          }
+        },
+        {
+          "type": "MeshFilter",
+          "enabled": true,
+          "data": {
+            "mesh": "ac082cf1d03d27ee0f8c532f858be0aa#mesh:stone"
+          }
+        },
+        {
+          "type": "MeshRenderer",
+          "enabled": true,
+          "data": {
+            "sharedMaterials": [
+              "3e716a098f603fc5a1eb14b60ac616f8"
+            ],
+            "castShadows": true,
+            "receiveShadows": true
+          }
+        }
+      ]
+    },
+    {
+      "id": "cv00je",
+      "name": "moss",
+      "active": true,
+      "tag": "Untagged",
+      "layer": 0,
+      "parent": "cv00jc",
+      "components": [
+        {
+          "type": "Transform",
+          "data": {
+            "position": [
+              0,
+              0,
+              0
+            ],
+            "rotation": [
+              0,
+              0,
+              0
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          }
+        },
+        {
+          "type": "MeshFilter",
+          "enabled": true,
+          "data": {
+            "mesh": "ac082cf1d03d27ee0f8c532f858be0aa#mesh:moss"
+          }
+        },
+        {
+          "type": "MeshRenderer",
+          "enabled": true,
+          "data": {
+            "sharedMaterials": [
+              "cb1c9ce51eaaf82aad98b13c955eceb8"
+            ],
+            "castShadows": true,
+            "receiveShadows": true
+          }
+        }
+      ]
+    },
+    {
+      "id": "cv00jf",
+      "name": "Crest Brazier shade",
+      "active": true,
+      "tag": "Untagged",
+      "layer": 0,
+      "parent": "cv0007",
+      "components": [
+        {
+          "type": "Transform",
+          "data": {
+            "position": [
+              -41.23116909814868,
+              13.969932819846152,
+              -103.90833443356303
+            ],
+            "rotation": [
+              0,
+              0,
+              0
+            ],
+            "scale": [
+              0.7,
+              0.7,
+              0.7
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "cv00jg",
+      "name": "stone",
+      "active": true,
+      "tag": "Untagged",
+      "layer": 0,
+      "parent": "cv00jf",
+      "components": [
+        {
+          "type": "Transform",
+          "data": {
+            "position": [
+              0,
+              0,
+              0
+            ],
+            "rotation": [
+              0,
+              0,
+              0
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          }
+        },
+        {
+          "type": "MeshFilter",
+          "enabled": true,
+          "data": {
+            "mesh": "a961182b1e47f15561fcffaab78d1faa#mesh:stone"
+          }
+        },
+        {
+          "type": "MeshRenderer",
+          "enabled": true,
+          "data": {
+            "sharedMaterials": [
+              "3e716a098f603fc5a1eb14b60ac616f8"
+            ],
+            "castShadows": true,
+            "receiveShadows": true
+          }
+        }
+      ]
+    },
+    {
+      "id": "cv00jh",
+      "name": "core",
+      "active": true,
+      "tag": "Untagged",
+      "layer": 0,
+      "parent": "cv00jf",
+      "components": [
+        {
+          "type": "Transform",
+          "data": {
+            "position": [
+              0,
+              0,
+              0
+            ],
+            "rotation": [
+              0,
+              0,
+              0
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          }
+        },
+        {
+          "type": "MeshFilter",
+          "enabled": true,
+          "data": {
+            "mesh": "a961182b1e47f15561fcffaab78d1faa#mesh:core"
+          }
+        },
+        {
+          "type": "MeshRenderer",
+          "enabled": true,
+          "data": {
+            "sharedMaterials": [
+              "af1dd37c8a7dc25f330bf358bd4efe56"
+            ],
+            "castShadows": true,
+            "receiveShadows": true
+          }
+        }
+      ]
+    },
+    {
+      "id": "cv00ji",
+      "name": "Crest Stone ember",
+      "active": true,
+      "tag": "Untagged",
+      "layer": 0,
+      "parent": "cv0007",
+      "components": [
+        {
+          "type": "Transform",
+          "data": {
+            "position": [
+              107.5,
+              19.61497038602829,
+              -61.5
+            ],
+            "rotation": [
+              0,
+              15,
+              0
+            ],
+            "scale": [
+              0.85,
+              0.85,
+              0.85
+            ]
+          }
+        },
+        {
+          "type": "CrestShrine",
+          "enabled": true,
+          "data": {
+            "crestId": "ember"
+          }
+        }
+      ]
+    },
+    {
+      "id": "cv00jj",
+      "name": "stone",
+      "active": true,
+      "tag": "Untagged",
+      "layer": 0,
+      "parent": "cv00ji",
+      "components": [
+        {
+          "type": "Transform",
+          "data": {
+            "position": [
+              0,
+              0,
+              0
+            ],
+            "rotation": [
+              0,
+              0,
+              0
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          }
+        },
+        {
+          "type": "MeshFilter",
+          "enabled": true,
+          "data": {
+            "mesh": "ac082cf1d03d27ee0f8c532f858be0aa#mesh:stone"
+          }
+        },
+        {
+          "type": "MeshRenderer",
+          "enabled": true,
+          "data": {
+            "sharedMaterials": [
+              "3e716a098f603fc5a1eb14b60ac616f8"
+            ],
+            "castShadows": true,
+            "receiveShadows": true
+          }
+        }
+      ]
+    },
+    {
+      "id": "cv00jk",
+      "name": "moss",
+      "active": true,
+      "tag": "Untagged",
+      "layer": 0,
+      "parent": "cv00ji",
+      "components": [
+        {
+          "type": "Transform",
+          "data": {
+            "position": [
+              0,
+              0,
+              0
+            ],
+            "rotation": [
+              0,
+              0,
+              0
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          }
+        },
+        {
+          "type": "MeshFilter",
+          "enabled": true,
+          "data": {
+            "mesh": "ac082cf1d03d27ee0f8c532f858be0aa#mesh:moss"
+          }
+        },
+        {
+          "type": "MeshRenderer",
+          "enabled": true,
+          "data": {
+            "sharedMaterials": [
+              "cb1c9ce51eaaf82aad98b13c955eceb8"
+            ],
+            "castShadows": true,
+            "receiveShadows": true
+          }
+        }
+      ]
+    },
+    {
+      "id": "cv00jl",
+      "name": "Crest Brazier ember",
+      "active": true,
+      "tag": "Untagged",
+      "layer": 0,
+      "parent": "cv0007",
+      "components": [
+        {
+          "type": "Transform",
+          "data": {
+            "position": [
+              108.8522961568047,
+              19.61497038602829,
+              -61.862346663143526
+            ],
+            "rotation": [
+              0,
+              0,
+              0
+            ],
+            "scale": [
+              0.7,
+              0.7,
+              0.7
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "cv00jm",
+      "name": "stone",
+      "active": true,
+      "tag": "Untagged",
+      "layer": 0,
+      "parent": "cv00jl",
+      "components": [
+        {
+          "type": "Transform",
+          "data": {
+            "position": [
+              0,
+              0,
+              0
+            ],
+            "rotation": [
+              0,
+              0,
+              0
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          }
+        },
+        {
+          "type": "MeshFilter",
+          "enabled": true,
+          "data": {
+            "mesh": "a961182b1e47f15561fcffaab78d1faa#mesh:stone"
+          }
+        },
+        {
+          "type": "MeshRenderer",
+          "enabled": true,
+          "data": {
+            "sharedMaterials": [
+              "3e716a098f603fc5a1eb14b60ac616f8"
+            ],
+            "castShadows": true,
+            "receiveShadows": true
+          }
+        }
+      ]
+    },
+    {
+      "id": "cv00jn",
+      "name": "core",
+      "active": true,
+      "tag": "Untagged",
+      "layer": 0,
+      "parent": "cv00jl",
+      "components": [
+        {
+          "type": "Transform",
+          "data": {
+            "position": [
+              0,
+              0,
+              0
+            ],
+            "rotation": [
+              0,
+              0,
+              0
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          }
+        },
+        {
+          "type": "MeshFilter",
+          "enabled": true,
+          "data": {
+            "mesh": "a961182b1e47f15561fcffaab78d1faa#mesh:core"
+          }
+        },
+        {
+          "type": "MeshRenderer",
+          "enabled": true,
+          "data": {
+            "sharedMaterials": [
+              "af1dd37c8a7dc25f330bf358bd4efe56"
+            ],
+            "castShadows": true,
+            "receiveShadows": true
+          }
+        }
+      ]
+    },
+    {
+      "id": "cv00jo",
+      "name": "Lair silvergill",
+      "active": true,
+      "tag": "Untagged",
+      "layer": 0,
+      "parent": "cv0008",
+      "components": [
+        {
+          "type": "Transform",
+          "data": {
+            "position": [
+              110.5,
+              13.917141099770863,
+              36.5
+            ],
+            "rotation": [
+              0,
+              0,
+              0
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          }
+        },
+        {
+          "type": "BossLair",
+          "enabled": true,
+          "data": {
+            "enemyId": "silvergill"
+          }
+        }
+      ]
+    },
+    {
+      "id": "cv00jp",
+      "name": "Lair galecrest",
+      "active": true,
+      "tag": "Untagged",
+      "layer": 0,
+      "parent": "cv0008",
+      "components": [
+        {
+          "type": "Transform",
+          "data": {
+            "position": [
+              43.5,
+              14.38899678985278,
+              -106.5
+            ],
+            "rotation": [
+              0,
+              0,
+              0
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          }
+        },
+        {
+          "type": "BossLair",
+          "enabled": true,
+          "data": {
+            "enemyId": "galecrest"
+          }
+        }
+      ]
+    },
+    {
+      "id": "cv00jq",
+      "name": "Lair weaver",
+      "active": true,
+      "tag": "Untagged",
+      "layer": 0,
+      "parent": "cv0008",
+      "components": [
+        {
+          "type": "Transform",
+          "data": {
+            "position": [
+              -132.5,
+              12.889260686106153,
+              -9.5
+            ],
+            "rotation": [
+              0,
+              0,
+              0
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          }
+        },
+        {
+          "type": "BossLair",
+          "enabled": true,
+          "data": {
+            "enemyId": "weaver"
+          }
+        }
+      ]
+    },
+    {
+      "id": "cv00jr",
+      "name": "Lair hollowhelm",
+      "active": true,
+      "tag": "Untagged",
+      "layer": 0,
+      "parent": "cv0008",
+      "components": [
+        {
+          "type": "Transform",
+          "data": {
+            "position": [
+              91.5,
+              19.61497038602829,
+              -102.5
+            ],
+            "rotation": [
+              0,
+              0,
+              0
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          }
+        },
+        {
+          "type": "BossLair",
+          "enabled": true,
+          "data": {
+            "enemyId": "hollowhelm"
+          }
+        }
+      ]
+    },
+    {
+      "id": "cv00js",
       "name": "Lantern Seal",
       "active": true,
       "tag": "Untagged",
@@ -31538,12 +33259,12 @@
       ]
     },
     {
-      "id": "cv00ip",
+      "id": "cv00jt",
       "name": "Seal",
       "active": true,
       "tag": "Untagged",
       "layer": 0,
-      "parent": "cv00io",
+      "parent": "cv00js",
       "components": [
         {
           "type": "Transform",
@@ -31586,7 +33307,7 @@
       ]
     },
     {
-      "id": "cv00iq",
+      "id": "cv00ju",
       "name": "Sprite",
       "active": true,
       "tag": "Untagged",
@@ -31634,7 +33355,7 @@
       ]
     },
     {
-      "id": "cv00ir",
+      "id": "cv00jv",
       "name": "Shadow",
       "active": true,
       "tag": "Untagged",

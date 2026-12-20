@@ -46,8 +46,19 @@ trận tự đổi theo thiết bị vừa dùng (bàn phím hay tay cầm). Chu
 - **6 vùng**: Thornbury Village, Silvermere Riverside, Windmere Hills, Glimmerwood, Emberhold Castle, Ashfall Sanctum.
 - **Cốt truyện chính** 7 bước tới trùm Morcant, the Ashen Warden (2 phase) và đoạn kết + credits.
 - **4 nhiệm vụ phụ**: The Lost Hairpin, Stones for the Forge, A Jar of Fireflies, The Trampled Field.
-- **Chiến đấu theo lượt** (kiểu Octopath Traveler): thanh lượt, khiên + điểm yếu (8 loại sát thương), Break, BP / Boost,
-  kỹ năng, trạng thái (độc, tăng / giảm công thủ), vật phẩm, phòng thủ, bỏ chạy, hit-stop / rung / knockback.
+- **Chiến đấu theo lượt**: thanh lượt, khiên + điểm yếu (8 loại sát thương), Break, BP / Boost, kỹ năng, vật phẩm,
+  phòng thủ, bỏ chạy, hit-stop / rung / knockback. Trạng thái: độc, ATK / DEF ↑↓, Sleep, Blind, Silence, Burn,
+  Frost, Stun, Webbed (thời tiết tương tác: mưa dập Burn, bão kéo dài Frost). Quái lớn **gồng chiêu** báo trước một
+  lượt — Break trong lượt đó thì chiêu bị hủy.
+- **Lantern Crests** (nghề phụ): 6 crest ở 6 cột đá ẩn khắp bản đồ (Bulwark, Frost, Dawn, Gale, Shade, Ember). Mỗi
+  nhân vật gắn 1 crest: thêm 1 loại vũ khí, 4 kỹ năng mở dần theo JP (nhận sau mỗi trận), 1 kỹ năng bị động và
+  chỉ số cộng thêm. JP giữ lại khi tháo crest.
+- **Kỹ năng bị động**: 14 loại (Counter, Weakness Hunter, BP Saver, Night Owl, Last Stand...), 1–4 ô mở theo cấp
+  (1 / 8 / 15 / 22).
+- **Lantern Link**: thanh chung đầy dần mỗi lần Break; tung đòn đôi của 2 nhân vật (6 cặp, mỗi
+  cặp một đòn và một cảnh quay riêng).
+- **4 mini-boss** trong hang ổ (sông, đồi, rừng, lâu đài), đứng chờ ở chỗ của mình tới khi bị hạ; mỗi con có cơ
+  chế riêng. Tổng cộng 28 loại quái (có biến thể theo đêm / thời tiết).
 - **Phát triển**: EXP / cấp, kỹ năng mở theo cấp, trang bị (vũ khí / giáp / phụ kiện), cửa hàng, vàng, rương.
 - **Ngày đêm**: đồng hồ trong game (HUD góc phải trên), mặt trời / mặt trăng, màu ánh sáng, sương, grading; đèn
   lồng, cửa sổ, đuốc sáng lên khi trời tối; nhân vật cầm đèn; đom đóm ban đêm, chim hót ban ngày, dế / cú đêm.
@@ -66,8 +77,11 @@ trận tự đổi theo thiết bị vừa dùng (bàn phím hay tay cầm). Chu
 - **Monster Notes**: trang mỗi loại quái đã gặp (HP, điểm yếu đã lộ, đồ rơi, vùng sống, số lần hạ); đủ nửa sổ được
   Naturalist's Badge, đủ cả sổ được Hunter's Monocle.
 - **Độ khó** Story / Normal / Hard (HP / ATK quái, EXP, vàng), đổi bất cứ lúc nào trong Settings.
-- **Đồ họa** (Settings ▸ Graphics…): preset Quality / Balanced / Fast, bóng, mật độ cỏ, Render Scale, post-processing,
-  tilt-shift. Đo bản build ở 1920×1080 trên GTX 1650: Quality ~20 fps, Balanced ~28 fps, Fast ~72 fps (trung vị).
+- **Đồ họa** (Settings ▸ Graphics…): preset Quality / Balanced / Fast / Lite, bóng (Off / Low / High), mật độ cỏ,
+  Render Scale, post-processing, tilt-shift. Lần chạy đầu game tự chọn preset theo máy (GPU, số nhân CPU, RAM,
+  điện thoại hay không). **Auto-Adjust** (bật sẵn): nếu trung vị 4 giây dưới 45 fps, game tự hạ từng bước (Render
+  Scale → cỏ → post → bóng...) và báo ở góc trên. Đo bản build 1920×1080 trên GTX 1650: Quality ~20 fps,
+  Balanced ~28 fps, Fast ~72 fps (trung vị); 1280×720 Lite: 62 draw call / frame.
 
 ## Dữ liệu (sửa không cần đụng code)
 

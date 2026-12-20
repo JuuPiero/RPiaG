@@ -2,9 +2,10 @@
 // save slots, shops.
 import { Sfx } from './Audio';
 import { type ActionId, controls } from './Controls';
-import { ENEMIES, HEROES, ITEMS, type ItemDef, SHOPS, type StatKey, TYPE_ICONS, TYPE_NAMES, xpToNext } from './Data';
+import { CRESTS, ENEMIES, HEROES, ITEMS, type ItemDef, PASSIVES, SHOPS, SKILLS, type StatKey, TYPE_ICONS, TYPE_NAMES, passiveSlots, xpToNext } from './Data';
 import type { GameManager } from './GameManager';
-import { AUTO_SLOT, type Difficulty, GameState, type MemberState, SLOT_COUNT, formatTime, skillsOf, statsOf } from './State';
+import { GRAPHICS_PRESETS, presetOf } from './Perf';
+import { AUTO_SLOT, type Difficulty, GameState, type MemberState, type Settings, SLOT_COUNT, activePassives, formatTime, jpOf, knownPassives, skillsOf, statsOf } from './State';
 import { type ListItem, esc } from './Ui';
 import { World } from './World';
 
@@ -48,23 +49,24 @@ export class Menus {
       const i = await this.ui.list({
         title: 'Menu', x: 40, y: 70, width: 230, index,
         items: [
-          { label: 'Status' }, { label: 'Items' }, { label: 'Skills' }, { label: 'Equipment' }, { label: 'Quests' },
+          { label: 'Status' }, { label: 'Items' }, { label: 'Skills' }, { label: 'Equipment' }, { label: 'Crests & Passives' }, { label: 'Quests' },
           { label: 'Map' }, { label: 'Monster Notes' }, { label: 'Save Journey' }, { label: 'Settings' }, { label: 'Return to Title' }, { label: 'Close' },
         ],
       });
       info.remove();
-      if (i < 0 || i === 10) return false;
+      if (i < 0 || i === 11) return false;
       index = i;
       if (i === 0) await this.statusMenu();
       if (i === 1) await this.itemMenu();
       if (i === 2) await this.skillMenu();
       if (i === 3) await this.equipMenu();
-      if (i === 4) await this.questMenu();
-      if (i === 5 && (await this.g.openMap())) return false;
-      if (i === 6) await this.monsterNotes();
-      if (i === 7) await this.saveMenu();
-      if (i === 8) await this.settingsMenu(640, 360);
-      if (i === 9) {
+      if (i === 4) await this.crestMenu();
+      if (i === 5) await this.questMenu();
+      if (i === 6 && (await this.g.openMap())) return false;
+      if (i === 7) await this.monsterNotes();
+      if (i === 8) await this.saveMenu();
+      if (i === 9) await this.settingsMenu(640, 360);
+      if (i === 10) {
         const c = await this.ui.list({ title: 'Return to title?', items: [{ label: 'No' }, { label: 'Yes (unsaved progress is lost)' }], x: 640, y: 360, anchor: 'c', width: 320 });
         if (c === 1) return true;
       }
@@ -96,6 +98,8 @@ export class Menus {
         info = this.ui.info(
           `${this.memberCard(m)}<div class="stats">${stats}</div><h3 style="margin-top:12px">Equipment</h3>${eq}
            <h3 style="margin-top:12px">Skills</h3>${skillsOf(m).map((sk) => `<div class="row"><span>${sk.name}</span><span class="dim">${sk.sp} SP</span></div>`).join('')}
+           <h3 style="margin-top:12px">Crest · Passives</h3><div class="row"><span class="dim">Crest</span><span>${m.crest ? `${CRESTS[m.crest].name} (${CRESTS[m.crest].job})` : '—'}</span></div>
+           ${activePassives(m).map((p) => `<div class="row"><span>${PASSIVES[p].name}</span><span class="dim">${esc(PASSIVES[p].desc)}</span></div>`).join('')}
            <div class="dim" style="margin-top:10px">${esc(HEROES[m.id].bio)}</div>`,
           360, 70, 480,
         );
@@ -122,11 +126,99 @@ export class Menus {
       m.sp = Math.min(s.sp, m.sp + it.sp);
       used = true;
     }
-    if (it.cure && m.poison) {
+    if ((it.cure || it.cureAll) && m.poison) {
       m.poison = 0;
       used = true;
     }
     return used;
+  }
+
+  // ---------------------------------------------------------------- crests + passives
+  private crestHtml(m: MemberState) {
+    const c = m.crest ? CRESTS[m.crest] : null;
+    const slots = passiveSlots(m.level);
+    const act = activePassives(m);
+    let html = `<h3>${HEROES[m.id].name} · Lv ${m.level}</h3>`;
+    if (c) {
+      const jp = jpOf(m, c.id);
+      html += `<div class="crest-head"><i class="crest-dot" style="background:${c.color}"></i><b>${esc(c.name)}</b> — ${esc(c.job)}</div>
+        <div class="dim">${esc(c.desc)}</div>
+        <div class="row"><span class="dim">Weapon</span><span>${TYPE_ICONS[c.weapon]} ${TYPE_NAMES[c.weapon]}</span></div>
+        <div class="row"><span class="dim">Bonus</span><span>${(Object.keys(c.bonus) as StatKey[]).map((k) => `${STAT_NAMES[k]} +${c.bonus[k]}`).join(', ')}</span></div>
+        <div class="row"><span class="dim">JP</span><span>${jp} / ${c.masterJp}${jp >= c.masterJp ? ' ★ Mastered' : ''}</span></div>
+        <div class="bar xp"><i style="width:${(100 * jp) / c.masterJp}%"></i></div>`;
+      html += c.skills.map(([id, need]) => `<div class="row"><span>${jp >= need ? '✓' : '·'} ${SKILLS[id].name}</span><span class="dim">${jp >= need ? `${SKILLS[id].sp} SP` : `${need} JP`}</span></div>`).join('');
+      html += `<div class="row"><span>${jp >= c.masterJp ? '✓' : '·'} ${PASSIVES[c.passive].name} (passive)</span><span class="dim">${c.masterJp} JP</span></div>`;
+    } else html += '<div class="dim">No crest. Wear one to learn a second job: its skills, a second weapon and a passive when mastered. Battles give JP to the worn crest.</div>';
+    html += `<h3 style="margin-top:12px">Passives (${act.length}/${slots} slots)</h3>`;
+    html += knownPassives(m).map((p) => `<div class="row"><span>${act.includes(p) ? '◆' : '◇'} ${PASSIVES[p].name}</span><span class="dim">${esc(PASSIVES[p].desc)}</span></div>`).join('');
+    html += '<div class="dim" style="margin-top:6px">More slots at levels 8, 15 and 22.</div>';
+    return html;
+  }
+
+  private async crestMenu() {
+    const m = await this.pickMember('Crests & Passives', () => true, 40, 70);
+    if (!m) return;
+    let idx = 0;
+    for (;;) {
+      const slots = passiveSlots(m.level);
+      const act = activePassives(m);
+      const info = this.ui.info(this.crestHtml(m), 640, 70, 520);
+      const items: ListItem[] = [
+        { label: 'Crest', right: m.crest ? CRESTS[m.crest].job : '—', desc: 'Wear a Lantern Crest found in the shrines of Cloudvale.' },
+        ...Array.from({ length: slots }, (_, k) => ({ label: `Passive ${k + 1}`, right: act[k] ? PASSIVES[act[k]].name : '—', desc: act[k] ? PASSIVES[act[k]].desc : 'An empty slot.' })),
+      ];
+      const i = await this.ui.list({ title: HEROES[m.id].name, x: 330, y: 70, width: 290, index: idx, items, showDesc: true });
+      info.remove();
+      if (i < 0) return;
+      idx = i;
+      if (i === 0) {
+        const owned = this.st.data.crests ?? [];
+        if (!owned.length) {
+          this.ui.toast('No crest found yet. Lantern Crests rest in shrines across Cloudvale.');
+          continue;
+        }
+        const opts = ['', ...owned];
+        let info2: HTMLElement | null = null;
+        const c = await this.ui.list({
+          title: 'Wear a crest', x: 330, y: 260, width: 300, showDesc: true,
+          items: opts.map((id) => {
+            if (!id) return { label: '(None)', desc: 'Take the crest off.' };
+            const cr = CRESTS[id];
+            const who = this.st.party.find((x) => x.crest === id && x !== m);
+            return { label: cr.job, right: who ? HEROES[who.id].name : `${jpOf(m, id)} JP`, desc: `${cr.name}: ${cr.desc}` };
+          }),
+          onMove: (k) => {
+            info2?.remove();
+            const copy: MemberState = { ...m, crest: opts[k] || undefined };
+            info2 = this.ui.info(this.crestHtml(copy), 640, 70, 520);
+          },
+        });
+        (info2 as HTMLElement | null)?.remove();
+        if (c < 0) continue;
+        this.st.wearCrest(m, opts[c]);
+        Sfx.play('confirm');
+        this.ui.invalidateHud();
+        continue;
+      }
+      const slot = i - 1;
+      const free = knownPassives(m).filter((p) => !act.includes(p) || act[slot] === p);
+      const opts = ['', ...free];
+      const p = await this.ui.list({
+        title: `Passive ${slot + 1}`, x: 330, y: 260, width: 340, showDesc: true,
+        items: opts.map((id) => (id ? { label: PASSIVES[id].name, desc: PASSIVES[id].desc } : { label: '(Empty)', desc: 'Clear this slot.' })),
+      });
+      if (p < 0) continue;
+      const next = [...act];
+      if (opts[p]) next[slot] = opts[p];
+      else next.splice(slot, 1);
+      m.passives = next.filter(Boolean);
+      const s = statsOf(m);
+      m.hp = Math.min(m.hp, s.hp);
+      m.sp = Math.min(m.sp, s.sp);
+      Sfx.play('confirm');
+      this.ui.invalidateHud();
+    }
   }
 
   private async itemMenu() {
@@ -384,36 +476,30 @@ export class Menus {
   /** Settings ▸ Graphics: a preset row + each option. */
   async graphicsMenu() {
     const s = this.g.settings;
-    const PRESETS = {
-      Quality: { shadows: 'High', grass: 1, renderScale: 1, post: true, tiltShift: true },
-      Balanced: { shadows: 'High', grass: 0.6, renderScale: 0.85, post: true, tiltShift: true },
-      Fast: { shadows: 'Low', grass: 0.3, renderScale: 0.67, post: false, tiltShift: false },
-    } as const;
-    const preset = () => (Object.keys(PRESETS) as (keyof typeof PRESETS)[]).find((k) => {
-      const p = PRESETS[k];
-      return p.shadows === s.shadows && p.grass === s.grass && p.renderScale === s.renderScale && p.post === s.post && p.tiltShift === s.tiltShift;
-    }) ?? 'Custom';
+    const preset = () => presetOf(s);
     const cycle = <T,>(list: T[], v: T, dir: number) => list[(Math.max(0, list.indexOf(v)) + dir + list.length) % list.length];
     const rows = (): ListItem[] => [
-      { label: 'Preset', right: preset(), desc: 'Quality = everything on. Balanced = less grass, 85% render scale. Fast = for weak graphics cards.' },
-      { label: 'Shadows', right: s.shadows, desc: 'Low = shorter, simpler sun shadows.' },
-      { label: 'Grass', right: `${Math.round(s.grass * 100)}%`, desc: 'How dense the grass on the ground is (grass costs the most on weak graphics cards).' },
+      { label: 'Preset', right: preset(), desc: 'Quality = everything on. Balanced = less grass, 85% render scale. Fast = for weak graphics cards. Lite = for the weakest machines.' },
+      { label: 'Shadows', right: s.shadows, desc: 'Low = shorter, simpler sun shadows. Off = none (the fastest).' },
+      { label: 'Grass', right: s.grass > 0 ? `${Math.round(s.grass * 100)}%` : 'Off', desc: 'How dense the grass on the ground is (grass costs the most on weak graphics cards).' },
       { label: 'Render Scale', right: `${Math.round(s.renderScale * 100)}%`, desc: 'Draws fewer pixels and sharpens the image back up (FSR). Lower = faster.' },
       { label: 'Post-Processing', right: s.post ? 'On' : 'Off', desc: 'Bloom, color grading and the soft glow of lights.' },
       { label: 'Diorama Blur (tilt-shift)', right: s.tiltShift ? 'On' : 'Off', desc: 'Blurs the foreground / background like a miniature diorama.' },
+      { label: 'Auto-Adjust', right: s.autoQuality ? 'On' : 'Off', desc: 'Lowers these settings by itself, one step at a time, while the game runs below 45 fps.' },
       { label: 'Done' },
     ];
     await this.optionList('Graphics', 640, 360, rows, (i, dir) => {
       if (i === 0) {
-        const keys = Object.keys(PRESETS) as (keyof typeof PRESETS)[];
+        const keys = Object.keys(GRAPHICS_PRESETS);
         const cur = preset();
-        const k = keys[(Math.max(-1, keys.indexOf(cur as keyof typeof PRESETS)) + dir + keys.length) % keys.length];
-        Object.assign(s, PRESETS[k]);
-      } else if (i === 1) s.shadows = s.shadows === 'Low' ? 'High' : 'Low';
-      else if (i === 2) s.grass = cycle([0.3, 0.6, 1], s.grass, dir);
+        const k = keys[(Math.max(-1, keys.indexOf(cur)) + dir + keys.length) % keys.length];
+        Object.assign(s, GRAPHICS_PRESETS[k]);
+      } else if (i === 1) s.shadows = cycle<Settings['shadows']>(['Off', 'Low', 'High'], s.shadows, dir);
+      else if (i === 2) s.grass = cycle([0, 0.3, 0.6, 1], s.grass, dir);
       else if (i === 3) s.renderScale = cycle([0.5, 0.67, 0.85, 1], s.renderScale, dir);
       else if (i === 4) s.post = !s.post;
       else if (i === 5) s.tiltShift = !s.tiltShift;
+      else if (i === 6) s.autoQuality = !s.autoQuality;
       else return false;
       return true;
     });
@@ -467,13 +553,19 @@ export class Menus {
         const weak = e.weak.map((t) => (st.flag(`weak:${id}:${t}`) > 0 ? `<span class="wk">${TYPE_ICONS[t]} ${TYPE_NAMES[t]}</span>` : '<span class="wk unknown">?</span>')).join(' ');
         const drops = (e.drops ?? []).map(([d, p]) => `${ITEMS[d].name} (${Math.round(p * 100)}%)`).join(', ') || '—';
         const where = this.g.habitats(id);
+        const traits: string[] = [];
+        if (e.charge) traits.push(`Gathers power for <b>${SKILLS[e.charge.skill].name}</b> — Break it to cancel the blow.`);
+        if (e.mech === 'submerge') traits.push('Dives under the water every other turn: only Bow, Ice and Wind reach it then.');
+        if (e.mech === 'stance' && e.stances) traits.push(`Changes stance every 3 rounds (Sun by day, Moon by night): weak to ${e.stances.sun.map((t) => TYPE_NAMES[t]).join(' / ')} or ${e.stances.moon.map((t) => TYPE_NAMES[t]).join(' / ')}.`);
+        if (e.mech === 'tailwind') traits.push('Acts twice when the wind blows strong (storms) or when wounded.');
+        if (e.boss) traits.push('Shrugs off Sleep, Stun and webs.');
         info = this.ui.info(
           `<div class="mon-card"><i class="mon mon-${e.sheet}"></i><div><h3>${esc(e.name)}${e.boss ? ' <span class="boss">BOSS</span>' : ''}</h3>
            <div class="row"><span class="dim">HP</span><span>${e.stats.hp}</span></div><div class="row"><span class="dim">Shields</span><span>🛡 ${e.shields}</span></div>
            <div class="row"><span class="dim">Defeated</span><span>${st.flag(`kills:${id}`)}</span></div></div></div>
            <h3 style="margin-top:10px">Weaknesses</h3><div class="weaks">${weak}</div>
            <h3 style="margin-top:10px">Spoils</h3><div>${esc(drops)} · ${e.xp} EXP · ${e.gold} gold</div>
-           <h3 style="margin-top:10px">Habitat</h3><div class="dim">${esc(where || 'Unknown')}</div>`,
+           <h3 style="margin-top:10px">Habitat</h3><div class="dim">${esc(where || 'Unknown')}</div>${traits.length ? `<h3 style="margin-top:10px">Traits</h3>${traits.map((t) => `<div class="dim">• ${t}</div>`).join('')}` : ''}`,
           420, 70, 460,
         );
       };

@@ -201,7 +201,7 @@ for (const name of Object.keys(Spec.EXTERNALS)) if (!externalsDeclared.has(name)
 // ---- knots the game calls
 const story = new Story(json);
 const knots = new Set([...story.mainContentContainer.namedContent.keys()]);
-for (const k of ['intro', 'found', 'ending']) if (!knots.has(k)) err(`missing knot '${k}'`);
+for (const k of ['intro', 'found', 'ending', 'crest_found', 'lair']) if (!knots.has(k)) err(`missing knot '${k}'`);
 for (const id of npcIds) if (!knots.has(`npc_${id}`)) err(`Npc '${id}' of the scene has no knot npc_${id}`);
 for (const id of triggerIds) if (!knots.has(`trigger_${id}`)) err(`EventTrigger '${id}' of the scene has no knot trigger_${id}`);
 for (const k of knots) {
