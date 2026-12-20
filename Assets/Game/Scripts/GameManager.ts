@@ -342,6 +342,9 @@ export class GameManager extends MonoBehaviour {
   }
 
   private async enterWorld() {
+    // leave the title first: its orbiting camera (`titleCamera`, run while mode is 'title') would re-frame the
+    // lantern over the `follow` of the teleport during the load's fade-in
+    this.setMode('event');
     this.ui.show('#title', false);
     this.atmo.setHour(this.state.data.hour ?? this.clock.startHour);
     this.atmo.weather.restore(this.state.data.weather);
