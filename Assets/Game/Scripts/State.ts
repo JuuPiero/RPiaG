@@ -2,6 +2,7 @@
 // save slots (PlayerPrefs, JSON).
 import { PlayerPrefs } from '@pia/core';
 import { HEROES, ITEMS, MAX_LEVEL, SKILLS, type StatKey, type Stats, xpToNext } from './Data';
+import type { WeatherSave } from './Sky';
 
 export interface MemberState {
   id: string;
@@ -29,6 +30,9 @@ export interface SaveData {
   playTime: number;
   shrine: string;
   savedAt: number;
+  /** time of day (0-24) and the weather (Sky.ts); missing in old saves */
+  hour?: number;
+  weather?: WeatherSave;
 }
 
 export interface Settings { music: number; sfx: number; textSpeed: number; tiltShift: boolean; encounterRate: number }

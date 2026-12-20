@@ -18,6 +18,12 @@ const quick = process.argv.includes('--quick');
 const projectDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const root = path.join(projectDir, 'Assets/Game');
 const guidOf = (rel) => crypto.createHash('md5').update(`cloudvale:${rel}`).digest('hex');
+/** A hand-written data file (Data/*.json): its meta gets the generator's GUID. */
+const dataFileGuid = (rel) => {
+  const g = guidOf(rel);
+  fs.writeFileSync(path.join(root, `${rel}.meta`), JSON.stringify({ guid: g, importer: {} }, null, 2) + '\n');
+  return g;
+};
 const writeMeta = (file, guid, importer = {}) => fs.writeFileSync(`${file}.meta`, JSON.stringify({ guid, importer }, null, 2) + '\n');
 const put = (rel, data, importer) => {
   const file = path.join(root, rel);
@@ -141,6 +147,8 @@ const fxTex = async (name, size, fn) => {
   return putPng(`World/Textures/FX/${name}.png`, img, { wrapMode: 'Clamp' });
 };
 const FXT = {
+  // a rain streak: U runs along the direction of travel in stretched particles
+  streak: await fxTex('Streak', 32, (u, v) => [1, 1, 1, Math.exp(-v * v * 10) * clamp(1.15 - Math.abs(u)) * 0.95]),
   glow: await fxTex('Glow', 64, (u, v) => { const d = Math.hypot(u, v); return [1, 1, 1, Math.pow(clamp(1 - d), 2.2)]; }),
   star: await fxTex('Star', 64, (u, v) => {
     const d = Math.hypot(u, v);
@@ -991,10 +999,20 @@ for (const [x, z, l] of [[200, 256.5, true], [210, 256.8, false], [177, 244, tru
     // embers and ash drifting over the castle
     ['ruins', 0.2, { rateOverTime: 16, startLifetime: [3, 5], startSpeed: [0.3, 0.9], startSize: [0.04, 0.09], shape: 'Box', boxSize: [32, 1, 26], gravityModifier: -0.01, colorStart: [1, 0.6, 0.25, 1], colorEnd: [0.8, 0.2, 0.05, 0], velocityOverLifetime: [0.3, 0, 0.1], texture: FXT.ember, maxParticles: 110 }],
   ];
+  // fireflies over the fields at night (Fx.setNight)
+  ambients.push(['night', 0.6, { rateOverTime: 14, startLifetime: [3, 6], startSpeed: [0.1, 0.5], startSize: [0.09, 0.17], shape: 'Box', boxSize: [34, 2.5, 26], colorOverLifetime: { enabled: true, color: { mode: 'Gradient', gradientMax: { mode: 'Blend', colorKeys: [{ color: [0.8, 1, 0.4, 1], time: 0 }, { color: [1, 0.92, 0.4, 1], time: 1 }], alphaKeys: [{ alpha: 0, time: 0 }, { alpha: 1, time: 0.2 }, { alpha: 0.15, time: 0.45 }, { alpha: 1, time: 0.7 }, { alpha: 0, time: 1 }] } } }, sizeOverLifetime: [1, 1], velocityOverLifetime: [0, 0.08, 0], texture: FXT.glow, maxParticles: 110 }]);
   for (const [name, y, data] of ambients) {
     const a = obj(`Ambient ${name}`, [tr()], { parent: fxRoot.id, active: false });
     child(a, 'Emitter', [tr([0, y, 0]), ps({ looping: true, playOnAwake: true, duration: 4, prewarm: true, ...data })]);
   }
+}
+// rain around the party (Atmosphere.ts sets the rates from Data/Weather.json): falling streaks drawn stretched along
+// their velocity, and small splash rings on the ground
+{
+  const fxRoot = objects.find((o) => o.name === 'FX');
+  const rain = obj('Weather rain', [tr()], { parent: fxRoot.id, active: false });
+  child(rain, 'Streaks', [tr([0, 16, 0]), ps({ looping: true, playOnAwake: true, duration: 2, prewarm: true, rateOverTime: 400, startLifetime: [0.6, 0.72], startSpeed: [0, 0], startSize: [0.1, 0.15], shape: 'Box', boxSize: [44, 0.5, 34], simulationSpace: 'World', sizeOverLifetime: [1, 1], colorStart: [0.78, 0.84, 0.95, 0.55], colorEnd: [0.78, 0.84, 0.95, 0.4], velocityOverLifetime: [1.5, -25, 0.6], blendMode: 'Alpha', maxParticles: 1200 }), { type: 'ParticleSystemRenderer', enabled: true, data: { sharedMaterial: null, renderMode: 'Stretch', velocityScale: 0.045, lengthScale: 2, texture: FXT.streak, blendMode: 'Alpha', maxParticleSize: 0.5 } }]);
+  child(rain, 'Splashes', [tr([0, 0.15, 0]), ps({ looping: true, playOnAwake: true, duration: 2, rateOverTime: 90, startLifetime: [0.22, 0.34], startSpeed: [0, 0.05], startSize: [0.12, 0.3], shape: 'Box', boxSize: [36, 0.1, 28], sizeOverLifetime: [0.3, 1.4], colorStart: [0.85, 0.9, 1, 0.5], colorEnd: [0.85, 0.9, 1, 0], blendMode: 'Alpha', texture: FXT.ring, maxParticles: 200 }), { type: 'ParticleSystemRenderer', enabled: true, data: { sharedMaterial: null, renderMode: 'HorizontalBillboard', texture: FXT.ring, blendMode: 'Alpha' } }]);
 }
 // the seal at the gate (hidden once Vy breaks it)
 const GATE = [262, 113];
@@ -1304,6 +1322,8 @@ const managerComps = [
       groundMesh,
       shadowMaterial: mats.blob,
       storyInk: guidOf('Story/Story.ink.json'),
+      clockData: dataFileGuid('Data/Clock.json'),
+      weatherData: dataFileGuid('Data/Weather.json'),
       questsData: guidOf('Story/Quests.json'),
       castData: guidOf('Story/Cast.json'),
       worldData: guidOf('Story/World.json'),

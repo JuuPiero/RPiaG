@@ -333,6 +333,121 @@ export class Sfx {
     }
   }
 
+  // ---------------------------------------------------------------- weather / nature ambience
+  private static amb: { rain: GainNode; wind: GainNode; windFilter: BiquadFilterNode } | null = null;
+  private static nextCritter = 0;
+
+  /** Rain and wind loops (filtered noise) cross-faded to `rain` / `wind` (0-1); birds by day, crickets / owls by night. */
+  static ambience(rain: number, wind: number, night: boolean, quiet = false) {
+    const ctx = Sfx.ctx;
+    if (!ctx || !Sfx.noise || !Sfx.sfxBus || ctx.state !== 'running') return;
+    if (!Sfx.amb) {
+      const loop = (type: BiquadFilterType, freq: number, q: number) => {
+        const s = ctx.createBufferSource();
+        s.buffer = Sfx.noise;
+        s.loop = true;
+        s.playbackRate.value = 0.5 + Math.random() * 0.1;
+        const f = ctx.createBiquadFilter();
+        f.type = type;
+        f.frequency.value = freq;
+        f.Q.value = q;
+        const g = ctx.createGain();
+        g.gain.value = 0;
+        s.connect(f).connect(g).connect(Sfx.sfxBus!);
+        s.start();
+        return { g, f };
+      };
+      const r = loop('highpass', 900, 0.4);
+      const w = loop('bandpass', 380, 0.8);
+      Sfx.amb = { rain: r.g, wind: w.g, windFilter: w.f };
+    }
+    const t = ctx.currentTime;
+    const k = quiet ? 0.35 : 1;
+    Sfx.amb.rain.gain.setTargetAtTime(0.32 * rain * k, t, 0.8);
+    Sfx.amb.wind.gain.setTargetAtTime((0.05 + 0.22 * wind) * wind * k, t, 1.2);
+    // gusts: the wind's band wanders
+    Sfx.amb.windFilter.frequency.setTargetAtTime(300 + 260 * Math.sin(t * 0.37) + 180 * wind, t, 0.5);
+    if (quiet || rain > 0.3 || t < Sfx.nextCritter) return;
+    Sfx.nextCritter = t + (night ? 0.9 + Math.random() * 1.6 : 2.5 + Math.random() * 5);
+    const g = ctx.createGain();
+    g.connect(Sfx.sfxBus);
+    if (night && Math.random() < 0.12) {
+      // an owl: two soft low hoots
+      for (const [d, f] of [[0, 410], [0.42, 380]] as const) {
+        const o = ctx.createOscillator();
+        o.type = 'sine';
+        o.frequency.setValueAtTime(f, t + d);
+        o.frequency.linearRampToValueAtTime(f * 0.92, t + d + 0.32);
+        const e = ctx.createGain();
+        e.gain.setValueAtTime(0, t + d);
+        e.gain.linearRampToValueAtTime(0.06, t + d + 0.06);
+        e.gain.linearRampToValueAtTime(0, t + d + 0.34);
+        o.connect(e).connect(g);
+        o.start(t + d);
+        o.stop(t + d + 0.4);
+      }
+    } else if (night) {
+      // crickets: a few fast chirps
+      const n = 3 + Math.floor(Math.random() * 3);
+      const f = 4200 + Math.random() * 600;
+      for (let i = 0; i < n; i++) {
+        const at = t + i * 0.07;
+        const o = ctx.createOscillator();
+        o.type = 'triangle';
+        o.frequency.value = f;
+        const e = ctx.createGain();
+        e.gain.setValueAtTime(0, at);
+        e.gain.linearRampToValueAtTime(0.018, at + 0.012);
+        e.gain.linearRampToValueAtTime(0, at + 0.045);
+        o.connect(e).connect(g);
+        o.start(at);
+        o.stop(at + 0.06);
+      }
+    } else {
+      // a songbird: a short warble of rising / falling sweeps
+      const n = 2 + Math.floor(Math.random() * 4);
+      const base = 2400 + Math.random() * 1400;
+      for (let i = 0; i < n; i++) {
+        const at = t + i * (0.09 + Math.random() * 0.05);
+        const o = ctx.createOscillator();
+        o.type = 'sine';
+        const up = Math.random() < 0.5;
+        o.frequency.setValueAtTime(base * (up ? 0.8 : 1.2), at);
+        o.frequency.exponentialRampToValueAtTime(base * (up ? 1.25 : 0.85), at + 0.07);
+        const e = ctx.createGain();
+        e.gain.setValueAtTime(0, at);
+        e.gain.linearRampToValueAtTime(0.035, at + 0.01);
+        e.gain.linearRampToValueAtTime(0, at + 0.08);
+        o.connect(e).connect(g);
+        o.start(at);
+        o.stop(at + 0.1);
+      }
+    }
+    setTimeout(() => g.disconnect(), 3000);
+  }
+
+  /** Thunder: a crack then a long low rumble (`distance` 0 = overhead, 1 = far). */
+  static thunder(distance = 0.5) {
+    const ctx = Sfx.ctx;
+    if (!ctx || !Sfx.noise || !Sfx.sfxBus || ctx.state !== 'running') return;
+    const t = ctx.currentTime + 0.15 + distance * 1.4;
+    const s = ctx.createBufferSource();
+    s.buffer = Sfx.noise;
+    s.playbackRate.value = 0.25;
+    const lp = ctx.createBiquadFilter();
+    lp.type = 'lowpass';
+    lp.frequency.setValueAtTime(1800 - distance * 1200, t);
+    lp.frequency.exponentialRampToValueAtTime(120, t + 2.5);
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0, t);
+    g.gain.linearRampToValueAtTime(0.9 - distance * 0.45, t + 0.05);
+    g.gain.exponentialRampToValueAtTime(0.25, t + 0.6);
+    g.gain.exponentialRampToValueAtTime(0.001, t + 3.6);
+    s.connect(lp).connect(g).connect(Sfx.sfxBus);
+    s.start(t);
+    s.stop(t + 3.8);
+  }
+
   /** Sound effects. */
   static play(name: 'cursor' | 'confirm' | 'cancel' | 'hit' | 'crit' | 'break' | 'heal' | 'magic' | 'chest' | 'levelup' | 'save' | 'coin' | 'miss' | 'buzz' | 'encounter' | 'step' | 'boost' | 'ko' | 'fire' | 'ice' | 'wind' | 'light' | 'door') {
     const ctx = Sfx.ctx;

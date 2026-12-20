@@ -11,6 +11,9 @@ export const EXTERNALS: Record<string, [string[], boolean]> = {
   step: [['quest'], true],
   done: [['quest'], true],
   progress: [['quest'], true],
+  hour: [[], true],
+  is_night: [[], true],
+  weather: [[], true],
   set_flag: [['flag', 'num'], false],
   give: [['item', 'num'], false],
   give_quiet: [['item', 'num'], false],
@@ -52,6 +55,7 @@ export const COMMANDS: Record<string, CommandSpec> = {
   lantern: { args: ['onoff'] },
   teleport: { args: ['place', 'num', 'num', 'facing'] },
   toast: { args: [], text: true },
+  sleep: { args: [] }, // fade out, the clock runs to the morning (Clock.json wakeHour), fade in
   credits: { args: [] },
   save_prompt: { args: [] },
   title: { args: [] },

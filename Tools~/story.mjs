@@ -136,6 +136,7 @@ const addText = (text, where) => {
   if (!texts.has(k)) texts.set(k, where);
 };
 const externalsDeclared = new Set();
+const weatherStates = new Set(Object.keys(JSON.parse(fs.readFileSync(path.join(game, 'Data/Weather.json'), 'utf8').replace(/^\uFEFF/, '')).states));
 for (const f of inkFiles) {
   const lines = fs.readFileSync(path.join(storyDir, f), 'utf8').split(/\r?\n/);
   lines.forEach((raw, i) => {
@@ -148,6 +149,8 @@ for (const f of inkFiles) {
       if (!Spec.EXTERNALS[ext[1]]) err(`${at}: EXTERNAL ${ext[1]} is not implemented by StoryRunner (StorySpec EXTERNALS)`);
       return;
     }
+    // weather() compared with a literal: must be a state of Data/Weather.json
+    for (const m of line.matchAll(/weather\(\)\s*[!=]=\s*"([^"]*)"/g)) if (!weatherStates.has(m[1])) err(`${at}: unknown weather "${m[1]}" (Data/Weather.json states)`);
     // EXTERNAL calls with literal arguments
     for (const m of line.matchAll(/\b([a-z_]+)\(([^()]*)\)/g)) {
       const spec = Spec.EXTERNALS[m[1]];
@@ -254,6 +257,10 @@ for (const c of world.credits) for (const t of [c.title, c.heading, c.text]) if 
 const runtimeTexts = new Set();
 function makeState(level) {
   const st = { flags: {}, items: { ricecake: 4 }, gold: 120, party: ['alden'], quests: { main: { step: 0, done: false, n: 0 } } };
+  // the clock and the weather vary with the level, so night / rain branches run too
+  st.night = level % 2 === 1;
+  st.hour = st.night ? 22 : 10;
+  st.weather = ['clear', 'storm', 'rain', 'clear'][level] ?? 'clear';
   if (level >= 1) Object.assign(st.quests.main, { step: 2 }), st.party.push('mira');
   if (level >= 2) {
     st.quests.main.step = 4;
@@ -279,6 +286,9 @@ function bind(s, st, where) {
     step: (id) => (q(id) ? q(id).step : -1),
     done: (id) => !!q(id)?.done,
     progress: (id) => q(id)?.n ?? 0,
+    hour: () => st.hour ?? 12,
+    is_night: () => !!st.night,
+    weather: () => st.weather ?? 'clear',
     set_flag: (n, v) => void (st.flags[n] = v),
     give: (i, n) => void (st.items[i] = (st.items[i] ?? 0) + n),
     give_quiet: (i, n) => void (st.items[i] = (st.items[i] ?? 0) + n),

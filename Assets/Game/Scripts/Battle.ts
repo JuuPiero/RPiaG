@@ -23,6 +23,8 @@ export interface BattleHost {
   fx: Fx;
   /** a monster fell (quest objectives) */
   onDefeat?(enemyId: string): void;
+  /** the weather over the battlefield: damage multipliers per damage type (Data/Weather.json "damage") */
+  weatherNow?(): { label: string; damage?: Partial<Record<string, number>> };
 }
 
 export type BattleResult = 'win' | 'lose' | 'escape';
@@ -76,6 +78,8 @@ export class Battle {
   private homes: Vector3[] = [];
   private faced: string[] = [];
   private tickHandle = 0;
+
+  private weather: { label: string; damage?: Partial<Record<string, number>> } | null = null;
 
   constructor(private host: BattleHost, private enemyIds: string[], private opts: { boss?: boolean; noEscape?: boolean; music?: string; intro?: string } = {}) {}
 
@@ -227,6 +231,14 @@ export class Battle {
     Sfx.music(this.opts.music ?? (this.opts.boss ? 'boss' : 'battle'));
     this.msg(this.opts.intro ?? (this.fighters.filter((f) => f.side === 'enemy').length > 1 ? 'Monsters appear!' : `${this.fighters.find((f) => f.side === 'enemy')!.name} appears!`));
     await this.host.wait(1.1);
+    // the weather changes some damage types for the whole battle (rain douses fire, storms feed the wind...)
+    this.weather = this.host.weatherNow?.() ?? null;
+    const effects = Object.entries(this.weather?.damage ?? {}).filter(([, v]) => v !== undefined && v !== 1);
+    if (effects.length) {
+      const list = effects.map(([t, v]) => `${TYPE_ICONS[t as DamageType]} ${TYPE_NAMES[t as DamageType]} ${v! > 1 ? '▲' : '▼'}`).join('  ');
+      this.msg(`${this.weather!.label}: ${list}`);
+      await this.host.wait(1.4);
+    }
     this.msg(null);
     let result: BattleResult | null = null;
     while (!result) {
@@ -496,6 +508,7 @@ export class Battle {
     if (target.guarding) m *= 0.5;
     if (target.broken > 0) m *= 2;
     if (type && target.weak.includes(type)) m *= 1.3;
+    if (type) m *= this.weather?.damage?.[type] ?? 1;
     return m;
   }
 

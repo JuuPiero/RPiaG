@@ -209,6 +209,10 @@ export const ENCOUNTERS: Record<string, string[][]> = {
   meadow: [['dewslime'], ['dewslime', 'dewslime'], ['dewslime', 'ashcap'], ['ashcap', 'ashcap'], ['dewslime', 'dewslime', 'dewslime']],
   riverside: [['dewslime', 'dewslime'], ['shadebat', 'dewslime'], ['ashcap', 'dewslime']],
   forest: [['thornwolf'], ['thornwolf', 'ashcap'], ['shadebat', 'shadebat'], ['thornwolf', 'shadebat'], ['emberslime', 'ashcap']],
+  // after dark (Data/Clock.json nightFrom..nightTo) these replace the region's table
+  meadow_night: [['shadebat'], ['shadebat', 'dewslime'], ['wisp'], ['shadebat', 'shadebat']],
+  riverside_night: [['shadebat', 'shadebat'], ['wisp', 'dewslime'], ['shadebat', 'ashcap']],
+  forest_night: [['wisp'], ['thornwolf', 'shadebat'], ['shadebat', 'shadebat', 'shadebat'], ['wisp', 'thornwolf']],
   ruins: [['wisp', 'wisp'], ['sentinel'], ['emberslime', 'wisp'], ['sentinel', 'wisp'], ['emberslime', 'emberslime', 'wisp']],
 };
 

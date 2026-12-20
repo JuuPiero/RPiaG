@@ -1,0 +1,25 @@
+{
+  "// about": "Time of day for Cloudvale (Scripts/Sky.ts). Hours are 0-24. keys = the light of the day, blended smoothly between neighbours. Night (shops closed, night monsters, the moon instead of the sun) runs from nightFrom to nightTo: keep the light intensity near 0 at both, the light changes direction there.",
+  "secondsPerHour": 40,
+  "startHour": 8.5,
+  "nightFrom": 20,
+  "nightTo": 5.5,
+  "wakeHour": 7,
+  "sunAzimuthNoon": 200,
+  "sunElevationNoon": 56,
+  "moonElevation": 40,
+  "keys": [
+    { "hour": 0,    "sunColor": [0.55, 0.66, 1.0],  "sunIntensity": 0.85, "ambient": 0.52, "fogColor": [0.16, 0.2, 0.32], "exposure": -0.3, "filter": [0.66, 0.76, 1.0], "temperature": -28, "lamps": 1 },
+    { "hour": 4.5,  "sunColor": [0.55, 0.66, 1.0],  "sunIntensity": 0.85,  "ambient": 0.52, "fogColor": [0.18, 0.21, 0.32], "exposure": -0.3, "filter": [0.68, 0.77, 1.0], "temperature": -26, "lamps": 1 },
+    { "hour": 5.5,  "sunColor": [0.6, 0.6, 0.85],   "sunIntensity": 0.03, "ambient": 0.5,  "fogColor": [0.3, 0.3, 0.42], "exposure": -0.3,  "filter": [0.78, 0.8, 0.98], "temperature": -16, "lamps": 1 },
+    { "hour": 5.9,  "sunColor": [0.8, 0.6, 0.65],   "sunIntensity": 0.06, "ambient": 0.5,  "fogColor": [0.55, 0.48, 0.55], "exposure": -0.3,  "filter": [0.92, 0.84, 0.92], "temperature": -6, "lamps": 0.8 },
+    { "hour": 6.6,  "sunColor": [1.0, 0.62, 0.42],  "sunIntensity": 1.1,  "ambient": 0.72, "fogColor": [0.95, 0.74, 0.62], "exposure": -0.1,  "filter": [1.0, 0.9, 0.86], "temperature": 18, "lamps": 0.3 },
+    { "hour": 8,    "sunColor": [1.0, 0.86, 0.68],  "sunIntensity": 1.85, "ambient": 0.98, "fogColor": [0.9, 0.84, 0.76], "exposure": 0,     "filter": [1.0, 0.98, 0.95], "temperature": 8, "lamps": 0 },
+    { "hour": 12,   "sunColor": [1.0, 0.92, 0.8],   "sunIntensity": 2.2,  "ambient": 1.08, "fogColor": [0.86, 0.86, 0.82], "exposure": 0.02,  "filter": [1.0, 1.0, 1.0], "temperature": 0, "lamps": 0 },
+    { "hour": 16,   "sunColor": [1.0, 0.88, 0.7],   "sunIntensity": 2.0,  "ambient": 1.02, "fogColor": [0.9, 0.84, 0.74], "exposure": 0,     "filter": [1.0, 0.98, 0.94], "temperature": 8, "lamps": 0 },
+    { "hour": 18,   "sunColor": [1.0, 0.62, 0.34],  "sunIntensity": 1.6,  "ambient": 0.88, "fogColor": [0.98, 0.66, 0.46], "exposure": -0.05, "filter": [1.0, 0.86, 0.74], "temperature": 26, "lamps": 0.35 },
+    { "hour": 19.2, "sunColor": [0.9, 0.5, 0.52],   "sunIntensity": 0.08, "ambient": 0.5,  "fogColor": [0.5, 0.38, 0.5],  "exposure": -0.3,  "filter": [0.86, 0.78, 0.92], "temperature": 0, "lamps": 0.9 },
+    { "hour": 20,   "sunColor": [0.6, 0.6, 0.85],   "sunIntensity": 0.03, "ambient": 0.48, "fogColor": [0.3, 0.28, 0.42], "exposure": -0.3,  "filter": [0.76, 0.78, 0.98], "temperature": -14, "lamps": 1 },
+    { "hour": 20.5, "sunColor": [0.55, 0.66, 1.0],  "sunIntensity": 0.85,  "ambient": 0.52, "fogColor": [0.18, 0.22, 0.34], "exposure": -0.3,  "filter": [0.68, 0.77, 1.0], "temperature": -26, "lamps": 1 }
+  ]
+}

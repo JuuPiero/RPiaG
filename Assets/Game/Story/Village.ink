@@ -47,6 +47,10 @@ Mira knows *Heal* and *Gentle Breeze*. In battle, strike an enemy's *weakness* t
 -> END
 
 === npc_hilda ===
+{is_night():
+    hilda: (through the shutters) We're closed for the night, dear! Come back after sunrise — or ask Bram at the inn for a bed.
+    -> END
+}
 hilda: Welcome to Hilda's! Bread, medicine, armour... everything for the long road.
 > shop hilda :: Hilda's General Store
 hilda: Safe travels, my dears!
@@ -87,7 +91,14 @@ smith: Hmph! This is Gorm's forge. Say what you want quickly, the fire's hot.
 -> END
 
 === npc_bram ===
-bram: Welcome to the Golden Goose! A night's rest is only 20 gold — warm beds, good ale, hot soup.
+{
+- is_night():
+    bram: Evening, traveller! The fire's warm and the beds are made — a night's rest is only 20 gold.
+- weather() == "rain" || weather() == "storm":
+    bram: Come in, come in, out of that rain! A night's rest is only 20 gold — dry beds and hot soup.
+- else:
+    bram: Welcome to the Golden Goose! A night's rest is only 20 gold — warm beds, good ale, hot soup.
+}
 * [Stay the night (20 gold)]
     {gold() < 20:
         > sfx buzz
@@ -95,14 +106,9 @@ bram: Welcome to the Golden Goose! A night's rest is only 20 gold — warm beds,
         -> END
     }
     ~ take_gold(20)
-    > fade 1 0.6
-    > music none
-    > sfx save
     ~ heal_all()
-    > wait 1.2
-    > music region
-    > fade 0 0.6
-    bram: Slept well? The whole lot of you look fresh as daisies!
+    > sleep
+    bram: Morning! Slept well? The whole lot of you look fresh as daisies!
 * [Any news?]
     {
     - step("main") < 2:

@@ -292,6 +292,8 @@
             "groundMesh": "01f4735d116f97194fc7469c0076c73b#mesh:GroundQuad",
             "shadowMaterial": "4d43a2a464c41e73b9cdcd122e96775b",
             "storyInk": "5226dff11cc0004006eb3cf76720123f",
+            "clockData": "fa6f37fd2df2b9bce6bebc2ba32cb3e5",
+            "weatherData": "80d1fb89daa69f18008750f69f757231",
             "questsData": "dfae48bde91ebfdd810737e37108d9a1",
             "castData": "fcb9b746a5bfe066292eae26c7455200",
             "worldData": "d9708bcf68ff851a9feda303b7065d9b"
@@ -25526,6 +25528,395 @@
     },
     {
       "id": "cv00f3",
+      "name": "Ambient night",
+      "active": false,
+      "tag": "Untagged",
+      "layer": 0,
+      "parent": "cv00ef",
+      "components": [
+        {
+          "type": "Transform",
+          "data": {
+            "position": [
+              0,
+              0,
+              0
+            ],
+            "rotation": [
+              0,
+              0,
+              0
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "cv00f4",
+      "name": "Emitter",
+      "active": true,
+      "tag": "Untagged",
+      "layer": 0,
+      "parent": "cv00f3",
+      "components": [
+        {
+          "type": "Transform",
+          "data": {
+            "position": [
+              0,
+              0.6,
+              0
+            ],
+            "rotation": [
+              0,
+              0,
+              0
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          }
+        },
+        {
+          "type": "ParticleSystem",
+          "enabled": true,
+          "data": {
+            "duration": 4,
+            "looping": true,
+            "prewarm": true,
+            "startDelay": 0,
+            "gravityModifier": 0,
+            "simulationSpace": "World",
+            "playOnAwake": true,
+            "maxParticles": 110,
+            "rateOverTime": 14,
+            "bursts": [],
+            "shape": "Box",
+            "radius": 0.3,
+            "angle": 20,
+            "sizeOverLifetime": [
+              1,
+              1
+            ],
+            "sizeCurve": "Linear",
+            "drag": 0,
+            "blendMode": "Additive",
+            "startLifetime": [
+              3,
+              6
+            ],
+            "startSpeed": [
+              0.1,
+              0.5
+            ],
+            "startSize": [
+              0.09,
+              0.17
+            ],
+            "boxSize": [
+              34,
+              2.5,
+              26
+            ],
+            "colorOverLifetime": {
+              "enabled": true,
+              "color": {
+                "mode": "Gradient",
+                "gradientMax": {
+                  "mode": "Blend",
+                  "colorKeys": [
+                    {
+                      "color": [
+                        0.8,
+                        1,
+                        0.4,
+                        1
+                      ],
+                      "time": 0
+                    },
+                    {
+                      "color": [
+                        1,
+                        0.92,
+                        0.4,
+                        1
+                      ],
+                      "time": 1
+                    }
+                  ],
+                  "alphaKeys": [
+                    {
+                      "alpha": 0,
+                      "time": 0
+                    },
+                    {
+                      "alpha": 1,
+                      "time": 0.2
+                    },
+                    {
+                      "alpha": 0.15,
+                      "time": 0.45
+                    },
+                    {
+                      "alpha": 1,
+                      "time": 0.7
+                    },
+                    {
+                      "alpha": 0,
+                      "time": 1
+                    }
+                  ]
+                }
+              }
+            },
+            "velocityOverLifetime": [
+              0,
+              0.08,
+              0
+            ],
+            "texture": "2c131e857506619ffce72210678bd180"
+          }
+        }
+      ]
+    },
+    {
+      "id": "cv00f5",
+      "name": "Weather rain",
+      "active": false,
+      "tag": "Untagged",
+      "layer": 0,
+      "parent": "cv00ef",
+      "components": [
+        {
+          "type": "Transform",
+          "data": {
+            "position": [
+              0,
+              0,
+              0
+            ],
+            "rotation": [
+              0,
+              0,
+              0
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "cv00f6",
+      "name": "Streaks",
+      "active": true,
+      "tag": "Untagged",
+      "layer": 0,
+      "parent": "cv00f5",
+      "components": [
+        {
+          "type": "Transform",
+          "data": {
+            "position": [
+              0,
+              16,
+              0
+            ],
+            "rotation": [
+              0,
+              0,
+              0
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          }
+        },
+        {
+          "type": "ParticleSystem",
+          "enabled": true,
+          "data": {
+            "duration": 2,
+            "looping": true,
+            "prewarm": true,
+            "startDelay": 0,
+            "gravityModifier": 0,
+            "simulationSpace": "World",
+            "playOnAwake": true,
+            "maxParticles": 1200,
+            "rateOverTime": 400,
+            "bursts": [],
+            "shape": "Box",
+            "radius": 0.3,
+            "angle": 20,
+            "sizeOverLifetime": [
+              1,
+              1
+            ],
+            "sizeCurve": "Linear",
+            "drag": 0,
+            "blendMode": "Alpha",
+            "startLifetime": [
+              0.6,
+              0.72
+            ],
+            "startSpeed": [
+              0,
+              0
+            ],
+            "startSize": [
+              0.1,
+              0.15
+            ],
+            "boxSize": [
+              44,
+              0.5,
+              34
+            ],
+            "colorStart": [
+              0.78,
+              0.84,
+              0.95,
+              0.55
+            ],
+            "colorEnd": [
+              0.78,
+              0.84,
+              0.95,
+              0.4
+            ],
+            "velocityOverLifetime": [
+              1.5,
+              -25,
+              0.6
+            ]
+          }
+        },
+        {
+          "type": "ParticleSystemRenderer",
+          "enabled": true,
+          "data": {
+            "sharedMaterial": null,
+            "renderMode": "Stretch",
+            "velocityScale": 0.045,
+            "lengthScale": 2,
+            "texture": "98149a037ff74e349ba3439166ec639e",
+            "blendMode": "Alpha",
+            "maxParticleSize": 0.5
+          }
+        }
+      ]
+    },
+    {
+      "id": "cv00f7",
+      "name": "Splashes",
+      "active": true,
+      "tag": "Untagged",
+      "layer": 0,
+      "parent": "cv00f5",
+      "components": [
+        {
+          "type": "Transform",
+          "data": {
+            "position": [
+              0,
+              0.15,
+              0
+            ],
+            "rotation": [
+              0,
+              0,
+              0
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          }
+        },
+        {
+          "type": "ParticleSystem",
+          "enabled": true,
+          "data": {
+            "duration": 2,
+            "looping": true,
+            "prewarm": false,
+            "startDelay": 0,
+            "gravityModifier": 0,
+            "simulationSpace": "World",
+            "playOnAwake": true,
+            "maxParticles": 200,
+            "rateOverTime": 90,
+            "bursts": [],
+            "shape": "Box",
+            "radius": 0.3,
+            "angle": 20,
+            "sizeOverLifetime": [
+              0.3,
+              1.4
+            ],
+            "sizeCurve": "Linear",
+            "drag": 0,
+            "blendMode": "Alpha",
+            "startLifetime": [
+              0.22,
+              0.34
+            ],
+            "startSpeed": [
+              0,
+              0.05
+            ],
+            "startSize": [
+              0.12,
+              0.3
+            ],
+            "boxSize": [
+              36,
+              0.1,
+              28
+            ],
+            "colorStart": [
+              0.85,
+              0.9,
+              1,
+              0.5
+            ],
+            "colorEnd": [
+              0.85,
+              0.9,
+              1,
+              0
+            ],
+            "texture": "52812c5368613c5d2ed65818096a6e5a"
+          }
+        },
+        {
+          "type": "ParticleSystemRenderer",
+          "enabled": true,
+          "data": {
+            "sharedMaterial": null,
+            "renderMode": "HorizontalBillboard",
+            "texture": "52812c5368613c5d2ed65818096a6e5a",
+            "blendMode": "Alpha"
+          }
+        }
+      ]
+    },
+    {
+      "id": "cv00f8",
       "name": "elder",
       "active": true,
       "tag": "Untagged",
@@ -25573,12 +25964,12 @@
       ]
     },
     {
-      "id": "cv00f4",
+      "id": "cv00f9",
       "name": "Sprite",
       "active": true,
       "tag": "Untagged",
       "layer": 0,
-      "parent": "cv00f3",
+      "parent": "cv00f8",
       "components": [
         {
           "type": "Transform",
@@ -25621,12 +26012,12 @@
       ]
     },
     {
-      "id": "cv00f5",
+      "id": "cv00fa",
       "name": "Shadow",
       "active": true,
       "tag": "Untagged",
       "layer": 0,
-      "parent": "cv00f3",
+      "parent": "cv00f8",
       "components": [
         {
           "type": "Transform",
@@ -25669,7 +26060,7 @@
       ]
     },
     {
-      "id": "cv00f6",
+      "id": "cv00fb",
       "name": "hilda",
       "active": true,
       "tag": "Untagged",
@@ -25717,12 +26108,12 @@
       ]
     },
     {
-      "id": "cv00f7",
+      "id": "cv00fc",
       "name": "Sprite",
       "active": true,
       "tag": "Untagged",
       "layer": 0,
-      "parent": "cv00f6",
+      "parent": "cv00fb",
       "components": [
         {
           "type": "Transform",
@@ -25765,12 +26156,12 @@
       ]
     },
     {
-      "id": "cv00f8",
+      "id": "cv00fd",
       "name": "Shadow",
       "active": true,
       "tag": "Untagged",
       "layer": 0,
-      "parent": "cv00f6",
+      "parent": "cv00fb",
       "components": [
         {
           "type": "Transform",
@@ -25813,7 +26204,7 @@
       ]
     },
     {
-      "id": "cv00f9",
+      "id": "cv00fe",
       "name": "bram",
       "active": true,
       "tag": "Untagged",
@@ -25861,12 +26252,12 @@
       ]
     },
     {
-      "id": "cv00fa",
+      "id": "cv00ff",
       "name": "Sprite",
       "active": true,
       "tag": "Untagged",
       "layer": 0,
-      "parent": "cv00f9",
+      "parent": "cv00fe",
       "components": [
         {
           "type": "Transform",
@@ -25909,12 +26300,12 @@
       ]
     },
     {
-      "id": "cv00fb",
+      "id": "cv00fg",
       "name": "Shadow",
       "active": true,
       "tag": "Untagged",
       "layer": 0,
-      "parent": "cv00f9",
+      "parent": "cv00fe",
       "components": [
         {
           "type": "Transform",
@@ -25957,7 +26348,7 @@
       ]
     },
     {
-      "id": "cv00fc",
+      "id": "cv00fh",
       "name": "smith",
       "active": true,
       "tag": "Untagged",
@@ -26005,12 +26396,12 @@
       ]
     },
     {
-      "id": "cv00fd",
+      "id": "cv00fi",
       "name": "Sprite",
       "active": true,
       "tag": "Untagged",
       "layer": 0,
-      "parent": "cv00fc",
+      "parent": "cv00fh",
       "components": [
         {
           "type": "Transform",
@@ -26053,12 +26444,12 @@
       ]
     },
     {
-      "id": "cv00fe",
+      "id": "cv00fj",
       "name": "Shadow",
       "active": true,
       "tag": "Untagged",
       "layer": 0,
-      "parent": "cv00fc",
+      "parent": "cv00fh",
       "components": [
         {
           "type": "Transform",
@@ -26101,7 +26492,7 @@
       ]
     },
     {
-      "id": "cv00ff",
+      "id": "cv00fk",
       "name": "farmer",
       "active": true,
       "tag": "Untagged",
@@ -26149,12 +26540,12 @@
       ]
     },
     {
-      "id": "cv00fg",
+      "id": "cv00fl",
       "name": "Sprite",
       "active": true,
       "tag": "Untagged",
       "layer": 0,
-      "parent": "cv00ff",
+      "parent": "cv00fk",
       "components": [
         {
           "type": "Transform",
@@ -26197,12 +26588,12 @@
       ]
     },
     {
-      "id": "cv00fh",
+      "id": "cv00fm",
       "name": "Shadow",
       "active": true,
       "tag": "Untagged",
       "layer": 0,
-      "parent": "cv00ff",
+      "parent": "cv00fk",
       "components": [
         {
           "type": "Transform",
@@ -26245,7 +26636,7 @@
       ]
     },
     {
-      "id": "cv00fi",
+      "id": "cv00fn",
       "name": "guard",
       "active": true,
       "tag": "Untagged",
@@ -26293,12 +26684,12 @@
       ]
     },
     {
-      "id": "cv00fj",
+      "id": "cv00fo",
       "name": "Sprite",
       "active": true,
       "tag": "Untagged",
       "layer": 0,
-      "parent": "cv00fi",
+      "parent": "cv00fn",
       "components": [
         {
           "type": "Transform",
@@ -26341,12 +26732,12 @@
       ]
     },
     {
-      "id": "cv00fk",
+      "id": "cv00fp",
       "name": "Shadow",
       "active": true,
       "tag": "Untagged",
       "layer": 0,
-      "parent": "cv00fi",
+      "parent": "cv00fn",
       "components": [
         {
           "type": "Transform",
@@ -26389,7 +26780,7 @@
       ]
     },
     {
-      "id": "cv00fl",
+      "id": "cv00fq",
       "name": "kid",
       "active": true,
       "tag": "Untagged",
@@ -26437,12 +26828,12 @@
       ]
     },
     {
-      "id": "cv00fm",
+      "id": "cv00fr",
       "name": "Sprite",
       "active": true,
       "tag": "Untagged",
       "layer": 0,
-      "parent": "cv00fl",
+      "parent": "cv00fq",
       "components": [
         {
           "type": "Transform",
@@ -26485,12 +26876,12 @@
       ]
     },
     {
-      "id": "cv00fn",
+      "id": "cv00fs",
       "name": "Shadow",
       "active": true,
       "tag": "Untagged",
       "layer": 0,
-      "parent": "cv00fl",
+      "parent": "cv00fq",
       "components": [
         {
           "type": "Transform",
@@ -26533,7 +26924,7 @@
       ]
     },
     {
-      "id": "cv00fo",
+      "id": "cv00ft",
       "name": "girl",
       "active": true,
       "tag": "Untagged",
@@ -26581,12 +26972,12 @@
       ]
     },
     {
-      "id": "cv00fp",
+      "id": "cv00fu",
       "name": "Sprite",
       "active": true,
       "tag": "Untagged",
       "layer": 0,
-      "parent": "cv00fo",
+      "parent": "cv00ft",
       "components": [
         {
           "type": "Transform",
@@ -26629,12 +27020,12 @@
       ]
     },
     {
-      "id": "cv00fq",
+      "id": "cv00fv",
       "name": "Shadow",
       "active": true,
       "tag": "Untagged",
       "layer": 0,
-      "parent": "cv00fo",
+      "parent": "cv00ft",
       "components": [
         {
           "type": "Transform",
@@ -26677,7 +27068,7 @@
       ]
     },
     {
-      "id": "cv00fr",
+      "id": "cv00fw",
       "name": "granny",
       "active": true,
       "tag": "Untagged",
@@ -26725,12 +27116,12 @@
       ]
     },
     {
-      "id": "cv00fs",
+      "id": "cv00fx",
       "name": "Sprite",
       "active": true,
       "tag": "Untagged",
       "layer": 0,
-      "parent": "cv00fr",
+      "parent": "cv00fw",
       "components": [
         {
           "type": "Transform",
@@ -26773,12 +27164,12 @@
       ]
     },
     {
-      "id": "cv00ft",
+      "id": "cv00fy",
       "name": "Shadow",
       "active": true,
       "tag": "Untagged",
       "layer": 0,
-      "parent": "cv00fr",
+      "parent": "cv00fw",
       "components": [
         {
           "type": "Transform",
@@ -26821,7 +27212,7 @@
       ]
     },
     {
-      "id": "cv00fu",
+      "id": "cv00fz",
       "name": "traveler",
       "active": true,
       "tag": "Untagged",
@@ -26869,12 +27260,12 @@
       ]
     },
     {
-      "id": "cv00fv",
+      "id": "cv00g0",
       "name": "Sprite",
       "active": true,
       "tag": "Untagged",
       "layer": 0,
-      "parent": "cv00fu",
+      "parent": "cv00fz",
       "components": [
         {
           "type": "Transform",
@@ -26917,12 +27308,12 @@
       ]
     },
     {
-      "id": "cv00fw",
+      "id": "cv00g1",
       "name": "Shadow",
       "active": true,
       "tag": "Untagged",
       "layer": 0,
-      "parent": "cv00fu",
+      "parent": "cv00fz",
       "components": [
         {
           "type": "Transform",
@@ -26965,7 +27356,7 @@
       ]
     },
     {
-      "id": "cv00fx",
+      "id": "cv00g2",
       "name": "ranger",
       "active": true,
       "tag": "Untagged",
@@ -27013,12 +27404,12 @@
       ]
     },
     {
-      "id": "cv00fy",
+      "id": "cv00g3",
       "name": "Sprite",
       "active": true,
       "tag": "Untagged",
       "layer": 0,
-      "parent": "cv00fx",
+      "parent": "cv00g2",
       "components": [
         {
           "type": "Transform",
@@ -27061,12 +27452,12 @@
       ]
     },
     {
-      "id": "cv00fz",
+      "id": "cv00g4",
       "name": "Shadow",
       "active": true,
       "tag": "Untagged",
       "layer": 0,
-      "parent": "cv00fx",
+      "parent": "cv00g2",
       "components": [
         {
           "type": "Transform",
@@ -27109,7 +27500,7 @@
       ]
     },
     {
-      "id": "cv00g0",
+      "id": "cv00g5",
       "name": "kael_npc",
       "active": true,
       "tag": "Untagged",
@@ -27157,12 +27548,12 @@
       ]
     },
     {
-      "id": "cv00g1",
+      "id": "cv00g6",
       "name": "Sprite",
       "active": true,
       "tag": "Untagged",
       "layer": 0,
-      "parent": "cv00g0",
+      "parent": "cv00g5",
       "components": [
         {
           "type": "Transform",
@@ -27205,12 +27596,12 @@
       ]
     },
     {
-      "id": "cv00g2",
+      "id": "cv00g7",
       "name": "Shadow",
       "active": true,
       "tag": "Untagged",
       "layer": 0,
-      "parent": "cv00g0",
+      "parent": "cv00g5",
       "components": [
         {
           "type": "Transform",
@@ -27253,7 +27644,7 @@
       ]
     },
     {
-      "id": "cv00g3",
+      "id": "cv00g8",
       "name": "vivienne_npc",
       "active": true,
       "tag": "Untagged",
@@ -27301,12 +27692,12 @@
       ]
     },
     {
-      "id": "cv00g4",
+      "id": "cv00g9",
       "name": "Sprite",
       "active": true,
       "tag": "Untagged",
       "layer": 0,
-      "parent": "cv00g3",
+      "parent": "cv00g8",
       "components": [
         {
           "type": "Transform",
@@ -27349,12 +27740,12 @@
       ]
     },
     {
-      "id": "cv00g5",
+      "id": "cv00ga",
       "name": "Shadow",
       "active": true,
       "tag": "Untagged",
       "layer": 0,
-      "parent": "cv00g3",
+      "parent": "cv00g8",
       "components": [
         {
           "type": "Transform",
@@ -27397,7 +27788,7 @@
       ]
     },
     {
-      "id": "cv00g6",
+      "id": "cv00gb",
       "name": "mira_npc",
       "active": true,
       "tag": "Untagged",
@@ -27445,12 +27836,12 @@
       ]
     },
     {
-      "id": "cv00g7",
+      "id": "cv00gc",
       "name": "Sprite",
       "active": true,
       "tag": "Untagged",
       "layer": 0,
-      "parent": "cv00g6",
+      "parent": "cv00gb",
       "components": [
         {
           "type": "Transform",
@@ -27493,12 +27884,12 @@
       ]
     },
     {
-      "id": "cv00g8",
+      "id": "cv00gd",
       "name": "Shadow",
       "active": true,
       "tag": "Untagged",
       "layer": 0,
-      "parent": "cv00g6",
+      "parent": "cv00gb",
       "components": [
         {
           "type": "Transform",
@@ -27541,7 +27932,7 @@
       ]
     },
     {
-      "id": "cv00g9",
+      "id": "cv00ge",
       "name": "Actor Template",
       "active": false,
       "tag": "Untagged",
@@ -27581,12 +27972,12 @@
       ]
     },
     {
-      "id": "cv00ga",
+      "id": "cv00gf",
       "name": "Sprite",
       "active": true,
       "tag": "Untagged",
       "layer": 0,
-      "parent": "cv00g9",
+      "parent": "cv00ge",
       "components": [
         {
           "type": "Transform",
@@ -27629,12 +28020,12 @@
       ]
     },
     {
-      "id": "cv00gb",
+      "id": "cv00gg",
       "name": "Shadow",
       "active": true,
       "tag": "Untagged",
       "layer": 0,
-      "parent": "cv00g9",
+      "parent": "cv00ge",
       "components": [
         {
           "type": "Transform",
@@ -27677,7 +28068,7 @@
       ]
     },
     {
-      "id": "cv00gc",
+      "id": "cv00gh",
       "name": "Chest c_village",
       "active": true,
       "tag": "Untagged",
@@ -27709,235 +28100,6 @@
           "enabled": true,
           "data": {
             "chestId": "c_village"
-          }
-        }
-      ]
-    },
-    {
-      "id": "cv00gd",
-      "name": "wood",
-      "active": true,
-      "tag": "Untagged",
-      "layer": 0,
-      "parent": "cv00gc",
-      "components": [
-        {
-          "type": "Transform",
-          "data": {
-            "position": [
-              0,
-              0,
-              0
-            ],
-            "rotation": [
-              0,
-              0,
-              0
-            ],
-            "scale": [
-              1,
-              1,
-              1
-            ]
-          }
-        },
-        {
-          "type": "MeshFilter",
-          "enabled": true,
-          "data": {
-            "mesh": "97d4f57e4ba5f34e8b1b43b397420932#mesh:wood"
-          }
-        },
-        {
-          "type": "MeshRenderer",
-          "enabled": true,
-          "data": {
-            "sharedMaterials": [
-              "4397ec9da775395990dd97272c1c1831"
-            ],
-            "castShadows": true,
-            "receiveShadows": true
-          }
-        }
-      ]
-    },
-    {
-      "id": "cv00ge",
-      "name": "metal",
-      "active": true,
-      "tag": "Untagged",
-      "layer": 0,
-      "parent": "cv00gc",
-      "components": [
-        {
-          "type": "Transform",
-          "data": {
-            "position": [
-              0,
-              0,
-              0
-            ],
-            "rotation": [
-              0,
-              0,
-              0
-            ],
-            "scale": [
-              1,
-              1,
-              1
-            ]
-          }
-        },
-        {
-          "type": "MeshFilter",
-          "enabled": true,
-          "data": {
-            "mesh": "97d4f57e4ba5f34e8b1b43b397420932#mesh:metal"
-          }
-        },
-        {
-          "type": "MeshRenderer",
-          "enabled": true,
-          "data": {
-            "sharedMaterials": [
-              "f0a59a2f22ba662c8ecae045b975517b"
-            ],
-            "castShadows": true,
-            "receiveShadows": true
-          }
-        }
-      ]
-    },
-    {
-      "id": "cv00gf",
-      "name": "lidClosed",
-      "active": true,
-      "tag": "Untagged",
-      "layer": 0,
-      "parent": "cv00gc",
-      "components": [
-        {
-          "type": "Transform",
-          "data": {
-            "position": [
-              0,
-              0,
-              0
-            ],
-            "rotation": [
-              0,
-              0,
-              0
-            ],
-            "scale": [
-              1,
-              1,
-              1
-            ]
-          }
-        },
-        {
-          "type": "MeshFilter",
-          "enabled": true,
-          "data": {
-            "mesh": "97d4f57e4ba5f34e8b1b43b397420932#mesh:lidClosed"
-          }
-        },
-        {
-          "type": "MeshRenderer",
-          "enabled": true,
-          "data": {
-            "sharedMaterials": [
-              "4397ec9da775395990dd97272c1c1831"
-            ],
-            "castShadows": true,
-            "receiveShadows": true
-          }
-        }
-      ]
-    },
-    {
-      "id": "cv00gg",
-      "name": "lidOpen",
-      "active": false,
-      "tag": "Untagged",
-      "layer": 0,
-      "parent": "cv00gc",
-      "components": [
-        {
-          "type": "Transform",
-          "data": {
-            "position": [
-              0,
-              0,
-              0
-            ],
-            "rotation": [
-              0,
-              0,
-              0
-            ],
-            "scale": [
-              1,
-              1,
-              1
-            ]
-          }
-        },
-        {
-          "type": "MeshFilter",
-          "enabled": true,
-          "data": {
-            "mesh": "97d4f57e4ba5f34e8b1b43b397420932#mesh:lidOpen"
-          }
-        },
-        {
-          "type": "MeshRenderer",
-          "enabled": true,
-          "data": {
-            "sharedMaterials": [
-              "4397ec9da775395990dd97272c1c1831"
-            ],
-            "castShadows": true,
-            "receiveShadows": true
-          }
-        }
-      ]
-    },
-    {
-      "id": "cv00gh",
-      "name": "Chest c_meadow1",
-      "active": true,
-      "tag": "Untagged",
-      "layer": 0,
-      "parent": "cv0006",
-      "components": [
-        {
-          "type": "Transform",
-          "data": {
-            "position": [
-              34,
-              16.054491791460247,
-              -4
-            ],
-            "rotation": [
-              0,
-              10,
-              0
-            ],
-            "scale": [
-              1,
-              1,
-              1
-            ]
-          }
-        },
-        {
-          "type": "Chest",
-          "enabled": true,
-          "data": {
-            "chestId": "c_meadow1"
           }
         }
       ]
@@ -28136,7 +28298,7 @@
     },
     {
       "id": "cv00gm",
-      "name": "Chest c_meadow2",
+      "name": "Chest c_meadow1",
       "active": true,
       "tag": "Untagged",
       "layer": 0,
@@ -28146,13 +28308,13 @@
           "type": "Transform",
           "data": {
             "position": [
-              -34,
-              14.694698833756977,
-              10
+              34,
+              16.054491791460247,
+              -4
             ],
             "rotation": [
               0,
-              -15,
+              10,
               0
             ],
             "scale": [
@@ -28166,7 +28328,7 @@
           "type": "Chest",
           "enabled": true,
           "data": {
-            "chestId": "c_meadow2"
+            "chestId": "c_meadow1"
           }
         }
       ]
@@ -28365,7 +28527,7 @@
     },
     {
       "id": "cv00gr",
-      "name": "Chest c_meadow3",
+      "name": "Chest c_meadow2",
       "active": true,
       "tag": "Untagged",
       "layer": 0,
@@ -28375,13 +28537,13 @@
           "type": "Transform",
           "data": {
             "position": [
-              58,
-              15.710898011922838,
-              26
+              -34,
+              14.694698833756977,
+              10
             ],
             "rotation": [
               0,
-              0,
+              -15,
               0
             ],
             "scale": [
@@ -28395,7 +28557,7 @@
           "type": "Chest",
           "enabled": true,
           "data": {
-            "chestId": "c_meadow3"
+            "chestId": "c_meadow2"
           }
         }
       ]
@@ -28594,7 +28756,7 @@
     },
     {
       "id": "cv00gw",
-      "name": "Chest c_river",
+      "name": "Chest c_meadow3",
       "active": true,
       "tag": "Untagged",
       "layer": 0,
@@ -28604,9 +28766,9 @@
           "type": "Transform",
           "data": {
             "position": [
-              -60,
-              11.811952638179342,
-              32.273145331010596
+              58,
+              15.710898011922838,
+              26
             ],
             "rotation": [
               0,
@@ -28624,7 +28786,7 @@
           "type": "Chest",
           "enabled": true,
           "data": {
-            "chestId": "c_river"
+            "chestId": "c_meadow3"
           }
         }
       ]
@@ -28823,7 +28985,7 @@
     },
     {
       "id": "cv00h1",
-      "name": "Chest c_forest1",
+      "name": "Chest c_river",
       "active": true,
       "tag": "Untagged",
       "layer": 0,
@@ -28833,13 +28995,13 @@
           "type": "Transform",
           "data": {
             "position": [
-              -68,
-              12.054890741904577,
-              -74
+              -60,
+              11.811952638179342,
+              32.273145331010596
             ],
             "rotation": [
               0,
-              15,
+              0,
               0
             ],
             "scale": [
@@ -28853,7 +29015,7 @@
           "type": "Chest",
           "enabled": true,
           "data": {
-            "chestId": "c_forest1"
+            "chestId": "c_river"
           }
         }
       ]
@@ -29052,7 +29214,7 @@
     },
     {
       "id": "cv00h6",
-      "name": "Chest c_forest2",
+      "name": "Chest c_forest1",
       "active": true,
       "tag": "Untagged",
       "layer": 0,
@@ -29062,13 +29224,13 @@
           "type": "Transform",
           "data": {
             "position": [
-              -112,
-              11.266726076602936,
-              -52
+              -68,
+              12.054890741904577,
+              -74
             ],
             "rotation": [
               0,
-              -10,
+              15,
               0
             ],
             "scale": [
@@ -29082,7 +29244,7 @@
           "type": "Chest",
           "enabled": true,
           "data": {
-            "chestId": "c_forest2"
+            "chestId": "c_forest1"
           }
         }
       ]
@@ -29281,7 +29443,7 @@
     },
     {
       "id": "cv00hb",
-      "name": "Chest c_forest3",
+      "name": "Chest c_forest2",
       "active": true,
       "tag": "Untagged",
       "layer": 0,
@@ -29291,13 +29453,13 @@
           "type": "Transform",
           "data": {
             "position": [
-              -82,
-              16.035063174035812,
-              -94
+              -112,
+              11.266726076602936,
+              -52
             ],
             "rotation": [
               0,
-              0,
+              -10,
               0
             ],
             "scale": [
@@ -29311,7 +29473,7 @@
           "type": "Chest",
           "enabled": true,
           "data": {
-            "chestId": "c_forest3"
+            "chestId": "c_forest2"
           }
         }
       ]
@@ -29510,7 +29672,7 @@
     },
     {
       "id": "cv00hg",
-      "name": "Chest c_ruins1",
+      "name": "Chest c_forest3",
       "active": true,
       "tag": "Untagged",
       "layer": 0,
@@ -29520,13 +29682,13 @@
           "type": "Transform",
           "data": {
             "position": [
-              120,
-              19.61497038602829,
-              -84
+              -82,
+              16.035063174035812,
+              -94
             ],
             "rotation": [
               0,
-              -30,
+              0,
               0
             ],
             "scale": [
@@ -29540,7 +29702,7 @@
           "type": "Chest",
           "enabled": true,
           "data": {
-            "chestId": "c_ruins1"
+            "chestId": "c_forest3"
           }
         }
       ]
@@ -29739,7 +29901,7 @@
     },
     {
       "id": "cv00hl",
-      "name": "Chest c_ruins2",
+      "name": "Chest c_ruins1",
       "active": true,
       "tag": "Untagged",
       "layer": 0,
@@ -29749,13 +29911,13 @@
           "type": "Transform",
           "data": {
             "position": [
-              88,
+              120,
               19.61497038602829,
-              -90
+              -84
             ],
             "rotation": [
               0,
-              20,
+              -30,
               0
             ],
             "scale": [
@@ -29769,7 +29931,7 @@
           "type": "Chest",
           "enabled": true,
           "data": {
-            "chestId": "c_ruins2"
+            "chestId": "c_ruins1"
           }
         }
       ]
@@ -29968,7 +30130,7 @@
     },
     {
       "id": "cv00hq",
-      "name": "Chest c_ruins3",
+      "name": "Chest c_ruins2",
       "active": true,
       "tag": "Untagged",
       "layer": 0,
@@ -29978,13 +30140,13 @@
           "type": "Transform",
           "data": {
             "position": [
-              126,
+              88,
               19.61497038602829,
-              -116
+              -90
             ],
             "rotation": [
               0,
-              -10,
+              20,
               0
             ],
             "scale": [
@@ -29998,7 +30160,7 @@
           "type": "Chest",
           "enabled": true,
           "data": {
-            "chestId": "c_ruins3"
+            "chestId": "c_ruins2"
           }
         }
       ]
@@ -30197,6 +30359,235 @@
     },
     {
       "id": "cv00hv",
+      "name": "Chest c_ruins3",
+      "active": true,
+      "tag": "Untagged",
+      "layer": 0,
+      "parent": "cv0006",
+      "components": [
+        {
+          "type": "Transform",
+          "data": {
+            "position": [
+              126,
+              19.61497038602829,
+              -116
+            ],
+            "rotation": [
+              0,
+              -10,
+              0
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          }
+        },
+        {
+          "type": "Chest",
+          "enabled": true,
+          "data": {
+            "chestId": "c_ruins3"
+          }
+        }
+      ]
+    },
+    {
+      "id": "cv00hw",
+      "name": "wood",
+      "active": true,
+      "tag": "Untagged",
+      "layer": 0,
+      "parent": "cv00hv",
+      "components": [
+        {
+          "type": "Transform",
+          "data": {
+            "position": [
+              0,
+              0,
+              0
+            ],
+            "rotation": [
+              0,
+              0,
+              0
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          }
+        },
+        {
+          "type": "MeshFilter",
+          "enabled": true,
+          "data": {
+            "mesh": "97d4f57e4ba5f34e8b1b43b397420932#mesh:wood"
+          }
+        },
+        {
+          "type": "MeshRenderer",
+          "enabled": true,
+          "data": {
+            "sharedMaterials": [
+              "4397ec9da775395990dd97272c1c1831"
+            ],
+            "castShadows": true,
+            "receiveShadows": true
+          }
+        }
+      ]
+    },
+    {
+      "id": "cv00hx",
+      "name": "metal",
+      "active": true,
+      "tag": "Untagged",
+      "layer": 0,
+      "parent": "cv00hv",
+      "components": [
+        {
+          "type": "Transform",
+          "data": {
+            "position": [
+              0,
+              0,
+              0
+            ],
+            "rotation": [
+              0,
+              0,
+              0
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          }
+        },
+        {
+          "type": "MeshFilter",
+          "enabled": true,
+          "data": {
+            "mesh": "97d4f57e4ba5f34e8b1b43b397420932#mesh:metal"
+          }
+        },
+        {
+          "type": "MeshRenderer",
+          "enabled": true,
+          "data": {
+            "sharedMaterials": [
+              "f0a59a2f22ba662c8ecae045b975517b"
+            ],
+            "castShadows": true,
+            "receiveShadows": true
+          }
+        }
+      ]
+    },
+    {
+      "id": "cv00hy",
+      "name": "lidClosed",
+      "active": true,
+      "tag": "Untagged",
+      "layer": 0,
+      "parent": "cv00hv",
+      "components": [
+        {
+          "type": "Transform",
+          "data": {
+            "position": [
+              0,
+              0,
+              0
+            ],
+            "rotation": [
+              0,
+              0,
+              0
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          }
+        },
+        {
+          "type": "MeshFilter",
+          "enabled": true,
+          "data": {
+            "mesh": "97d4f57e4ba5f34e8b1b43b397420932#mesh:lidClosed"
+          }
+        },
+        {
+          "type": "MeshRenderer",
+          "enabled": true,
+          "data": {
+            "sharedMaterials": [
+              "4397ec9da775395990dd97272c1c1831"
+            ],
+            "castShadows": true,
+            "receiveShadows": true
+          }
+        }
+      ]
+    },
+    {
+      "id": "cv00hz",
+      "name": "lidOpen",
+      "active": false,
+      "tag": "Untagged",
+      "layer": 0,
+      "parent": "cv00hv",
+      "components": [
+        {
+          "type": "Transform",
+          "data": {
+            "position": [
+              0,
+              0,
+              0
+            ],
+            "rotation": [
+              0,
+              0,
+              0
+            ],
+            "scale": [
+              1,
+              1,
+              1
+            ]
+          }
+        },
+        {
+          "type": "MeshFilter",
+          "enabled": true,
+          "data": {
+            "mesh": "97d4f57e4ba5f34e8b1b43b397420932#mesh:lidOpen"
+          }
+        },
+        {
+          "type": "MeshRenderer",
+          "enabled": true,
+          "data": {
+            "sharedMaterials": [
+              "4397ec9da775395990dd97272c1c1831"
+            ],
+            "castShadows": true,
+            "receiveShadows": true
+          }
+        }
+      ]
+    },
+    {
+      "id": "cv00i0",
       "name": "Spawn m0",
       "active": true,
       "tag": "Untagged",
@@ -30234,7 +30625,7 @@
       ]
     },
     {
-      "id": "cv00hw",
+      "id": "cv00i1",
       "name": "Spawn m1",
       "active": true,
       "tag": "Untagged",
@@ -30272,7 +30663,7 @@
       ]
     },
     {
-      "id": "cv00hx",
+      "id": "cv00i2",
       "name": "Spawn m2",
       "active": true,
       "tag": "Untagged",
@@ -30310,7 +30701,7 @@
       ]
     },
     {
-      "id": "cv00hy",
+      "id": "cv00i3",
       "name": "Spawn m3",
       "active": true,
       "tag": "Untagged",
@@ -30348,7 +30739,7 @@
       ]
     },
     {
-      "id": "cv00hz",
+      "id": "cv00i4",
       "name": "Spawn m4",
       "active": true,
       "tag": "Untagged",
@@ -30386,7 +30777,7 @@
       ]
     },
     {
-      "id": "cv00i0",
+      "id": "cv00i5",
       "name": "Spawn m5",
       "active": true,
       "tag": "Untagged",
@@ -30424,7 +30815,7 @@
       ]
     },
     {
-      "id": "cv00i1",
+      "id": "cv00i6",
       "name": "Spawn m6",
       "active": true,
       "tag": "Untagged",
@@ -30462,7 +30853,7 @@
       ]
     },
     {
-      "id": "cv00i2",
+      "id": "cv00i7",
       "name": "Spawn f7",
       "active": true,
       "tag": "Untagged",
@@ -30500,7 +30891,7 @@
       ]
     },
     {
-      "id": "cv00i3",
+      "id": "cv00i8",
       "name": "Spawn f8",
       "active": true,
       "tag": "Untagged",
@@ -30538,7 +30929,7 @@
       ]
     },
     {
-      "id": "cv00i4",
+      "id": "cv00i9",
       "name": "Spawn f9",
       "active": true,
       "tag": "Untagged",
@@ -30576,7 +30967,7 @@
       ]
     },
     {
-      "id": "cv00i5",
+      "id": "cv00ia",
       "name": "Spawn f10",
       "active": true,
       "tag": "Untagged",
@@ -30614,7 +31005,7 @@
       ]
     },
     {
-      "id": "cv00i6",
+      "id": "cv00ib",
       "name": "Spawn f11",
       "active": true,
       "tag": "Untagged",
@@ -30652,7 +31043,7 @@
       ]
     },
     {
-      "id": "cv00i7",
+      "id": "cv00ic",
       "name": "Spawn f12",
       "active": true,
       "tag": "Untagged",
@@ -30690,7 +31081,7 @@
       ]
     },
     {
-      "id": "cv00i8",
+      "id": "cv00id",
       "name": "Spawn r13",
       "active": true,
       "tag": "Untagged",
@@ -30728,7 +31119,7 @@
       ]
     },
     {
-      "id": "cv00i9",
+      "id": "cv00ie",
       "name": "Spawn r14",
       "active": true,
       "tag": "Untagged",
@@ -30766,7 +31157,7 @@
       ]
     },
     {
-      "id": "cv00ia",
+      "id": "cv00if",
       "name": "Spawn r15",
       "active": true,
       "tag": "Untagged",
@@ -30804,7 +31195,7 @@
       ]
     },
     {
-      "id": "cv00ib",
+      "id": "cv00ig",
       "name": "Spawn r16",
       "active": true,
       "tag": "Untagged",
@@ -30842,7 +31233,7 @@
       ]
     },
     {
-      "id": "cv00ic",
+      "id": "cv00ih",
       "name": "Spawn w17",
       "active": true,
       "tag": "Untagged",
@@ -30880,7 +31271,7 @@
       ]
     },
     {
-      "id": "cv00id",
+      "id": "cv00ii",
       "name": "Spawn w18",
       "active": true,
       "tag": "Untagged",
@@ -30918,7 +31309,7 @@
       ]
     },
     {
-      "id": "cv00ie",
+      "id": "cv00ij",
       "name": "Trigger bridge_guard",
       "active": true,
       "tag": "Untagged",
@@ -30956,7 +31347,7 @@
       ]
     },
     {
-      "id": "cv00if",
+      "id": "cv00ik",
       "name": "Trigger meet_kael",
       "active": true,
       "tag": "Untagged",
@@ -30994,7 +31385,7 @@
       ]
     },
     {
-      "id": "cv00ig",
+      "id": "cv00il",
       "name": "Trigger forest_clearing",
       "active": true,
       "tag": "Untagged",
@@ -31032,7 +31423,7 @@
       ]
     },
     {
-      "id": "cv00ih",
+      "id": "cv00im",
       "name": "Trigger ruins_gate",
       "active": true,
       "tag": "Untagged",
@@ -31070,7 +31461,7 @@
       ]
     },
     {
-      "id": "cv00ii",
+      "id": "cv00in",
       "name": "Trigger sanctum",
       "active": true,
       "tag": "Untagged",
@@ -31108,7 +31499,7 @@
       ]
     },
     {
-      "id": "cv00ij",
+      "id": "cv00io",
       "name": "Lantern Seal",
       "active": true,
       "tag": "Untagged",
@@ -31146,12 +31537,12 @@
       ]
     },
     {
-      "id": "cv00ik",
+      "id": "cv00ip",
       "name": "Seal",
       "active": true,
       "tag": "Untagged",
       "layer": 0,
-      "parent": "cv00ij",
+      "parent": "cv00io",
       "components": [
         {
           "type": "Transform",
@@ -31194,7 +31585,7 @@
       ]
     },
     {
-      "id": "cv00il",
+      "id": "cv00iq",
       "name": "Sprite",
       "active": true,
       "tag": "Untagged",
@@ -31242,7 +31633,7 @@
       ]
     },
     {
-      "id": "cv00im",
+      "id": "cv00ir",
       "name": "Shadow",
       "active": true,
       "tag": "Untagged",

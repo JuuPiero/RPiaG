@@ -134,6 +134,9 @@ export class StoryRunner {
       step: (id: string) => q.step(id),
       done: (id: string) => q.done(id),
       progress: (id: string) => q.progress(id),
+      hour: () => Math.floor(this.g.atmo.hour),
+      is_night: () => this.g.atmo.night,
+      weather: () => this.g.atmo.weather.current,
       set_flag: (n: string, v: number) => st().setFlag(n, v),
       give: (i: string, n: number) => this.g.give(i, n),
       give_quiet: (i: string, n: number) => this.g.give(i, n, true),
@@ -237,6 +240,7 @@ export class StoryRunner {
         return g.teleport(x + n(1), z + n(2), a[3]);
       }
       case 'toast': return g.ui.toast(this.tr(c.text));
+      case 'sleep': return g.sleep();
       case 'credits':
         await g.ui.credits(this.creditsHtml());
         g.ui.show('#ending', false);

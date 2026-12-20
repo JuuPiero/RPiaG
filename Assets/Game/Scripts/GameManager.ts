@@ -3,6 +3,7 @@
 // StoryRunner; quests are tracked by QuestBook; menus live in Menus.ts.
 import { Color, GameObject, Input, JsonAsset, Material, MonoBehaviour, RenderSettings, Time, Vector3, destroy, field, instantiate } from '@pia/core';
 import { UIDocument } from 'com.pia.ui-toolkit';
+import { Atmosphere } from './Atmosphere';
 import { Sfx } from './Audio';
 import { Battle, type BattleResult } from './Battle';
 import { CameraRig } from './CameraRig';
@@ -14,6 +15,7 @@ import { PixelActor } from './PixelActor';
 import { GameState, type Settings, statsOf } from './State';
 import { QuestBook } from './Quests';
 import type { CastFile, QuestsFile, WorldFile } from './StorySpec';
+import { type ClockFile, type WeatherFile, hoursUntil } from './Sky';
 import { StoryRunner } from './StoryRunner';
 import { Ui, keyDown, keyHeld } from './Ui';
 import { type Blocker, type PlacesData, World } from './World';
@@ -53,6 +55,8 @@ const MOODS: Record<number, [number[], number, number]> = {
 
 export class GameManager extends MonoBehaviour {
   @field(JsonAsset) walkData: JsonAsset | null = null;
+  @field(JsonAsset) clockData: JsonAsset | null = null;
+  @field(JsonAsset) weatherData: JsonAsset | null = null;
   @field(JsonAsset) placesData: JsonAsset | null = null;
   @field({ type: JsonAsset, header: 'Story data' }) storyInk: JsonAsset | null = null;
   @field(JsonAsset) questsData: JsonAsset | null = null;
@@ -78,6 +82,9 @@ export class GameManager extends MonoBehaviour {
   quests!: QuestBook;
   fx!: Fx;
   menus!: Menus;
+  /** time of day + weather */
+  atmo!: Atmosphere;
+  private clockShown = '';
   private template: GameObject | null = null;
   private trail: Vector3[] = [];
   private npcs: NpcRt[] = [];
@@ -105,6 +112,8 @@ export class GameManager extends MonoBehaviour {
   }
 
   start() {
+    // handle for automated play tests (headless browser scripts)
+    (globalThis as { __cloudvale?: GameManager }).__cloudvale = this;
     const doc = GameObject.find('UI')?.getComponent(UIDocument);
     this.ui = new Ui(doc!);
     this.rig = GameObject.find('Main Camera')!.getComponent(CameraRig)!;
@@ -129,6 +138,8 @@ export class GameManager extends MonoBehaviour {
     for (const s of GameObject.findObjectsByType(EnemySpawn, true))
       this.monsters.push({ spawn: s, actor: null, group: [], home: s.transform.position.clone(), respawnAt: 0, stunUntil: 0, wanderTo: null, wait: 0 });
     this.fx = new Fx();
+    this.atmo = new Atmosphere(this.clock, this.weatherData!.json as WeatherFile, this.clock.startHour);
+    this.atmo.setFollow(this.player.transform);
     this.quests = new QuestBook(this.questsData!.json as QuestsFile, () => this.state, {
       toast: (h) => this.ui.toast(h),
       give: (item, n) => this.give(item, n),
@@ -300,8 +311,14 @@ export class GameManager extends MonoBehaviour {
     }
   }
 
+  get clock(): ClockFile {
+    return this.clockData!.json as ClockFile;
+  }
+
   private async enterWorld() {
     this.ui.show('#title', false);
+    this.atmo.setHour(this.state.data.hour ?? this.clock.startHour);
+    this.atmo.weather.restore(this.state.data.weather);
     this.player.gameObject.setActive(true);
     this.syncFollowers();
     this.applyWorldState();
@@ -368,6 +385,24 @@ export class GameManager extends MonoBehaviour {
     const t = c.transform;
     t.find('lidClosed')?.gameObject.setActive(!open);
     t.find('lidOpen')?.gameObject.setActive(open);
+  }
+
+  /** BattleHost: the weather of the battlefield. */
+  weatherNow() {
+    return this.atmo.sky;
+  }
+
+  /** A night at the inn: fade out, the clock runs to the morning (the weather moves on too), fade in. */
+  async sleep() {
+    await this.ui.fade(1, 0.7);
+    Sfx.music('');
+    Sfx.play('save');
+    const hours = hoursUntil(this.atmo.hour, this.clock.wakeHour);
+    this.atmo.weather.step(0, hours, this.region > 0 ? this.region : 1);
+    this.atmo.setHour(this.clock.wakeHour);
+    await this.wait(1.3);
+    Sfx.music(REGION_MUSIC[this.region] ?? 'field');
+    await this.ui.fade(0, 0.9);
   }
 
   setLanternLit(lit: boolean) {
@@ -448,6 +483,10 @@ export class GameManager extends MonoBehaviour {
     if (!this.ui?.layer) return;
     this.ui.update();
     this.fx.update();
+    this.atmo.paused = this.mode !== 'field' || this.ui.busy;
+    this.atmo.quiet = this.mode === 'battle' || this.mode === 'title';
+    this.atmo.update(dt, this.region > 0 ? this.region : 1);
+    this.fx.setNight(this.atmo.night && this.atmo.sky.rain < 1);
     if (this.mode === 'title') this.titleCamera(dt);
     if (this.mode === 'field' || this.mode === 'event') this.state.data.playTime += dt;
     if (this.mode === 'field') {
@@ -643,6 +682,8 @@ export class GameManager extends MonoBehaviour {
     const p = this.player.transform.position;
     this.state.data.pos = [p.x, p.z];
     this.state.data.facing = this.player.facing;
+    this.state.data.hour = this.atmo.hour;
+    this.state.data.weather = this.atmo.weather.save();
   }
 
   private updateFollowers() {
@@ -722,7 +763,7 @@ export class GameManager extends MonoBehaviour {
       const far = Math.hypot(h.x - pp.x, h.z - pp.z) > 70;
       if (!m.actor) {
         if (off || far || now < m.respawnAt || Math.hypot(h.x - pp.x, h.z - pp.z) < 14) continue;
-        const table = ENCOUNTERS[m.spawn.region];
+        const table = (this.atmo.night && ENCOUNTERS[`${m.spawn.region}_night`]) || ENCOUNTERS[m.spawn.region];
         m.group = table[Math.floor(Math.random() * table.length)];
         const d = ENEMIES[m.group[0]];
         m.actor = this.spawnActor(d.sheet, 'monster', d.size);
@@ -801,10 +842,7 @@ export class GameManager extends MonoBehaviour {
     }
     Sfx.music(this.state.flag('ending') ? 'ending' : REGION_MUSIC[r] ?? 'field');
     this.fx.setAmbient(this.player.transform, r === 4 ? 'forest' : r >= 5 ? 'ruins' : r === 1 ? 'village' : 'meadow');
-    const mood = MOODS[r] ?? MOODS[0];
-    RenderSettings.fogColor = new Color(mood[0][0], mood[0][1], mood[0][2], 1);
-    RenderSettings.fogStartDistance = mood[1];
-    RenderSettings.fogEndDistance = mood[2];
+    this.atmo.setMood(MOODS[r] ?? MOODS[0]);
     this.ui.invalidateHud();
   }
 
@@ -828,6 +866,13 @@ export class GameManager extends MonoBehaviour {
       this.ui.q('#gold .gold-value').textContent = String(st.data.gold);
       this.ui.q('#objective .obj-text').textContent = this.objective();
     });
+    const clock = `${this.atmo.clockText} · ${this.atmo.sky.label}`;
+    if (clock !== this.clockShown) {
+      this.clockShown = clock;
+      this.ui.q('#clock .clk-time').textContent = this.atmo.clockText;
+      this.ui.q('#clock .clk-weather').textContent = this.atmo.sky.label;
+      this.ui.q('#clock .clk-icon').textContent = this.atmo.night ? '☾' : this.atmo.sky.rain > 1 ? '☂' : this.atmo.sky.clouds > 0.3 ? '☁' : '☀';
+    }
   }
 }
 

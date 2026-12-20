@@ -20,6 +20,9 @@ EXTERNAL member(hero)          // true when the hero is in the party
 EXTERNAL step(quest)           // -1 = not started, else the current step index
 EXTERNAL done(quest)
 EXTERNAL progress(quest)       // count toward the current step's objective (items / defeats)
+EXTERNAL hour()                // 0-23, the in-game clock (Data/Clock.json)
+EXTERNAL is_night()            // true between Clock.json nightFrom and nightTo
+EXTERNAL weather()             // the weather state id: "clear", "cloudy", "rain", "storm", "mist", "ashfall" (Data/Weather.json)
 // ---- changes
 EXTERNAL set_flag(name, value)
 EXTERNAL give(item, n)         // with a "Received" toast

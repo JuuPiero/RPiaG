@@ -13,6 +13,15 @@ export class Fx {
   private live: Live[] = [];
   private ambient = new Map<string, GameObject>();
   private follow: Transform | null = null;
+  private which = 'none';
+  private night = false;
+
+  /** Night swaps the sunlit motes for fireflies. */
+  setNight(night: boolean) {
+    if (night === this.night) return;
+    this.night = night;
+    this.setAmbient(this.follow, this.which);
+  }
 
   constructor() {
     const root = GameObject.find('FX');
@@ -46,8 +55,10 @@ export class Fx {
   /** Ambient emitters follow `t`; `which` = the set for the region ('meadow', 'forest', 'ruins', 'none'). */
   setAmbient(t: Transform | null, which: string) {
     this.follow = t;
+    this.which = which;
     for (const [name, go] of this.ambient) {
-      const on = !!t && (name === which || (name === 'motes' && which !== 'none' && which !== 'ruins'));
+      // sunlit motes by day, fireflies in the open at night
+      const on = !!t && (name === 'night' ? this.night && which !== 'ruins' && which !== 'none' && which !== 'forest' : name === which || (name === 'motes' && !this.night && which !== 'none' && which !== 'ruins'));
       if (go.activeSelf !== on) go.setActive(on);
     }
   }

@@ -226,3 +226,9 @@
 @keyframes listIn { from { opacity: 0; transform: translateY(8px) scale(0.96); } to { opacity: 1; transform: none; } }
 .li { transition: background 0.12s ease-out, padding-left 0.12s ease-out; }
 .li.sel { padding-left: 30px; }
+
+/* ---------------- clock + weather */
+#clock { position: absolute; right: 22px; top: 106px; font-family: var(--serif); font-size: 15px; text-shadow: 0 1px 3px #000; display: flex; align-items: center; gap: 7px; }
+#clock .clk-icon { color: var(--gold); font-size: 16px; width: 16px; text-align: center; }
+#clock .clk-weather { opacity: 0.75; font-size: 13px; }
+#clock .clk-weather::before { content: '·'; margin-right: 6px; opacity: 0.6; }
