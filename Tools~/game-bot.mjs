@@ -324,8 +324,14 @@ const r = await follow('main', async (s) => s.mainDone || s.mode === 'title');
 await shot('after-main');
 const end = await look();
 check('main quest finished', end.mainDone || r === 'title', JSON.stringify(end));
-// credits → save prompt → title: keep pressing OK until the title (saving in the first slot)
-for (let i = 0; i < 200 && (await look()).mode !== 'title'; i++) { await page.keyboard.press('Space'); await sleep(400); }
+// credits → save prompt → title: press OK only while a dialogue / menu waits for it (saving in the first slot) —
+// a press sent during the fades lands on the title menu, whose default is Continue once a save exists
+for (let i = 0; i < 400; i++) {
+  const s = await look();
+  if (s.mode === 'title') break;
+  if (s.top) await page.keyboard.press('Space');
+  await sleep(400);
+}
 check('back on the title after the credits', (await look()).mode === 'title');
 const ach = await ev(() => { const a = globalThis.__cloudvale.achievements; return a ? { n: a.defs.length, got: a.defs.filter((d) => a.unlocked[d.id]).map((d) => d.id) } : null; });
 check('achievements loaded', !!ach && ach.n >= 25, JSON.stringify(ach));

@@ -204,7 +204,7 @@ Tham khảo: Octopath Traveler (HD-2D, Break / Boost), Dragon Quest (làng, quá
 - **Cân bằng**: `REGION_SCALE` cho vùng 7–14, kiểm bằng `Tools~/battle-sim.mjs` (trận thường ≤ ~5 hiệp,
   mini-boss 6–8 hiệp, trùm cuối ~15 hiệp, tỉ lệ thắng ≥ 93 %).
   - Vùng 1–6 theo **đúng đường cốt truyện**: đồi Windmere (vùng 3) gặp ngay sau khi Mira vào đội — Alden + Mira
-    cấp 1, trận phục kích của Kael cấp 2 — nên hệ số của nó ~0,8 (trước đó 5× máu / 3× công, chỉnh cho đội 4 người
+    cấp 1, trận phục kích của Kael cấp 2 — nên hệ số của nó 0,65 (trước đó 5× máu / 3× công, chỉnh cho đội 4 người
     cấp 6, làm phần mở đầu gần như thua chắc). Grimfang gặp trước Vivienne (đội 3 người cấp ~6), Morcant với đội
     4 người cấp ~10. `PROGRESS` / `STORY` / `MINI` của battle-sim ghi đúng đội đó (`--party` để thử đội khác),
     `Tools~/game-bot.mjs` không còn nâng cấp tối thiểu ở 3 bước đầu.
