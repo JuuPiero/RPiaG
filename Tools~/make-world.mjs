@@ -1554,6 +1554,29 @@ objects.unshift(
 );
 child({ id: 'cvplayer' }, 'Sprite', [tr([0, 0, 0], [0, 0, 0], [1.6, 2, 1]), { type: 'MeshFilter', enabled: true, data: { mesh: quadMesh } }, { type: 'MeshRenderer', enabled: true, data: { sharedMaterials: [sheetMats.alden], castShadows: false, receiveShadows: true } }]);
 child({ id: 'cvplayer' }, 'Shadow', [tr([0, 0.04, 0], [0, 0, 0], [0.9, 1, 0.55]), { type: 'MeshFilter', enabled: true, data: { mesh: groundMesh } }, { type: 'MeshRenderer', enabled: true, data: { sharedMaterials: [mats.blob], castShadows: false, receiveShadows: false } }]);
+// Batching Static (Unity's flag): renderers of props nothing moves — no component but Transform / MeshFilter / MeshRenderer
+// on the object or any ancestor — are drawn by the engine's static batches (a few draws per material instead of one per prop)
+{
+  const byId = new Map(objects.map((o) => [o.id, o]));
+  const plain = new Set(['Transform', 'MeshFilter', 'MeshRenderer']);
+  const still = new Map();
+  const isStill = (o) => {
+    if (!o) return true;
+    let s = still.get(o.id);
+    if (s === undefined) {
+      s = !o.prefab && (o.components ?? []).every((c) => plain.has(c.type)) && isStill(byId.get(o.parent));
+      still.set(o.id, s);
+    }
+    return s;
+  };
+  let flagged = 0;
+  for (const o of objects) {
+    if (!o.components?.some((c) => c.type === 'MeshRenderer') || !isStill(o)) continue;
+    o.static = 4; // StaticEditorFlags.BatchingStatic
+    flagged++;
+  }
+  log('static', `${flagged} Batching Static renderers`);
+}
 putJson('Scenes/Cloudvale.scene.json', {
   version: 2,
   name: 'Cloudvale',
