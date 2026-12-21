@@ -96,7 +96,7 @@
 /* ---------------- dialog */
 #dialog {
   position: absolute; left: 50%; bottom: 26px; transform: translateX(-50%); width: 900px; min-height: 132px; display: flex; gap: 18px; padding: 16px 22px;
-  background: var(--panel); border: 1px solid var(--gold-dim); border-radius: 8px; box-shadow: 0 8px 30px rgba(0, 0, 0, 0.5);
+  background: var(--panel); border: 1px solid var(--gold-dim); border-radius: 8px; box-shadow: 0 8px 30px rgba(0, 0, 0, 0.5); pointer-events: auto; cursor: pointer;
 }
 #dialog::before { content: ''; position: absolute; inset: 4px; border: 1px solid rgba(226, 192, 124, 0.18); border-radius: 6px; pointer-events: none; }
 .dlg-portrait { width: 104px; height: 104px; flex: none; border-radius: 6px; border: 1px solid var(--gold-dim); background-size: cover; image-rendering: pixelated; }
@@ -117,7 +117,7 @@
 .list.inactive { filter: brightness(0.65); }
 .list-title { font-family: var(--serif); color: var(--gold); font-size: 15px; letter-spacing: 2px; padding: 0 12px 6px; border-bottom: 1px solid rgba(226, 192, 124, 0.25); margin-bottom: 6px; text-transform: uppercase; }
 .list-items { max-height: 420px; overflow: hidden; }
-.li { display: flex; align-items: center; gap: 10px; padding: 5px 14px 5px 26px; border-radius: 4px; position: relative; cursor: pointer; white-space: nowrap; }
+.li { display: flex; align-items: center; gap: 10px; padding: 5px 14px 5px 26px; border-radius: 4px; position: relative; cursor: pointer; white-space: nowrap; pointer-events: auto; }
 .li .li-right { margin-left: auto; padding-left: 18px; color: #cfc6b0; font-size: 14px; }
 .li.sel { background: linear-gradient(90deg, rgba(226, 192, 124, 0.32), rgba(226, 192, 124, 0.04)); }
 .li.sel::before { content: '▶'; position: absolute; left: 8px; color: var(--gold); font-size: 11px; top: 50%; transform: translateY(-50%); }
@@ -230,6 +230,16 @@
 .tl.charging { border-color: #ffcf6a; box-shadow: 0 0 10px #ff9a3d; }
 
 #popups { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
+.ach-pop {
+  position: absolute; right: 24px; width: 330px; display: flex; gap: 14px; align-items: center; padding: 12px 16px;
+  background: linear-gradient(180deg, rgba(48, 38, 18, 0.94), rgba(20, 16, 10, 0.94)); border: 1px solid var(--gold); border-radius: 8px;
+  box-shadow: 0 0 22px rgba(255, 200, 110, 0.35), 0 6px 20px rgba(0, 0, 0, 0.55); animation: achIn 5.2s ease forwards;
+}
+.ach-icon { font-size: 34px; width: 52px; height: 52px; display: flex; align-items: center; justify-content: center; border-radius: 50%; background: radial-gradient(circle, rgba(255, 214, 140, 0.35), rgba(255, 214, 140, 0)); }
+.ach-head { font-family: var(--serif); color: var(--gold); font-size: 11px; letter-spacing: 2px; text-transform: uppercase; }
+.ach-name { font-family: var(--serif); font-size: 19px; color: #fff3d6; }
+.ach-desc { font-size: 12.5px; color: #d9cfb6; }
+@keyframes achIn { 0% { transform: translateX(380px); opacity: 0; } 8% { transform: translateX(-8px); opacity: 1; } 11% { transform: none; } 88% { transform: none; opacity: 1; } 100% { transform: translateX(380px); opacity: 0; } }
 .pop { position: absolute; transform: translate(-50%, -50%); font-family: var(--serif); font-size: 30px; font-weight: 700; color: #fff; text-shadow: 0 2px 0 #000, 0 0 6px #000; animation: pop 1.1s ease-out forwards; }
 .pop.heal { color: #9cf08a; }
 .pop.sp { color: #8fd2ff; }
@@ -365,3 +375,43 @@
 @keyframes tmBite { 0% { transform: scale(1.8); } 100% { transform: none; } }
 @keyframes tmHit { 0% { box-shadow: 0 0 30px rgba(150, 255, 140, 0.9); } 100% { box-shadow: 0 8px 26px rgba(0, 0, 0, 0.55); } }
 @keyframes tmMiss { 0% { transform: translateX(-6px); } 30% { transform: translateX(6px); } 60% { transform: translateX(-3px); } 100% { transform: none; } }
+
+/* ---------------- touch controls (Touch.ts): stick on the left, buttons on the right; lists grow for fingers */
+#touch { position: absolute; inset: 0; pointer-events: none; }
+#touch .t-zone { position: absolute; left: 0; bottom: 0; width: 46%; height: 72%; pointer-events: auto; touch-action: none; }
+#touch .t-base {
+  position: absolute; width: 150px; height: 150px; margin: -75px 0 0 -75px; border-radius: 50%;
+  background: radial-gradient(circle, rgba(20, 26, 46, 0.25), rgba(20, 26, 46, 0.55)); border: 2px solid var(--gold-dim);
+  box-shadow: 0 0 18px rgba(0, 0, 0, 0.35), inset 0 0 18px rgba(226, 192, 124, 0.12);
+}
+#touch .t-knob {
+  position: absolute; left: 45px; top: 45px; width: 60px; height: 60px; border-radius: 50%;
+  background: radial-gradient(circle at 40% 35%, #f6dfa6, #c79a4e 60%, #7d5a26); box-shadow: 0 3px 10px rgba(0, 0, 0, 0.5);
+}
+#touch .t-btn {
+  position: absolute; pointer-events: auto; touch-action: none; display: flex; align-items: center; justify-content: center;
+  border-radius: 50%; font-family: var(--serif); font-weight: bold; color: #f4ecd8; text-shadow: 0 1px 2px #000;
+  background: radial-gradient(circle at 40% 35%, rgba(60, 72, 110, 0.85), rgba(16, 20, 36, 0.88)); border: 2px solid var(--gold-dim);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.45); transition: transform 0.06s, filter 0.06s;
+}
+#touch .t-btn.down { transform: scale(0.9); filter: brightness(1.35); border-color: var(--gold); }
+#touch .t-ok { right: 70px; bottom: 90px; width: 104px; height: 104px; font-size: 34px; border-color: var(--gold); }
+#touch .t-back { right: 188px; bottom: 40px; width: 74px; height: 74px; font-size: 24px; }
+#touch .t-menu { right: 26px; top: 150px; width: 62px; height: 62px; font-size: 26px; }
+#touch .t-map { right: 98px; top: 150px; width: 62px; height: 62px; font-size: 15px; }
+#touch .t-auto { right: 196px; bottom: 140px; width: 66px; height: 66px; font-size: 15px; }
+#touch .t-speed { right: 30px; bottom: 210px; width: 62px; height: 62px; font-size: 24px; }
+/* battles: the party panel fills the bottom right, the buttons move to the bottom left */
+#touch.m-battle .t-ok { right: auto; left: 150px; bottom: 30px; width: 84px; height: 84px; font-size: 28px; }
+#touch.m-battle .t-back { right: auto; left: 40px; bottom: 40px; }
+#touch.m-battle .t-auto { right: auto; left: 40px; bottom: 140px; }
+#touch.m-battle .t-speed { right: auto; left: 120px; bottom: 140px; width: 66px; height: 66px; }
+#touch .t-bpless, #touch .t-bpmore { right: 350px; top: 110px; width: 62px; height: 62px; font-size: 15px; }
+#touch .t-bpmore { right: 280px; }
+.touch-ui .li { padding-top: 10px; padding-bottom: 10px; font-size: 18px; }
+.touch-ui .list-items { max-height: 520px; }
+.touch-ui #keys { display: none; }
+/* the buttons take the bottom right: the minimap moves under the Map / Menu buttons, the area name to the top */
+.touch-ui #minimap { bottom: auto; top: 226px; transform: scale(0.82); transform-origin: top right; }
+.touch-ui #area { right: auto; left: 50%; bottom: auto; top: 8px; transform: translateX(-50%); }
+.touch-ui #bhelp { left: 50%; right: auto; bottom: auto; top: 62px; transform: translateX(-50%); }

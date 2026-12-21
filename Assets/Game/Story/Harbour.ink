@@ -198,22 +198,22 @@ oskar: Fair winds!
 {
 - done("vow") && done("bells"):
     maribel: The fever is gone and the bells sleep at night. Saltmere owes you a great deal.
-- step("bells") == 1 && count("bell") > 0:
+- step("bells") >= 1 && not done("bells") && count("bell") > 0:
     ~ take("bell", 1)
     maribel: The old clapper! It was the bell's tongue that rang at night — the drowned sailors were calling with it. Now it will toll for them properly.
     ~ finish_quest("bells")
-- step("vow") == 1 && count("tidebloom") > 0:
+- step("vow") >= 1 && not done("vow") && count("tidebloom") > 0:
     -> vow_cure
 - step("vow") >= 0 && step("vow") < 1:
     -> vow_start
-- step("vow") == 1:
+- step("vow") >= 1 && not done("vow"):
     maribel: The *Tidebloom* grows only in the tide pools of Brinewatch Isle... where Brinescale hunts. Please be careful.
 - step("bells") < 0 && done("vow"):
     maribel: May I ask one more favour? Our chapel bell rings by itself at night. The old clapper was lost on the cliffs of the Gullwing Coast, years ago...
     maribel: I believe the bell is calling for it. Would you look?
     ~ start_quest("bells")
     ~ set_step("bells", 1)
-- step("bells") == 1:
+- step("bells") >= 1 && not done("bells"):
     maribel: The old clapper was lost on the cliffs of the Gullwing Coast. North of the town, past the rocks.
 - else:
     maribel: The Chapel of the Tides is open to all who come in from the sea. Rest a while.
@@ -309,14 +309,17 @@ vivienne: The last Lamplighter, lighting the last lighthouse. ...I can't think o
 > fade 0 1
 ysolde: Up here, child. The stairs are the same as they were — only my knees have changed.
 vivienne: The lenses fit together as if they were never apart... Now. Light, remember who lit you.
+> camera low place:lighthouse 1.2 30
 > fx light place:lighthouse 10
 > sfx light
 ~ set_flag("lighthouse_lit", 1)
 > world
 > wait 1.2
 > shake 0.2
+> camera orbit place:lighthouse 16
 The great lamp of Brinewatch catches — and a beam sweeps out across the dark sea, for the first time in thirty winters.
 ysolde: ...There it is. Every ship within thirty miles can see that.
+> camera close hero:vivienne 1.2
 vivienne: Alden, I understand the Order at last. We were never keepers of one lantern. We were the people who keep lighting them, wherever the dark is.
 > fx levelup player 1.4
 > sfx levelup

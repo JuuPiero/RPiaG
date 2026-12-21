@@ -19,8 +19,14 @@ Mở scene `Assets/Game/Scenes/Cloudvale.scene.json`, bấm Play. Game bắt đ�
 ## Build
 
 ```sh
-node scripts/pia.mjs build ../RpgPia            # → RpgPia/Build/web (mở index.html qua một web server tĩnh)
+node scripts/pia.mjs build ../RpgPia                     # → RpgPia/Build/web (mở index.html qua một web server tĩnh)
+node scripts/pia.mjs build ../RpgPia --target desktop    # → Build/desktop/Cloudvale-windows-x64/Cloudvale.exe (com.pia.desktop, Electron)
+node scripts/pia.mjs build ../RpgPia --target android    # → Build/android/Cloudvale.apk (com.pia.mobile; cần Android SDK + JDK)
 ```
+
+- **Desktop**: Settings ▸ Fullscreen bật / tắt toàn màn hình, màn hình tiêu đề có **Quit Game**, save và thành tựu
+  nằm trong thư mục dữ liệu người dùng của app (PlayerPrefs của Electron).
+- **Mobile**: màn hình không tắt khi đang chơi (`Screen.sleepTimeout`), điều khiển cảm ứng bật tự động (xem dưới).
 
 ## Điều khiển
 
@@ -37,7 +43,13 @@ node scripts/pia.mjs build ../RpgPia            # → RpgPia/Build/web (mở ind
 | R (trong trận) | LB | Auto-battle bật / tắt |
 
 Đổi phím / nút trong Settings ▸ Controls… (lưu vào PlayerPrefs `cloudvale.bindings`); gợi ý phím trên HUD và trong
-trận tự đổi theo thiết bị vừa dùng (bàn phím hay tay cầm). Chuột cũng dùng được trong mọi menu.
+trận tự đổi theo thiết bị vừa dùng (bàn phím, tay cầm hay cảm ứng). Chuột cũng dùng được trong mọi menu.
+
+**Cảm ứng** (Settings ▸ Touch Controls: Auto / On / Off; Auto = bật trên màn hình cảm ứng không có chuột): nửa trái
+màn hình là cần analog (hiện ra chỗ ngón tay đặt xuống, đẩy hết cỡ = chạy), nút **A** / **B** ở góc phải, **☰** (menu)
+và **Map** phía trên; trong trận có **Auto**, **»** (tốc độ), **−BP** / **+BP**. Các nút này điều khiển một Gamepad ảo
+của com.pia.inputsystem (`Scripts/Touch.ts`), nên mọi hành động gán cho tay cầm dùng được ngay. Danh sách, hội thoại
+và lựa chọn chạm thẳng vào được; chữ và dòng trong danh sách to hơn khi bật cảm ứng.
 
 ## Nội dung
 
@@ -110,13 +122,19 @@ trận tự đổi theo thiết bị vừa dùng (bàn phím hay tay cầm). Chu
   điện thoại hay không). **Auto-Adjust** (bật sẵn): nếu trung vị 4 giây dưới 45 fps, game tự hạ từng bước (Render
   Scale → cỏ → post → bóng...) và báo ở góc trên. Đo bản build 1920×1080 trên GTX 1650: Quality ~20 fps,
   Balanced ~28 fps, Fast ~72 fps (trung vị); 1280×720 Lite: 62 draw call / frame.
+- **Thành tựu** (Menu ▸ Achievements): 29 thành tựu trong `Story/Achievements.json` (điều kiện viết như điều kiện
+  của Quests.json, thêm `stat:<tên> >= n`: kills, kinds, notes, chests, crests, shrines, fish, fish_kinds, level, gold,
+  quests, ultimates, lairs, forge, ngplus, days). Mở khóa hiện popup; lưu chung cho mọi ô save (PlayerPrefs
+  `cloudvale.achievements`); thành tựu `hidden` hiện ??? tới khi mở.
+- **Âm nhạc**: mỗi vùng một bản nhạc (13 bản), trùm đổi sang nhạc phase 2 khi còn dưới nửa HP; tiếng bước chân theo
+  mặt đất (cỏ, đất, đá, gỗ, nước, tuyết, băng; mưa thêm tiếng lội).
 
 ## Dữ liệu (sửa không cần đụng code)
 
 | File | Nội dung |
 |---|---|
 | `Assets/Game/Story/Story.ink` (+ `Village.ink`, `Journey.ink`) | Toàn bộ hội thoại, lựa chọn, cutscene |
-| `Assets/Game/Story/Quests.json` | Flag, nhiệm vụ (bước, mục tiêu, phần thưởng, `target` = nơi dải sáng chỉ đường dẫn tới) |
+| `Assets/Game/Story/Quests.json` | Flag, nhiệm vụ (bước, mục tiêu, phần thưởng, `target` = nơi dải sáng chỉ đường dẫn tới: `npc:` `chest:` `trigger:` `shrine:` `place:` `lair:` `monster:` `fishing:`; danh sách = cái gần nhất còn hợp lệ, cùng một loại) |
 | `Assets/Game/Story/Cast.json` | Người nói (tên hiển thị, chân dung), NPC ẩn / hiện theo điều kiện |
 | `Assets/Game/Story/World.json` | Tên vùng, chướng ngại theo điều kiện, credits |
 | `Assets/Game/Data/Clock.json` | Đồng hồ: tốc độ, giờ bắt đầu, khoảng đêm, giờ thức dậy, các key ánh sáng trong ngày |
@@ -144,7 +162,10 @@ The wind smells of ash.                    // dẫn truyện
   `give_quiet`, `take`, `give_gold`, `take_gold`, `heal_all`, `start_quest`, `set_step`, `finish_quest`.
 - **Lệnh sân khấu** (`> tên tham số`): `wait`, `fade`, `banner`, `face`, `pose`, `play`, `tint`, `spawn`, `despawn`,
   `frame`, `follow`, `shake`, `sfx`, `music`, `fx`, `battle`, `join`, `shop`, `walk`, `world`, `lantern`, `teleport`,
-  `toast`, `sleep`, `credits`, `save_prompt`, `title`, `forge`, `cook`, `fishlog`. Danh sách đầy đủ kèm kiểu tham số: `Scripts/StorySpec.ts`.
+  `toast`, `sleep`, `credits`, `save_prompt`, `title`, `forge`, `cook`, `fishlog`, `camera`. Danh sách đầy đủ kèm kiểu tham số: `Scripts/StorySpec.ts`.
+- **Máy quay cutscene**: `> camera <shot> <target> [thời gian] [góc]` — shot `close`, `medium`, `wide`, `low`, `high`,
+  `over` (qua vai), `orbit` (quay vòng quanh mục tiêu, mặc định 8 giây), `pan` (giữ khoảng cách, chỉ trượt tới mục
+  tiêu); target như `frame` (`npc:elder`, `place:lantern`, `actor:boss`...). Máy quay về sau lưng nhóm khi sự kiện kết thúc.
 
 ### Kiểm tra
 
@@ -155,7 +176,13 @@ node Tools~/sky-test.mjs         # đồng hồ + thời tiết: quay vòng nử
 node Tools~/guide-test.mjs       # dải sáng chỉ đường: mọi target của Quests.json có thật, tới được, đường mượt
 node Tools~/life-test.mjs        # lịch / mùa / lễ hội, lịch dân làng (mọi tuyến đi được), câu cá, rèn, nấu ăn,
                                  # mọi cột crest / hang ổ / bến câu đi bộ tới được
+node Tools~/game-bot.mjs --side  # bot chơi bản Build/web: New Journey → credits, rồi mọi nhiệm vụ phụ (~30 phút)
 ```
+
+`game-bot.mjs` cần build web trước và Chrome (biến `CHROME` nếu không ở chỗ mặc định của Windows); ảnh chụp khi kẹt
+nằm trong `RPG_TMP` (mặc định `%TEMP%/cloudvale-bot`). Bot dịch chuyển tới mục tiêu của dải chỉ đường, nói chuyện /
+mở rương / đánh trận (Auto) như người chơi, câu cá, mua đồ khi bước nhiệm vụ ghi "Buy …", và báo lỗi khi một bước
+không tiến triển. Chạy trước mỗi bản phát hành.
 
 `story.mjs` kiểm tra: lỗi biên dịch ink, mọi tham chiếu (flag, vật phẩm, nhiệm vụ, nhân vật, người nói, cửa hàng,
 địa điểm, trạng thái thời tiết), lệnh sân khấu, knot mà scene cần, chạy thử mọi knot ở 4 trạng thái game (ngày /

@@ -4,6 +4,14 @@
 // places of the story.
 import { Terrain, Vector3 } from '@pia/core';
 
+/** What footsteps sound like (World.surfaceAt, Sfx.footstep). */
+export type Surface = 'grass' | 'dirt' | 'sand' | 'stone' | 'wood' | 'snow' | 'ice' | 'water';
+/** Terrain layer asset name → surface. */
+const SURFACE_OF: Record<string, Surface> = {
+  Meadow: 'grass', LushGrass: 'grass', ForestFloor: 'grass', Path: 'dirt', Sand: 'sand', Cliff: 'stone', Cobble: 'stone',
+  Snow: 'snow', SnowPath: 'snow', Ice: 'ice', FrostRock: 'stone', CryptRock: 'stone',
+};
+
 export interface AreaInfo {
   id: string;
   name: string;
@@ -162,6 +170,39 @@ export class World {
       y = Math.max(y, b.y + b.arch * Math.sin(s * Math.PI) + 0.05);
     }
     return y;
+  }
+
+  /**
+   * What the ground at (x, z) is made of, for footsteps: piers / the bridge = wood, below the water line = water,
+   * else the strongest terrain layer (its asset name: Meadow → grass, Cobble → stone, Snow → snow...).
+   */
+  static surfaceAt(x: number, z: number): Surface {
+    const decks = World.areaInfo()?.decks;
+    if (decks) for (const d of decks) if (x >= d[0] - 0.2 && x <= d[2] + 0.2 && z >= d[1] - 0.2 && z <= d[3] + 0.2) return 'wood';
+    const b = World.places?.bridge;
+    if (b && Math.abs(x - b.x) < b.halfW + 0.3 && Math.abs(z - b.z) < b.halfLen) return 'wood';
+    const t = World.terrainAt(x, z);
+    if (!t) return 'stone';
+    World._p.set(x, 0, z);
+    if (t.sampleHeight(World._p) + t.getPosition().y < World.waterLevel + 0.12) return 'water';
+    const td = t.terrainData, p = t.getPosition();
+    if (!td || !td.alphamapResolution) return 'grass';
+    const r = td.alphamapResolution;
+    const i = Math.max(0, Math.min(r - 1, Math.floor(((x - p.x) / td.size.x) * r)));
+    const j = Math.max(0, Math.min(r - 1, Math.floor(((z - p.z) / td.size.z) * r)));
+    const w = td.getAlphamaps(i, j, 1, 1)[0][0];
+    let best = 0;
+    for (let l = 1; l < w.length; l++) if (w[l] > w[best]) best = l;
+    return SURFACE_OF[td.terrainLayers[best]?.name ?? ''] ?? 'grass';
+  }
+
+  /** The terrain under (x, z) (several areas: several terrains). */
+  static terrainAt(x: number, z: number): Terrain | null {
+    for (const o of Terrain.activeTerrains) {
+      const q = o.getPosition(), r = o.terrainData?.size;
+      if (r && x >= q.x && z >= q.z && x <= q.x + r.x && z <= q.z + r.z) return o;
+    }
+    return null;
   }
 
   static place(name: string): [number, number] {

@@ -1,5 +1,6 @@
 // Procedural music and sound effects (Web Audio): every tune is written here as chords + a seeded melody,
 // played by a small look-ahead sequencer with a few synthesized instruments. No audio files.
+import type { Surface } from './World';
 
 type Inst = 'pluck' | 'flute' | 'pad' | 'bass' | 'bell' | 'brass' | 'kick' | 'snare' | 'hat';
 
@@ -19,7 +20,7 @@ interface Track {
   bassStyle?: 'root' | 'walk' | 'drive';
 }
 
-const MAJ = [0, 2, 4, 5, 7, 9, 11], MIN = [0, 2, 3, 5, 7, 8, 10], DOR = [0, 2, 3, 5, 7, 9, 10];
+const MAJ = [0, 2, 4, 5, 7, 9, 11], MIN = [0, 2, 3, 5, 7, 8, 10], DOR = [0, 2, 3, 5, 7, 9, 10], MIX = [0, 2, 4, 5, 7, 9, 10], HAR = [0, 2, 3, 5, 7, 8, 11];
 const CHORDS = { maj: [0, 4, 7], min: [0, 3, 7], maj7: [0, 4, 7, 11], min7: [0, 3, 7, 10], sus: [0, 5, 7], dim: [0, 3, 6] };
 
 const TRACKS: Record<string, Track> = {
@@ -31,6 +32,17 @@ const TRACKS: Record<string, Track> = {
   battle: { bpm: 152, tonic: 57, scale: MIN, bars: [[57, 'min'], [53, 'maj'], [55, 'maj'], [57, 'min'], [57, 'min'], [53, 'maj'], [52, 'maj'], [52, 'sus']], lead: 'brass', arp: 'pluck', pad: false, drums: 'battle', seed: 53, loop: true, density: 0.8, bassStyle: 'drive' },
   boss: { bpm: 164, tonic: 50, scale: MIN, bars: [[50, 'min'], [46, 'maj'], [48, 'maj'], [49, 'dim'], [50, 'min'], [53, 'maj'], [55, 'min'], [49, 'dim']], lead: 'brass', arp: 'pluck', pad: true, drums: 'battle', seed: 67, loop: true, density: 0.85, bassStyle: 'drive' },
   victory: { bpm: 132, tonic: 67, scale: MAJ, bars: [[67, 'maj'], [72, 'maj'], [74, 'maj'], [67, 'maj']], lead: 'brass', arp: 'pluck', pad: true, drums: 'march', seed: 71, loop: false, density: 0.9, bassStyle: 'root' },
+  // one theme per land (phase 5): the hills, the deep ruins, the harbour, the coast, the snow, the summit, the crypts
+  hills: { bpm: 108, tonic: 64, scale: MAJ, bars: [[64, 'maj'], [59, 'maj'], [61, 'min'], [57, 'maj'], [64, 'maj'], [66, 'min'], [57, 'maj'], [59, 'sus']], lead: 'flute', arp: 'pluck', pad: true, drums: 'soft', seed: 29, loop: true, density: 0.65, bassStyle: 'walk' },
+  emberhold: { bpm: 76, tonic: 57, scale: HAR, bars: [[57, 'min'], [53, 'maj'], [50, 'min'], [52, 'maj'], [57, 'min'], [55, 'maj'], [53, 'maj7'], [52, 'sus']], lead: 'brass', arp: 'bell', pad: true, drums: 'none', seed: 43, loop: true, density: 0.4, bassStyle: 'root' },
+  harbour: { bpm: 112, tonic: 62, scale: MIX, bars: [[62, 'maj'], [60, 'maj'], [62, 'maj'], [57, 'maj'], [62, 'maj'], [60, 'maj'], [55, 'maj'], [57, 'sus']], lead: 'flute', arp: 'pluck', pad: false, drums: 'march', seed: 97, loop: true, density: 0.75, bassStyle: 'walk' },
+  coast: { bpm: 92, tonic: 69, scale: MAJ, bars: [[69, 'maj7'], [64, 'maj'], [66, 'min7'], [62, 'maj7'], [69, 'maj7'], [71, 'min7'], [62, 'maj7'], [64, 'sus']], lead: 'flute', arp: 'bell', pad: true, drums: 'soft', seed: 101, loop: true, density: 0.5, bassStyle: 'root' },
+  frost: { bpm: 64, tonic: 64, scale: MIN, bars: [[64, 'min'], [60, 'maj7'], [67, 'maj'], [62, 'maj'], [64, 'min'], [57, 'min7'], [60, 'maj7'], [59, 'sus']], lead: 'bell', arp: 'bell', pad: true, drums: 'none', seed: 113, loop: true, density: 0.35, bassStyle: 'root' },
+  summit: { bpm: 96, tonic: 62, scale: MIN, bars: [[62, 'min'], [58, 'maj'], [60, 'maj'], [57, 'min'], [62, 'min'], [65, 'maj'], [60, 'maj'], [57, 'sus']], lead: 'brass', arp: 'pluck', pad: true, drums: 'march', seed: 127, loop: true, density: 0.7, bassStyle: 'drive' },
+  crypt: { bpm: 60, tonic: 62, scale: DOR, bars: [[62, 'min'], [62, 'min7'], [58, 'maj7'], [60, 'sus'], [62, 'min'], [55, 'min'], [57, 'dim'], [57, 'sus']], lead: 'bell', arp: 'pluck', pad: true, drums: 'none', seed: 131, loop: true, density: 0.3, bassStyle: 'root' },
+  deep: { bpm: 56, tonic: 55, scale: HAR, bars: [[55, 'min'], [51, 'maj'], [54, 'dim'], [55, 'min'], [48, 'maj7'], [50, 'sus'], [54, 'dim'], [50, 'maj']], lead: 'flute', arp: 'bell', pad: true, drums: 'soft', seed: 139, loop: true, density: 0.35, bassStyle: 'root' },
+  // the boss's second phase (Battle.ts: below half HP)
+  boss2: { bpm: 176, tonic: 52, scale: HAR, bars: [[52, 'min'], [48, 'maj'], [50, 'maj'], [51, 'dim'], [52, 'min'], [55, 'maj'], [57, 'min'], [51, 'dim']], lead: 'brass', arp: 'pluck', pad: true, drums: 'battle', seed: 149, loop: true, density: 0.9, bassStyle: 'drive' },
   ending: { bpm: 80, tonic: 67, scale: MAJ, bars: [[67, 'maj7'], [64, 'min7'], [60, 'maj7'], [62, 'sus'], [67, 'maj7'], [71, 'min7'], [60, 'maj7'], [62, 'maj']], lead: 'flute', arp: 'bell', pad: true, drums: 'soft', seed: 83, loop: true, density: 0.55, bassStyle: 'walk' },
 };
 
@@ -449,6 +461,55 @@ export class Sfx {
   }
 
   /** Sound effects. */
+  /**
+   * A footstep on a surface (World.surfaceAt): filtered noise bursts + a little thud, each step a bit different.
+   * `wet` adds a soft splash (rain-soaked grass / paths); `run` steps are a little louder and shorter.
+   */
+  static footstep(surface: Surface, wet = false, run = false) {
+    const ctx = Sfx.ctx;
+    if (!ctx || !Sfx.sfxBus || ctx.state !== 'running') return;
+    const t0 = ctx.currentTime + 0.005, out = Sfx.sfxBus;
+    const k = 0.85 + Math.random() * 0.3, loud = run ? 1.25 : 1;
+    const burst = (at: number, dur: number, freq: number, vel: number, type: BiquadFilterType, q = 1, sweepTo = 0) => {
+      const s = ctx.createBufferSource();
+      s.buffer = Sfx.noise;
+      s.playbackRate.value = k;
+      const f = ctx.createBiquadFilter();
+      f.type = type;
+      f.Q.value = q;
+      f.frequency.setValueAtTime(freq * k, t0 + at);
+      if (sweepTo) f.frequency.exponentialRampToValueAtTime(sweepTo * k, t0 + at + dur);
+      const g = ctx.createGain();
+      g.gain.setValueAtTime(0.0001, t0 + at);
+      g.gain.linearRampToValueAtTime(vel * loud, t0 + at + 0.004);
+      g.gain.exponentialRampToValueAtTime(0.001, t0 + at + dur);
+      s.connect(f).connect(g).connect(out);
+      s.start(t0 + at, Math.random() * 0.5);
+      s.stop(t0 + at + dur + 0.05);
+    };
+    const thud = (freq: number, dur: number, vel: number) => {
+      const o = ctx.createOscillator(), g = ctx.createGain();
+      o.frequency.setValueAtTime(freq * k, t0);
+      o.frequency.exponentialRampToValueAtTime(freq * 0.55 * k, t0 + dur);
+      g.gain.setValueAtTime(vel * loud, t0);
+      g.gain.exponentialRampToValueAtTime(0.001, t0 + dur);
+      o.connect(g).connect(out);
+      o.start(t0);
+      o.stop(t0 + dur + 0.05);
+    };
+    switch (surface) {
+      case 'grass': burst(0, 0.07, 1400, 0.07, 'bandpass', 0.7); burst(0.02, 0.09, 4200, 0.03, 'highpass'); thud(90, 0.05, 0.05); break;
+      case 'dirt': burst(0, 0.06, 700, 0.1, 'bandpass', 0.9); thud(110, 0.05, 0.07); break;
+      case 'sand': burst(0, 0.11, 2200, 0.06, 'lowpass', 0.7, 800); break;
+      case 'stone': burst(0, 0.03, 2600, 0.09, 'bandpass', 2); thud(160, 0.04, 0.08); break;
+      case 'wood': thud(210, 0.09, 0.14); burst(0, 0.05, 900, 0.06, 'bandpass', 3); break;
+      case 'snow': for (let i = 0; i < 4; i++) burst(i * 0.018, 0.04, 2800 + i * 400, 0.05, 'bandpass', 1.5); thud(80, 0.06, 0.04); break;
+      case 'ice': burst(0, 0.03, 5200, 0.06, 'highpass'); thud(240, 0.04, 0.06); break;
+      case 'water': burst(0, 0.16, 900, 0.12, 'bandpass', 0.8, 2600); burst(0.05, 0.12, 3000, 0.05, 'highpass'); break;
+    }
+    if (wet && surface !== 'water' && surface !== 'wood') burst(0.01, 0.08, 1800, 0.04, 'bandpass', 1, 3200);
+  }
+
   static play(name: 'cursor' | 'confirm' | 'cancel' | 'hit' | 'crit' | 'break' | 'heal' | 'magic' | 'chest' | 'levelup' | 'save' | 'coin' | 'miss' | 'buzz' | 'encounter' | 'step' | 'boost' | 'ko' | 'fire' | 'ice' | 'wind' | 'light' | 'door') {
     const ctx = Sfx.ctx;
     if (!ctx || !Sfx.sfxBus || ctx.state !== 'running') return;

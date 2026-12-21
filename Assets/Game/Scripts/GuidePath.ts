@@ -235,12 +235,26 @@ export class GuidePlanner {
     return resample(this.round(this.round(this.pull(pts))), STEP);
   }
 
-  /** Clear straight line between two points: every sample's cell is open with at least `need` clearance. */
+  /**
+   * Clear straight line between two points: every cell the segment passes through (a grid walk, not samples:
+   * samples 0.3 m apart let a diagonal clip a blocked cell's corner) is open with at least `need` clearance.
+   * The cells of the two ends aren't tested (the callers check them).
+   */
   private clear(ax: number, az: number, bx: number, bz: number, need: number) {
-    const len = Math.hypot(bx - ax, bz - az), n = Math.ceil(len / 0.3);
-    for (let s = 1; s < n; s++) {
-      const k = this.cellOf(ax + ((bx - ax) * s) / n, az + ((bz - az) * s) / n);
-      if (k < 0 || !this.open(k) || this.clearance[k] < need) return false;
+    const x0 = ax - this.map.ox, z0 = az - this.map.oz, dx = bx - ax, dz = bz - az;
+    let i = Math.floor(x0), j = Math.floor(z0);
+    const ti = Math.floor(bx - this.map.ox), tj = Math.floor(bz - this.map.oz);
+    const si = dx > 0 ? 1 : -1, sj = dz > 0 ? 1 : -1;
+    const ddx = dx !== 0 ? Math.abs(1 / dx) : Infinity, ddz = dz !== 0 ? Math.abs(1 / dz) : Infinity;
+    let tx = dx !== 0 ? (dx > 0 ? i + 1 - x0 : x0 - i) * ddx : Infinity;
+    let tz = dz !== 0 ? (dz > 0 ? j + 1 - z0 : z0 - j) * ddz : Infinity;
+    for (let guard = Math.abs(ti - i) + Math.abs(tj - j) + 2; guard > 0; guard--) {
+      if (tx < tz) (i += si), (tx += ddx);
+      else (j += sj), (tz += ddz);
+      if (i === ti && j === tj) return true;
+      if (i < 0 || j < 0 || i >= this.w || j >= this.h) return false;
+      const k = j * this.w + i;
+      if (!this.open(k) || this.clearance[k] < need) return false;
     }
     return true;
   }

@@ -3,7 +3,7 @@
 // each action (Settings ▸ Controls); overrides are saved as Unity's JSON in PlayerPrefs. Hints on screen follow the
 // device used last ('kb' or 'pad').
 import { PlayerPrefs, Vector2 } from '@pia/core';
-import { Gamepad, InputActionMap, type InputAction, type InputControl } from 'com.pia.inputsystem';
+import { Gamepad, InputActionMap, type InputAction, type InputControl, type InputDevice } from 'com.pia.inputsystem';
 
 export type ActionId = 'up' | 'down' | 'left' | 'right' | 'ok' | 'back' | 'menu' | 'run' | 'map' | 'speed' | 'auto';
 
@@ -23,16 +23,16 @@ const DEFS: ActionDef[] = [
   { id: 'right', label: 'Right', keys: ['rightArrow', 'd'], pad: ['dpad/right', 'leftStick/right'], rebind: true },
   { id: 'ok', label: 'Confirm / Talk', keys: ['space', 'enter', 'z', 'numpadEnter'], pad: ['buttonSouth'], rebind: true },
   { id: 'back', label: 'Cancel', keys: ['escape', 'x', 'backspace'], pad: ['buttonEast'], rebind: true },
-  { id: 'menu', label: 'Menu', keys: ['tab'], pad: ['startButton', 'buttonNorth'], rebind: true },
+  { id: 'menu', label: 'Menu', keys: ['tab'], pad: ['start', 'buttonNorth'], rebind: true },
   { id: 'run', label: 'Run', keys: ['leftShift', 'rightShift'], pad: ['buttonWest', 'rightTrigger'], rebind: true },
-  { id: 'map', label: 'Map', keys: ['m'], pad: ['selectButton'], rebind: true },
+  { id: 'map', label: 'Map', keys: ['m'], pad: ['select'], rebind: true },
   { id: 'speed', label: 'Battle Speed', keys: ['f'], pad: ['rightShoulder'], rebind: true },
   { id: 'auto', label: 'Auto-Battle', keys: ['r'], pad: ['leftShoulder'], rebind: true },
 ];
 
 const PAD_NAMES: Record<string, string> = {
-  buttonSouth: 'A', buttonEast: 'B', buttonWest: 'X', buttonNorth: 'Y', startButton: 'Start', selectButton: 'Select',
-  leftShoulder: 'LB', rightShoulder: 'RB', leftTrigger: 'LT', rightTrigger: 'RT', leftStickButton: 'L3', rightStickButton: 'R3',
+  buttonSouth: 'A', buttonEast: 'B', buttonWest: 'X', buttonNorth: 'Y', start: 'Start', select: 'Select',
+  leftShoulder: 'LB', rightShoulder: 'RB', leftTrigger: 'LT', rightTrigger: 'RT', leftStickPress: 'L3', rightStickPress: 'R3',
   'dpad/up': 'D-Pad ↑', 'dpad/down': 'D-Pad ↓', 'dpad/left': 'D-Pad ←', 'dpad/right': 'D-Pad →',
   'leftStick/up': 'Stick ↑', 'leftStick/down': 'Stick ↓', 'leftStick/left': 'Stick ←', 'leftStick/right': 'Stick →',
 };
@@ -42,6 +42,9 @@ const KEY_NAMES: Record<string, string> = {
   'Left Control': 'Ctrl', 'Right Control': 'Ctrl', 'Left Alt': 'Alt', 'Right Alt': 'Alt', 'Numpad Enter': 'Enter',
 };
 
+/** Hint names while the touch controls are used (Touch.ts buttons). */
+const TOUCH_NAMES: Partial<Record<ActionId, string>> = { ok: 'A', back: 'B', menu: '☰', map: 'Map', run: 'Stick to the rim', speed: '»', auto: 'Auto' };
+
 const PREFS_KEY = 'cloudvale.bindings';
 
 class ControlsImpl {
@@ -50,7 +53,9 @@ class ControlsImpl {
   private stick!: InputAction;
   private readonly stickValue = new Vector2(0, 0);
   /** the device the player used last: hints follow it */
-  scheme: 'kb' | 'pad' = 'kb';
+  scheme: 'kb' | 'pad' | 'touch' = 'kb';
+  /** the touch controls' virtual gamepad (Touch.ts): its input switches the hints to 'touch' */
+  touchDevice: InputDevice | null = null;
   /** bumped whenever bindings or the scheme change (hint texts redraw) */
   version = 0;
   private rebinding = false;
@@ -99,15 +104,15 @@ class ControlsImpl {
   move(): Vector2 {
     if (this.rebinding) return this.stickValue.set(0, 0), this.stickValue;
     this.stick.readValueInto(this.stickValue);
-    if (this.stickValue.x * this.stickValue.x + this.stickValue.y * this.stickValue.y > 0.04) this.setScheme('pad');
+    if (this.stickValue.x * this.stickValue.x + this.stickValue.y * this.stickValue.y > 0.04) this.noteDevice(this.stick.activeControl);
     return this.stickValue;
   }
 
   private noteDevice(c: InputControl | null) {
-    if (c) this.setScheme(c.device instanceof Gamepad ? 'pad' : 'kb');
+    if (c) this.setScheme(c.device === this.touchDevice ? 'touch' : c.device instanceof Gamepad ? 'pad' : 'kb');
   }
 
-  setScheme(s: 'kb' | 'pad') {
+  setScheme(s: 'kb' | 'pad' | 'touch') {
     if (s === this.scheme) return;
     this.scheme = s;
     this.version++;
@@ -137,12 +142,14 @@ class ControlsImpl {
 
   /** The key / button to show in a hint, for the device used last. */
   hint(id: ActionId): string {
+    if (this.scheme === 'touch') return TOUCH_NAMES[id] ?? this.name(id, 'Gamepad');
     return this.name(id, this.scheme === 'pad' ? 'Gamepad' : 'Keyboard');
   }
 
   /** "Move" hint: arrows / WASD or the stick. */
   moveHint(): string {
     if (this.scheme === 'pad') return 'Stick / D-Pad';
+    if (this.scheme === 'touch') return 'Stick';
     const keys = ['up', 'left', 'down', 'right'].map((d) => this.name(d as ActionId, 'Keyboard')).join('');
     return keys === '↑←↓→' ? 'WASD / ←↑↓→' : keys;
   }

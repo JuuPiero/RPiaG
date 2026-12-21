@@ -138,7 +138,37 @@ CrestShrine / BossLair / FishingSpot đi bộ tới được từ quảng trư�
 
 ---
 
-## Giai đoạn 5 — v2.0 "Phát hành"
+## Giai đoạn 5 — v2.0 "Phát hành" — ✅ xong
+
+Đã làm hết 5.1–5.6. Cách làm / khác so với kế hoạch:
+- **Desktop** (`--target desktop`, Electron): Settings ▸ Fullscreen, **Quit Game** ở màn tiêu đề (chỉ desktop / Android),
+  save + thành tựu trong thư mục dữ liệu của app. Đã thử bản .exe: fullscreen bật / tắt, Quit thoát app.
+- **Mobile** (`--target android` → APK 7.1 MB): không dùng OnScreenStick / OnScreenButton (component của Canvas UGUI,
+  còn UI game là UI Toolkit) mà làm `Touch.ts` theo cùng cách: các phần tử HTML điều khiển một Gamepad ảo. Cần analog
+  động + nút theo chế độ, chạm thẳng vào danh sách / hội thoại, chữ to hơn, minimap / tên vùng dời chỗ cho nút, màn
+  hình luôn sáng. Thử trên Chrome giả lập điện thoại (Pixel, ngang, cảm ứng): đi, chạy, menu, trận Auto (11/11);
+  APK chưa chạy trên máy thật / emulator.
+  - Lỗi tìm ra khi làm: dòng danh sách và hộp thoại không nhận chuột / chạm (UI Toolkit tắt `pointer-events` mặc
+    định); nút **Start / Select** của tay cầm không làm gì (path của Input System là `start` / `select`).
+- **Thành tựu**: 29 cái trong `Story/Achievements.json`, popup khi mở khóa, Menu ▸ Achievements, điều kiện `stat:`.
+- **Âm thanh**: 9 bản nhạc mới (mỗi vùng một bản, 13 bản), nhạc trùm phase 2, bước chân theo 7 loại mặt đất.
+- **Cutscene**: lệnh ink `> camera` (8 kiểu shot) làm bằng chính CameraRig (không cần com.pia.cinemachine); đã đặt
+  máy quay cho các cảnh lớn của Journey / Harbour / Frostpeak / Undercroft.
+- **Bot toàn game**: `Tools~/game-bot.mjs` (cần Build/web và Chrome) — New Journey → credits → màn tiêu đề, rồi
+  Continue và làm từng nhiệm vụ phụ. Lỗi tìm ra: sau ending, màn tiêu đề không có menu (`> title` mở menu rồi
+  `runEvent` đóng mọi modal khi sự kiện kết thúc); thành tựu không vào bản build (.meta có GUID khác scene).
+  Kết quả: lần đầu 22/24 (36 phút), sau khi sửa **24/24 trong 21 phút** (main quest, credits → màn tiêu đề, 29
+  thành tựu, save phá đảo, không thua trên đường chính, 17 nhiệm vụ phụ, không lỗi trang). Lỗi bot tìm thêm: thành
+  tựu `vow` sai cú pháp ink (`==`); `bells` trộn mục tiêu nhiều loại; nhiệm vụ không cập nhật sau khi nhặt đồ /
+  mua ở shop; mục tiêu quái tối thui; dải dẫn đường của `lost` / `taste` sai chỗ, cắt góc tường (GuidePath);
+  gõ cửa nhà có hai người (Granny + Little Nell) luôn gọi Nell → giờ hỏi *"Who do you call for?"*; đứng cạnh nhau
+  thì Space luôn nói với người gần hơn → NPC mục tiêu của quest được ưu tiên; trận Hollow Season không bao giờ
+  hết khi đội cạn SP (Thaw Bloom hồi 6 % của 36 000 HP mỗi lượt) → Regen của boss còn 2 % (battle-sim: 12,7 round,
+  thắng 93 %). Test mới: `story.mjs` kiểm tra lệnh collect, `guide-test` kiểm tra mục tiêu một loại / quái /
+  câu cá; bot có `--quests a,b`.
+- **Hiệu năng (engine)**: PiaEngine 9c64aca — node three.js phẳng theo world space, instancing chỉ ghi instance
+  đổi, material đọc global số (`_Wetness` / `_Snow`) không sync lại mỗi frame. Cloudvale, CPU ×4: script mỗi
+  frame 89 → 45 ms (đứng), 97 → 51 ms (đi).
 
 | # | Việc | Cỡ | Ghi chú |
 |---|---|---|---|

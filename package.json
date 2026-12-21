@@ -3,7 +3,9 @@
   "private": true,
   "type": "module",
   "dependencies": {
+    "com.pia.desktop": "file:../PiaEngine/pia-packages/com.pia.desktop",
     "com.pia.inputsystem": "file:../PiaEngine/pia-packages/com.pia.inputsystem",
+    "com.pia.mobile": "file:../PiaEngine/pia-packages/com.pia.mobile",
     "com.pia.ui-toolkit": "file:../PiaEngine/pia-packages/com.pia.ui-toolkit",
     "com.pia.urp": "file:../PiaEngine/pia-packages/com.pia.urp",
     "inkjs": "^2.4.0"

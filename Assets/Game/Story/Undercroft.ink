@@ -68,6 +68,7 @@ The ray strikes the crystal — it rings like a struck glass, and the *Door of D
 ~ set_flag("keeper_seen", 1)
 > frame place:keeper 18 34
 > wait 0.8
+> camera low place:keeper 2.2 -20
 A vault washed in moonlight. A pale knight sits by the far wall... and in the middle of the floor, an armoured shape that is not a knight at all rises to its feet.
 > follow
 -> END
@@ -167,6 +168,7 @@ alden: Sir Caddoc spoke of this... Whatever is down there, we'll face it.
 > banner 14
 > frame place:deep 26 34
 > wait 1.2
+> camera orbit place:deep 18
 Blossoms, embers, falling leaves and snow drift together in the dark, and never touch the ground.
 At the heart of the sanctum, a shape made of a whole year turns its head toward the light.
 {member("mira"): mira: It's beautiful... and it's wrong. Nothing should be all seasons at once.}

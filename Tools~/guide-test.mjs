@@ -30,7 +30,7 @@ const bundle = (entry, name) => {
   return import(pathToFileURL(out).href + `?t=${Date.now()}`);
 };
 const { GuidePlanner, STEP } = await bundle('Scripts/GuidePath.ts', 'GuidePath.mjs');
-const { ENEMIES } = await bundle('Scripts/Data.ts', 'Data.mjs');
+const { ENEMIES, livesIn } = await bundle('Scripts/Data.ts', 'Data.mjs');
 const { loadAreas } = await import(pathToFileURL(path.join(here, 'lib/areamaps.mjs')).href);
 const readJson = (rel) => JSON.parse(fs.readFileSync(path.join(game, rel), 'utf8').replace(/^\uFEFF/, ''));
 
@@ -62,7 +62,7 @@ const worldPos = (o) => {
   }
   return [x, z];
 };
-const things = { npc: new Map(), chest: new Map(), trigger: new Map(), shrine: new Map(), lair: new Map(), gate: [] };
+const things = { npc: new Map(), chest: new Map(), trigger: new Map(), shrine: new Map(), lair: new Map(), gate: [], spawns: [], fishing: [] };
 for (const o of scene.objects) {
   for (const c of o.components ?? []) {
     if (c.type === 'Npc') things.npc.set(c.data.npcId, worldPos(o));
@@ -70,6 +70,8 @@ for (const o of scene.objects) {
     if (c.type === 'EventTrigger') things.trigger.set(c.data.eventId, worldPos(o));
     if (c.type === 'SavePoint') things.shrine.set(c.data.shrineId, worldPos(o));
     if (c.type === 'BossLair') things.lair.set(c.data.enemyId, worldPos(o));
+    if (c.type === 'FishingSpot') things.fishing.push({ kind: c.data.kind ?? 'river', at: worldPos(o) });
+    if (c.type === 'EnemySpawn') things.spawns.push({ region: c.data.region ?? 'meadow', at: worldPos(o) });
     if (c.type === 'Gate') {
       const [x, z] = worldPos(o);
       things.gate.push({ x, z, r: c.data.radius ?? 3 });
@@ -78,7 +80,7 @@ for (const o of scene.objects) {
 }
 ok(things.npc.size > 0 && things.chest.size > 0 && things.trigger.size > 0, 'scene objects found (Npc / Chest / EventTrigger)');
 
-/** spec → world points it can stand for (monsters: their spawn points can't be known statically → the start) */
+/** spec → world points it can stand for (monsters: while none roams, the guide leads to the spawns they live at) */
 function resolve(spec) {
   const colon = spec.indexOf(':');
   const kind = spec.slice(0, colon), name = spec.slice(colon + 1);
@@ -86,7 +88,16 @@ function resolve(spec) {
     const p = places.places[name] ?? places.areaPlaces?.[name];
     return p ? [p] : [];
   }
-  if (kind === 'monster') return ENEMIES[name] ? [] : null;
+  if (kind === 'fishing') {
+    // (without a rod the guide leads to Old Wendel first)
+    const spots = things.fishing.filter((f) => f.kind === name).map((f) => f.at);
+    return spots.length && things.npc.has('angler') ? spots : null;
+  }
+  if (kind === 'monster') {
+    if (!ENEMIES[name]) return null;
+    const homes = things.spawns.filter((s) => livesIn(s.region, name)).map((s) => s.at);
+    return homes.length ? homes : null;
+  }
   const m = things[kind];
   if (!(m instanceof Map)) return null;
   return m.has(name) ? [m.get(name)] : null;
@@ -99,6 +110,9 @@ for (const [id, q] of Object.entries(quests)) {
   q.steps.forEach((s, i) => {
     if (q.main) ok(!!s.target, `main step ${i} has a target`);
     if (!s.target) return;
+    // a list leads to its nearest valid entry: mixing kinds (a chest, then the person to bring it to) points at
+    // whichever is closer — the quest giver standing next to the player hid the chest (The Night Bells)
+    if (Array.isArray(s.target)) ok(new Set(s.target.map((t) => t.slice(0, t.indexOf(':')))).size === 1, `${id} step ${i}: one kind of target in the list`);
     for (const spec of Array.isArray(s.target) ? s.target : [s.target]) {
       const r = resolve(spec);
       ok(r !== null, `${id} step ${i}: target "${spec}" names something real`);
@@ -128,9 +142,12 @@ for (const t of targets) {
   // ends
   ok(Math.hypot(pts[0] - sx, pts[1] - sz) < 1e-3, `${t.label}: starts at the start`);
   ok(Math.hypot(pts[2 * p.count - 2] - t.x, pts[2 * p.count - 1] - t.z) < 6.5, `${t.label}: ends at the target`);
-  let offGrid = 0, badStep = 0, shortStep = 0, sharp = 0;
+  let offGrid = 0, badStep = 0, shortStep = 0, sharp = 0, firstOff = '';
   for (let i = 0; i < p.count; i++) {
-    if (!walkable(pts[2 * i], pts[2 * i + 1])) offGrid++;
+    if (!walkable(pts[2 * i], pts[2 * i + 1])) {
+      offGrid++;
+      firstOff ||= ` first #${i}/${p.count} at (${pts[2 * i].toFixed(1)}, ${pts[2 * i + 1].toFixed(1)})`;
+    }
     if (i > 0) {
       const d = Math.hypot(pts[2 * i] - pts[2 * i - 2], pts[2 * i + 1] - pts[2 * i - 1]);
       // arc-length samples: the chord across a bend is a little shorter than STEP (much shorter only at a kept corner)
@@ -144,7 +161,7 @@ for (const t of targets) {
       if (turn > (40 * Math.PI) / 180) sharp++;
     }
   }
-  ok(offGrid === 0, `${t.label}: all ${p.count} points on walkable ground (${offGrid} off)`);
+  ok(offGrid === 0, `${t.label}: all ${p.count} points on walkable ground (${offGrid} off${firstOff})`);
   ok(badStep === 0 && shortStep <= 2, `${t.label}: points ${STEP} m apart (${badStep} too far, ${shortStep} at kept corners)`);
   // (piers and vault doors of the other areas: one more right-angle step onto a deck / through a door)
   ok(sharp <= (area === 'cloudvale' ? 1 : 2), `${t.label}: smooth turns (${sharp} sharper than 40°)`);

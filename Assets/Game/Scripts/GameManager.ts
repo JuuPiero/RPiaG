@@ -1,15 +1,16 @@
 // The game: title screen, exploration (player, followers, NPCs, chests, shrines, wandering monsters, story
 // triggers), menus and battles. The story itself is data (Story/*.ink, Quests.json, Cast.json, World.json) played by
 // StoryRunner; quests are tracked by QuestBook; menus live in Menus.ts.
-import { Color, GameObject, Input, JsonAsset, Light, Material, Mesh, MeshFilter, MeshRenderer, MonoBehaviour, QualitySettings, RenderSettings, Terrain, Time, TreeInstance, Vector3, destroy, field, instantiate } from '@pia/core';
+import { Application, Color, GameObject, Input, JsonAsset, Light, Material, Mesh, MeshFilter, MeshRenderer, MonoBehaviour, QualitySettings, RenderSettings, RuntimePlatform, Screen, SleepTimeout, Terrain, Time, TreeInstance, Vector3, destroy, field, instantiate } from '@pia/core';
 import { UIDocument } from 'com.pia.ui-toolkit';
 import { Volume } from 'com.pia.urp';
+import { AchievementBook, type AchievementsFile } from './Achievements';
 import { Atmosphere } from './Atmosphere';
 import { Sfx } from './Audio';
 import { Battle, type BattleResult } from './Battle';
 import { CameraRig } from './CameraRig';
 import { controls } from './Controls';
-import { CHESTS, CRESTS, ENCOUNTERS, type FishSpot, ENEMIES, HEROES, ITEMS, LAIRS, MEALS, REGION_ENCOUNTER, REGION_MUSIC, encounterTable } from './Data';
+import { CHESTS, CRESTS, ENCOUNTERS, type FishSpot, ENEMIES, HEROES, ITEMS, LAIRS, MEALS, REGION_ENCOUNTER, REGION_MUSIC, encounterTable, livesIn } from './Data';
 import { BossLair, Chest, CrestShrine, EnemySpawn, EventTrigger, FishingSpot, FlagObject, Gate, Lore, Npc, PuzzleSwitch, SavePoint, TravelPoint } from './Entities';
 import { type CalendarFile, type DateInfo, type Placement, type SchedulesFile, dateOf, festivalDay, festivalNow, fishCandidates, fishSize, pickFish, placementOf, reelOf, seasonLook } from './Life';
 import { Seasons } from './Seasons';
@@ -24,6 +25,7 @@ import { QuestBook } from './Quests';
 import type { CastFile, QuestsFile, WorldFile } from './StorySpec';
 import { type ClockFile, type WeatherFile, hoursUntil } from './Sky';
 import { StoryRunner } from './StoryRunner';
+import { TouchControls, touchScreen } from './Touch';
 import { Ui, keyDown, keyHeld } from './Ui';
 import { type Blocker, type PlacesData, World } from './World';
 
@@ -138,6 +140,7 @@ export class GameManager extends MonoBehaviour {
   @field(JsonAsset) questsData: JsonAsset | null = null;
   @field(JsonAsset) castData: JsonAsset | null = null;
   @field(JsonAsset) worldData: JsonAsset | null = null;
+  @field(JsonAsset) achievementsData: JsonAsset | null = null;
   @field({ type: JsonAsset, header: 'Living world' }) calendarData: JsonAsset | null = null;
   @field(JsonAsset) schedulesData: JsonAsset | null = null;
   @field([() => Material]) foliageMaterials: Material[] = [];
@@ -155,6 +158,10 @@ export class GameManager extends MonoBehaviour {
   state = new GameState();
   settings: Settings = GameState.loadSettings();
   ui!: Ui;
+  /** the on-screen stick + buttons (null until the UI is ready) */
+  touch: TouchControls | null = null;
+  achievements: AchievementBook | null = null;
+  private achTimer = 0;
   rig!: CameraRig;
   player!: PixelActor;
   followers: PixelActor[] = [];
@@ -201,6 +208,9 @@ export class GameManager extends MonoBehaviour {
   private stepT = 0;
   private lastShrine: SavePoint | null = null;
   private titleT = 0;
+  /** events running (runEvent) and a `> title` waiting for them to end */
+  private eventDepth = 0;
+  private titlePending = false;
   private firedTriggers = new Set<string>();
   /** the parchment map (minimap + world map) */
   map: MapView | null = null;
@@ -303,6 +313,11 @@ export class GameManager extends MonoBehaviour {
     });
     this.story = new StoryRunner(this, this.storyInk!.json, this.castData!.json as CastFile, this.worldData!.json as WorldFile, this.quests);
     this.menus = new Menus(this);
+    const ach = this.achievementsData?.json as AchievementsFile | undefined;
+    if (ach) {
+      this.achievements = new AchievementBook(ach.achievements, (c) => this.story.cond(c));
+      this.achievements.onUnlock = (a) => this.ui.achievement(a.icon, a.name, a.desc);
+    }
     this.applySettings();
     void this.boot();
   }
@@ -311,6 +326,9 @@ export class GameManager extends MonoBehaviour {
     await this.ui.ready;
     this.map = new MapView();
     this.map.attachMinimap(this.ui.q('#hud'));
+    this.touch = new TouchControls(this.ui.q('#layer').parentElement!, this.ui.q('#battle'), () => this.ui.doc.panelSize.scale || 1);
+    // phones / tablets: the screen stays awake while the game runs
+    if (Application.isMobilePlatform) Screen.sleepTimeout = SleepTimeout.NeverSleep;
     this.applySettings();
     this.refreshHints();
     await this.title();
@@ -335,6 +353,21 @@ export class GameManager extends MonoBehaviour {
     for (const v of GameObject.findObjectsByType(Volume, true)) v.enabled = this.settings.post;
     if (Battle.current === null) Battle.speed = this.settings.battleSpeed;
     if (this.ui?.layer) this.ui.q('#minimap')?.classList.toggle('hidden', !this.settings.minimap);
+    if (this.touch) {
+      const on = this.settings.touch === 'On' || (this.settings.touch === 'Auto' && touchScreen());
+      this.touch.setEnabled(on);
+      controls().touchDevice = this.touch.device;
+      if (on && touchScreen()) controls().setScheme('touch');
+      else if (!on && controls().scheme === 'touch') controls().setScheme('kb');
+      this.ui.q('#layer').parentElement!.classList.toggle('touch-ui', on);
+      this.refreshHints();
+    }
+  }
+
+  /** Desktop and Android builds can close themselves (the web and iOS can't). */
+  get canQuit() {
+    const p = Application.platform;
+    return p === RuntimePlatform.WindowsPlayer || p === RuntimePlatform.OSXPlayer || p === RuntimePlatform.LinuxPlayer || p === RuntimePlatform.Android;
   }
 
   /** Difficulty multipliers (BattleHost). */
@@ -692,6 +725,16 @@ export class GameManager extends MonoBehaviour {
   }
 
   // ---------------------------------------------------------------- title + new game / load
+  /**
+   * Back to the title screen from a story (`> title`). Inside an event the title waits for the event's end:
+   * runEvent closes every modal there, which closed the title menu opened before (the ending left a title screen
+   * without a menu).
+   */
+  requestTitle() {
+    if (this.eventDepth > 0) this.titlePending = true;
+    else void this.title();
+  }
+
   async title() {
     this.setMode('title');
     this.ui.closeAll();
@@ -709,9 +752,14 @@ export class GameManager extends MonoBehaviour {
     for (;;) {
       const last = GameState.lastSlot();
       const i = await this.ui.list({
-        items: [{ label: 'New Journey' }, { label: 'Continue', disabled: last < 0 }, { label: 'Load Game', disabled: last < 0 }, { label: 'Settings' }, ...(GameState.clearedSlots().length ? [{ label: 'New Journey+' }] : [])],
+        items: [{ label: 'New Journey' }, { label: 'Continue', disabled: last < 0 }, { label: 'Load Game', disabled: last < 0 }, { label: 'Settings' }, { label: 'New Journey+', disabled: !GameState.clearedSlots().length }, ...(this.canQuit ? [{ label: 'Quit Game' }] : [])],
         x: 0, y: 0, cancel: false, parent: this.ui.q('.title-menu'), index: last >= 0 ? 1 : 0,
       });
+      if (i === 5) {
+        GameState.saveSettings(this.settings);
+        Application.quit();
+        continue;
+      }
       if (i === 0) return this.newGame();
       if (i === 1) return this.loadGame(last);
       if (i === 2) {
@@ -861,6 +909,8 @@ export class GameManager extends MonoBehaviour {
       const result = await b.run(center);
       if (result !== 'lose') {
         this.afterBattle();
+        // drops / steals count for "collect" objectives at once (a lair's item left its quest without a target)
+        this.quests.refresh();
         if (result === 'win') this.menus.notesRewards();
         await this.ui.fade(0, 0.4);
         this.mode = prevMode === 'battle' ? 'field' : prevMode;
@@ -934,6 +984,7 @@ export class GameManager extends MonoBehaviour {
     const dt = Math.min(Time.deltaTime, 0.1);
     if (Input.anyKeyDown || Input.getMouseButtonDown(0)) Sfx.unlock();
     Sfx.update();
+    this.touch?.update(this.mode);
     // resolve waits
     if (this.waits.length) {
       const now = Time.unscaledTime;
@@ -1051,7 +1102,11 @@ export class GameManager extends MonoBehaviour {
         this.stepT += moved;
         if (this.stepT > 1.4) {
           this.stepT = 0;
-          Sfx.play('step');
+          // the ground decides the sound; Cloudvale's winter snow covers grass, paths and stones
+          let s = World.surfaceAt(nx, nz);
+          const sn = this.seasons?.snowCover ?? 0;
+          if (sn > 0.45 && s !== 'wood' && s !== 'water' && s !== 'ice') s = 'snow';
+          Sfx.footstep(s, (this.seasons?.wetness ?? 0) > 0.55, speedNow > 5.5);
         }
       }
     }
@@ -1075,6 +1130,10 @@ export class GameManager extends MonoBehaviour {
       return;
     }
     this.discoverShrines();
+    if ((this.achTimer -= Time.unscaledDeltaTime) <= 0) {
+      this.achTimer = 1.5;
+      this.achievements?.check();
+    }
     // story triggers
     for (const t of this.triggers) {
       const tp = t.transform.position, pp = pl.transform.position;
@@ -1091,15 +1150,27 @@ export class GameManager extends MonoBehaviour {
   /** Runs an event script with the field paused. */
   async runEvent(fn: () => Promise<unknown>) {
     this.setMode('event');
+    this.eventDepth++;
     try {
       await fn();
     } catch (e) {
       console.error(e);
     }
+    this.eventDepth--;
     this.ui.closeAll();
+    if (this.titlePending && this.eventDepth === 0) {
+      this.titlePending = false;
+      void this.title();
+      return;
+    }
     if (this.mode === 'event') this.mode = 'field';
     if (this.mode === 'battle') this.mode = 'field';
     this.ui.invalidateHud();
+    if (this.mode === 'field') {
+      // a cutscene that framed something and forgot `> follow`: the field camera comes back anyway
+      if (this.rig.framing) this.rig.follow(this.player.transform);
+      this.achievements?.check();
+    }
   }
 
   private async openMenu() {
@@ -1127,9 +1198,15 @@ export class GameManager extends MonoBehaviour {
     };
     let best = Infinity;
     let t: typeof this.interactTarget = null;
+    // the tracked quest's NPC wins over a bystander standing next to it (Granny and Little Nell share a bench)
+    let questNpcs: string[] | null = null;
     for (const n of this.npcs) {
       if (!n.npc.gameObject.activeSelf && !n.inside) continue;
-      const q = n.actor.transform.position, s = probe(q.x, q.z, n.inside ? 2.2 : 1.9);
+      const q = n.actor.transform.position;
+      let s = probe(q.x, q.z, n.inside ? 2.2 : 1.9);
+      if (s === Infinity) continue;
+      questNpcs ??= this.questNpcIds();
+      if (questNpcs.includes(n.npc.npcId)) s -= 0.6;
       if (s < best) (best = s), (t = { kind: 'npc', obj: n });
     }
     for (const c of this.chests) {
@@ -1196,9 +1273,22 @@ export class GameManager extends MonoBehaviour {
   private async interact(kind: InteractKind, obj: InteractObj) {
     this.ui.show('#prompt', false);
     if (kind === 'npc') {
-      const n = obj as NpcRt;
+      let n = obj as NpcRt;
       const knocked = n.inside;
       if (knocked) {
+        // several villagers inside one house (rain sends a family home): call for one of them
+        const p = n.actor.transform.position;
+        const home = this.npcs.filter((x) => x.inside && Math.hypot(x.actor.transform.position.x - p.x, x.actor.transform.position.z - p.z) < 0.8);
+        if (home.length > 1) {
+          Sfx.play('door');
+          const i = await this.ui.list({
+            title: 'Who do you call for?',
+            items: [...home.map((x) => ({ label: this.story.speakerName(x.npc.npcId), desc: '' })), { label: 'Leave', desc: '' }],
+            x: 640, y: 430, anchor: 'c', width: 300,
+          });
+          if (i < 0 || i >= home.length) return;
+          n = home[i];
+        }
         // a knock: the villager steps out to talk, then goes back in
         Sfx.play('door');
         await this.wait(0.35);
@@ -1807,7 +1897,9 @@ export class GameManager extends MonoBehaviour {
   /** Fishing at a FishingSpot (Data.FISH, Life.ts): wait for the bite, then reel inside the zone. */
   private async goFishing(f: FishingSpot) {
     if (this.state.flag('wendel_rod') <= 0) {
-      await this.say('', 'The Silvermere runs deep and clear here. Without a rod there is nothing to do but watch it... Old Wendel fishes by the bridge — he might lend you one.');
+      await this.say('', f.kind === 'river' || f.kind === 'deep'
+        ? 'The Silvermere runs deep and clear here. Without a rod there is nothing to do but watch it... Old Wendel fishes by the bridge — he might lend you one.'
+        : 'Without a rod there is nothing to do but watch the water... Old Wendel fishes by the bridge in Thornbury — he might lend you one.');
       return;
     }
     const q = f.transform.position, p = this.player.transform.position;
@@ -2076,6 +2168,16 @@ export class GameManager extends MonoBehaviour {
     return Object.keys(this.state.data.quests).find((id) => open(id)) ?? null;
   }
 
+  /** NPCs the tracked quest's current step points at (Quests.json `target` entries `npc:<id>`). */
+  private questNpcIds(): string[] {
+    const id = this.trackedQuest();
+    const spec = id ? this.quests.def(id)!.steps[this.quests.step(id)]?.target : null;
+    if (!spec) return [];
+    const out: string[] = [];
+    for (const s of Array.isArray(spec) ? spec : [spec]) if (s.startsWith('npc:')) out.push(s.slice(4));
+    return out;
+  }
+
   /** Where the tracked quest's current step leads (Quests.json `target`), the nearest valid one of a list. */
   private guideTarget(): GuideTarget | null {
     const id = this.trackedQuest();
@@ -2086,24 +2188,27 @@ export class GameManager extends MonoBehaviour {
     const p = this.player.transform.position;
     let best: GuideTarget | null = null, bestD = Infinity;
     for (const s of Array.isArray(spec) ? spec : [spec]) {
-      let at = this.resolveTarget(s);
-      if (!at) continue;
-      let key = `${id}:${step}:${s}`;
-      const area = World.areaAt(at[0], at[1]);
-      if (area !== World.area) {
-        // the way there: a travel point of this area leading to that area, else back towards Cloudvale
-        const dests = World.places?.travel ?? {};
-        const tp =
-          this.travelPoints.find((x) => dests[x.to]?.area === area && x.gameObject.activeInHierarchy) ??
-          this.travelPoints.find((x) => dests[x.to]?.area === 'cloudvale' && x.gameObject.activeInHierarchy);
-        if (!tp) continue;
-        at = [tp.transform.position.x, tp.transform.position.z];
-        key += `>${tp.to}`;
-      }
-      const d = Math.hypot(at[0] - p.x, at[1] - p.z) + (key.includes('>') ? 10000 : 0);
-      if (d < bestD) (bestD = d), (best = { x: at[0], z: at[1], key });
+      const at = this.resolveTarget(s);
+      const way = at && this.wayTo(at[0], at[1], `${id}:${step}:${s}`);
+      if (!way) continue;
+      const d = Math.hypot(way.x - p.x, way.z - p.z) + (way.key.includes('>') ? 10000 : 0);
+      if (d < bestD) (bestD = d), (best = way);
     }
     return best;
+  }
+
+  /**
+   * The way to (x, z): the point itself in the current area, else a travel point of this area leading to that
+   * area (or back towards Cloudvale) with `>destination` appended to the key. Null when no way is open.
+   */
+  wayTo(x: number, z: number, key: string): GuideTarget | null {
+    const area = World.areaAt(x, z);
+    if (area === World.area) return { x, z, key };
+    const dests = World.places?.travel ?? {};
+    const tp =
+      this.travelPoints.find((t) => dests[t.to]?.area === area && t.gameObject.activeInHierarchy) ??
+      this.travelPoints.find((t) => dests[t.to]?.area === 'cloudvale' && t.gameObject.activeInHierarchy);
+    return tp ? { x: tp.transform.position.x, z: tp.transform.position.z, key: `${key}>${tp.to}` } : null;
   }
 
   /** One target of Quests.json (see StorySpec QuestTarget) → world (x, z), null when it no longer applies. */
@@ -2131,6 +2236,19 @@ export class GameManager extends MonoBehaviour {
       }
       case 'place':
         return World.places?.places[name] ?? null;
+      case 'fishing': {
+        // without a rod: Old Wendel, who lends one
+        if (this.state.flag('wendel_rod') <= 0) return this.resolveTarget('npc:angler');
+        // the nearest fishing spot of that kind (`ice`, `sea`, `river`, `deep`): where the line goes in
+        const p = this.player.transform.position;
+        let best: [number, number] | null = null, bestD = Infinity;
+        for (const f of this.fishing) {
+          if (f.kind !== name) continue;
+          const q = f.transform.position, d = Math.hypot(q.x - p.x, q.z - p.z);
+          if (d < bestD) (bestD = d), (best = [q.x, q.z]);
+        }
+        return best;
+      }
       case 'lair': {
         if (this.state.flag(`lair:${name}`) > 0) return null;
         const l = this.lairs.find((x) => x.lair.enemyId === name);
@@ -2143,6 +2261,13 @@ export class GameManager extends MonoBehaviour {
           if (!m.actor || !m.actor.gameObject.activeSelf || !m.group.includes(name)) continue;
           const q = m.actor.transform.position, d = Math.hypot(q.x - p.x, q.z - p.z);
           if (d < bestD) (bestD = d), (best = [q.x, q.z]);
+        }
+        if (best) return best;
+        // none roaming now (they appear within 70 m, by time of day / weather): the nearest place they live
+        for (const m of this.monsters) {
+          if (!livesIn(m.spawn.region, name)) continue;
+          const h = m.home, d = Math.hypot(h.x - p.x, h.z - p.z);
+          if (d < bestD) (bestD = d), (best = [h.x, h.z]);
         }
         return best;
       }

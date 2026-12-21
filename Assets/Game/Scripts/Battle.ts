@@ -178,7 +178,7 @@ export class Battle implements BattleView {
   refreshHelp() {
     const c = controls();
     this.ui.q('#bhelp').innerHTML =
-      `${c.hint('ok')} Confirm · ${c.hint('back')} Back · ←/→ Boost (BP) · ` +
+      `${c.hint('ok')} Confirm · ${c.hint('back')} Back · ${c.scheme === 'touch' ? '−BP / +BP' : '←/→'} Boost (BP) · ` +
       `<b class="${Battle.speed > 1 ? 'on' : ''}">${c.hint('speed')} Speed ×${Battle.speed}</b> · <b class="${Battle.auto ? 'on' : ''}">${c.hint('auto')} Auto ${Battle.auto ? 'ON' : 'off'}</b>`;
   }
 
@@ -327,6 +327,17 @@ export class Battle implements BattleView {
     return this.finish(result);
   }
 
+  /** Boss battles: below half of the boss's HP the music turns into its second phase (once). */
+  private phase2 = false;
+  private checkPhase2() {
+    if (this.phase2 || !this.opts.boss || (this.opts.music ?? 'boss') !== 'boss') return;
+    const b = this.fighters.find((x) => x.side === 'enemy' && x.def?.boss && x.hp > 0);
+    if (!b || b.hp > b.maxHp * 0.5) return;
+    this.phase2 = true;
+    Sfx.music('boss2');
+    this.host.rig.shake(0.45);
+  }
+
   // ---------------------------------------------------------------- BattleView
   say(text: string | null) {
     this.msg(text);
@@ -342,6 +353,7 @@ export class Battle implements BattleView {
     this.renderTimeline();
   }
   turnStart(f: Fighter) {
+    this.checkPhase2();
     if (f.side === 'party' && f.hp > 0) this.actor(f).setPose('battle');
     this.renderTimeline();
     this.renderParty();

@@ -35,7 +35,7 @@ export const EXTERNALS: Record<string, [string[], boolean]> = {
   ng_plus: [[], true],
 };
 
-export type ArgKind = 'num' | 'target' | 'tag' | 'tagOrAll' | 'sheet' | 'enemies' | 'hero' | 'shop' | 'place' | 'facing' | 'pose' | 'sfx' | 'music' | 'fx' | 'region' | 'onoff';
+export type ArgKind = 'num' | 'shot' | 'target' | 'tag' | 'tagOrAll' | 'sheet' | 'enemies' | 'hero' | 'shop' | 'place' | 'facing' | 'pose' | 'sfx' | 'music' | 'fx' | 'region' | 'onoff';
 
 /** Stage commands: required args, optional args, whether `:: text` is expected, free option words. */
 export interface CommandSpec { args: ArgKind[]; opt?: ArgKind[]; text?: boolean; options?: string[] }
@@ -52,6 +52,8 @@ export const COMMANDS: Record<string, CommandSpec> = {
   despawn: { args: ['tagOrAll'] },
   frame: { args: ['target', 'num', 'num'], opt: ['num', 'num'] }, // camera: target distance pitch [dx dz]
   follow: { args: [] }, // camera back on the leader
+  // cutscene shots: close / wide / low / high / over (over the shoulder) / orbit / pan [seconds] [yaw°]
+  camera: { args: ['shot', 'target'], opt: ['num', 'num'] },
   shake: { args: ['num'] },
   sfx: { args: ['sfx'] },
   music: { args: ['music'] },
@@ -74,9 +76,23 @@ export const COMMANDS: Record<string, CommandSpec> = {
 };
 
 export const FACINGS = ['up', 'down', 'left', 'right'];
+/**
+ * Cutscene camera shots (`> camera <shot> <target> [seconds] [yaw]`): distance m, pitch °, default yaw °. `pan` keeps the
+ * current distance / pitch and only moves; `orbit` turns 360° around the target over the seconds (default 8).
+ */
+export const SHOTS: Record<string, { dist: number; pitch: number; yaw: number }> = {
+  close: { dist: 7, pitch: 16, yaw: 0 },
+  medium: { dist: 12, pitch: 26, yaw: 0 },
+  wide: { dist: 34, pitch: 46, yaw: 0 },
+  low: { dist: 11, pitch: 8, yaw: 20 },
+  high: { dist: 26, pitch: 70, yaw: 0 },
+  over: { dist: 8, pitch: 22, yaw: 150 },
+  orbit: { dist: 14, pitch: 24, yaw: 360 },
+  pan: { dist: 0, pitch: 0, yaw: 0 },
+};
 export const POSES = ['idle', 'walk', 'battle', 'attack', 'cast', 'hurt', 'ko', 'victory', 'guard', 'item', 'kneel'];
 export const SFX = ['cursor', 'confirm', 'cancel', 'hit', 'crit', 'break', 'heal', 'magic', 'chest', 'levelup', 'save', 'coin', 'miss', 'buzz', 'encounter', 'step', 'boost', 'ko', 'fire', 'ice', 'wind', 'light', 'door'];
-export const MUSIC = ['title', 'village', 'field', 'forest', 'ruins', 'battle', 'boss', 'victory', 'ending', 'none', 'region'];
+export const MUSIC = ['title', 'village', 'field', 'forest', 'ruins', 'hills', 'emberhold', 'harbour', 'coast', 'frost', 'summit', 'crypt', 'deep', 'battle', 'boss', 'boss2', 'victory', 'ending', 'none', 'region'];
 export const FX_KINDS = ['sparkle', 'light', 'ash', 'hit', 'fire', 'ice', 'heal', 'dark', 'wind', 'levelup', 'poison', 'break', 'dust'];
 
 export interface Command { name: string; args: string[]; options: string[]; text: string }
@@ -139,11 +155,18 @@ export function fillPlaceholders(text: string, values: string[]) {
   return text.replace(/\{(\d+)\}/g, (m, i) => values[Number(i)] ?? m);
 }
 
-/** A condition of the data files: `member:mira`, `flag:seal_broken`, `step:main>=2`, `done:moss`, `!` = not. */
-export interface Cond { not: boolean; kind: 'member' | 'flag' | 'step' | 'done'; id: string; op: string; value: number }
+/** Counters of the save for `stat:` conditions (Achievements.ts statOf). */
+export const STATS = ['kills', 'kinds', 'notes', 'chests', 'crests', 'shrines', 'fish', 'fish_kinds', 'level', 'gold', 'quests', 'ultimates', 'lairs', 'forge', 'ngplus', 'days'] as const;
+export type StatId = (typeof STATS)[number];
+
+/**
+ * A condition of the data files: `member:mira`, `flag:seal_broken`, `step:main>=2`, `done:moss`, `stat:fish>=10`
+ * (STATS), `!` = not.
+ */
+export interface Cond { not: boolean; kind: 'member' | 'flag' | 'step' | 'done' | 'stat'; id: string; op: string; value: number }
 
 export function parseCond(s: string): Cond | null {
-  const m = /^(!?)(member|flag|step|done):([a-z0-9_]+)(?:(>=|<=|==|>|<)(-?\d+))?$/.exec(s.trim());
+  const m = /^(!?)(member|flag|step|done|stat):([a-z0-9_:]+)(?:(>=|<=|==|>|<)(-?\d+))?$/.exec(s.trim());
   if (!m) return null;
   return { not: m[1] === '!', kind: m[2] as Cond['kind'], id: m[3], op: m[4] ?? '', value: Number(m[5] ?? 0) };
 }
@@ -164,7 +187,9 @@ export interface QuestObjective { collect?: string; defeat?: string; count: numb
 /**
  * Where a step leads (the quest guide trail): `npc:<npcId>`, `chest:<chestId>` (skipped once opened),
  * `trigger:<eventId>`, `shrine:<shrineId>`, `place:<Places.json name>`, `monster:<enemyId>` (the nearest
- * wandering monster whose group has it). A list = the nearest one still valid.
+ * wandering monster whose group has it, else the nearest spawn it lives at), `fishing:<river|deep|sea|ice>` (the
+ * nearest fishing spot of that kind; Old Wendel while the party has no rod). A list = the nearest one still valid, all of
+ * one kind (several chests); a step that must go somewhere first gets a step of its own (a collect objective).
  */
 export type QuestTarget = string | string[];
 export interface QuestStepDef { text: string; objective?: QuestObjective; target?: QuestTarget }

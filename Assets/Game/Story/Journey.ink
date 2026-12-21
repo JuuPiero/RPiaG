@@ -20,7 +20,9 @@ guard: Hold on, Alden! The Elder's orders: nobody crosses the bridge right now.
 > pose npc:kael_npc battle
 > frame npc:kael_npc 13 32
 > wait 0.6
+> camera close npc:kael_npc 0.9
 kael: Tch, these mushrooms sprout faster than I can shoot them! Hey, you two! Lend a hand!
+> camera medium player 0.7
 alden: Mira, with me!
 > despawn *
 > join kael
@@ -49,9 +51,11 @@ Kael fights with a *Bow*, and knows *Venom Arrow* and *Arrow Rain*. His *Hunter'
 > frame npc:vivienne_npc 15 34
 > wait 0.8
 vivienne: Back! I'm warning you... my fire still burns hot!
+> camera low actor:alpha 0.5
 > sfx ko
 > shake 0.4
 alphawolf: GRRRAAAOOO!!
+> camera wide npc:vivienne_npc 1
 kael: Grimfang, the pack leader! That's the beast I've chased for three days!
 alden: She's in danger. Charge!
 > despawn *
@@ -75,7 +79,9 @@ Vivienne wields a *Tome* and the spells *Fire*, *Ice* and *Light*. Emberhold Cas
     > walk player -2 3 3
     -> END
 }
+> camera medium place:gate 1.4
 vivienne: Here it is, my master's seal. Everyone, stand back a little.
+> camera low place:gate 1.6 -25
 > play hero:vivienne cast 1.6
 > sfx magic
 > fx light place:gate 1.5
@@ -88,6 +94,7 @@ vivienne: Here it is, my master's seal. Everyone, stand back a little.
 > fade 0 0.5
 vivienne: The gate is open. Beyond it lies the castle yard, and then the Sanctum — where the first flame is kept.
 kael: The ash reeks in there. Get ready before we go in — there's a lantern shrine right in the yard.
+> follow
 ~ set_step("main", 5)
 -> END
 
@@ -98,11 +105,15 @@ kael: The ash reeks in there. Get ready before we go in — there's a lantern sh
 > fx ash place:arena 3 -2
 > sfx fire
 > wait 1
+> camera low actor:boss 2.4
 warden: ...WHO... DARES TREAD IN THE SANCTUM...
 vivienne: Warden! I am Vivienne, pupil of the Lamplighters' Order. Where is the first flame?
 warden: THE ORDER... ABANDONED ME... SEVENTY WINTERS... I KEPT THE FLAME ALONE... AND LONELINESS TURNED TO ASH...
+> camera close actor:boss 0.6
+> shake 0.3
 warden: IF NO ONE NEEDS THE FLAME... THEN ASH SHALL COVER ALL!
 mira: He isn't a monster... he is suffering.
+> camera over player 1
 alden: Then we'll set him free. Everyone — for Thornbury!
 > despawn *
 > battle warden boss noescape music=boss :: Morcant, the Ashen Warden!
@@ -116,6 +127,7 @@ alden: Then we'll set him free. Everyone — for Thornbury!
 > frame place:arena 18 30 0 2
 > fx light place:arena 2.5 -2
 > music ending
+> camera orbit actor:boss 14
 > wait 1
 warden: ...Light... so warm. How long has it been since I felt such warmth...
 vivienne: The Order never abandoned you. I am here. And from now on, all of Thornbury will keep the flame with you.
@@ -130,8 +142,10 @@ warden: Then... carry this *Ember Seed* back to your village. As long as someone
 > lantern on
 > teleport lantern -2.5 3.5 up
 > fx light place:lantern 3
+> camera high place:lantern 0
 > wait 0.6
 > fade 0 1.4
+> camera wide place:lantern 5
 That night, the Ember Seed was laid in the heart of the Sacred Lantern.
 elder: Look! The flame burns as bright as the day the Order first came here. The ash mist is gone!
 mira: We did it, Alden. Can you see it?

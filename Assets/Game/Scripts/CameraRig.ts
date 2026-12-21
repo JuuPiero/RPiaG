@@ -2,8 +2,12 @@ import { MonoBehaviour, Time, Transform, Vector3, field } from '@pia/core';
 
 /**
  * The fixed 3/4 diorama camera: looks north (−z) from above at `pitch` degrees, `distance` metres from what it
- * follows. Battles and cutscenes give it a point to frame instead (`frame`), with its own distance / pitch.
+ * follows. Battles and cutscenes give it a point to frame instead (`frame`), with its own distance / pitch; cutscene
+ * shots (`shot`: ink `> camera`) also turn it around the point (yaw) and move over a set time with an ease in-out.
  */
+/** An angle in −180..180°. */
+const wrapYaw = (y: number) => ((((y + 180) % 360) + 360) % 360) - 180;
+
 export class CameraRig extends MonoBehaviour {
   @field({ min: 2 }) distance = 19;
   @field({ range: [10, 80] }) pitch = 38;
@@ -25,10 +29,30 @@ export class CameraRig extends MonoBehaviour {
   private _pitchNow = 38;
   private _shake = 0;
   private _snapped = false;
+  /** the yaw the camera turns to (cutscene shots; 0 = looking north) */
+  private _yawWant = 0;
+  /** a timed move (shot with seconds > 0): where it started, how far along */
+  private _tween: { t: number; dur: number; ax: number; ay: number; az: number; dist: number; pitch: number; yaw: number } | null = null;
 
   follow(t: Transform | null) {
     this.target = t;
     this._framePoint = null;
+    this._yawWant = 0;
+    this._tween = null;
+    this.yaw = wrapYaw(this.yaw);
+  }
+
+  /**
+   * A cutscene shot: frames `p` from `distance` m at `pitch`°, turned `yaw`° around it, getting there in `seconds`
+   * (eased in and out; 0 = the usual soft follow).
+   */
+  shot(p: Vector3, distance: number, pitch: number, yaw: number, seconds: number) {
+    // (an orbit ends at 360°: start from the same direction in −180..180 so the next shot doesn't spin back)
+    this.yaw = wrapYaw(this.yaw);
+    if (seconds > 0) this._tween = { t: 0, dur: seconds, ax: this._aim.x, ay: this._aim.y, az: this._aim.z, dist: this._dist, pitch: this._pitchNow, yaw: this.yaw };
+    else this._tween = null;
+    this.frame(p, distance, pitch);
+    this._yawWant = yaw;
   }
 
   /** Frames a point (battles, cutscenes) until `follow` is called again. */
@@ -36,6 +60,19 @@ export class CameraRig extends MonoBehaviour {
     this._framePoint = p.clone();
     this._frameDist = distance;
     this._framePitch = pitch;
+  }
+
+  /** a point is framed (battles, cutscenes) instead of following */
+  get framing() {
+    return this._framePoint !== null;
+  }
+
+  /** the framing distance / pitch now (pan shots keep them) */
+  get frameDistance() {
+    return this._dist;
+  }
+  get framePitch() {
+    return this._pitchNow;
   }
 
   shake(amount = 0.25) {
@@ -60,12 +97,28 @@ export class CameraRig extends MonoBehaviour {
     const lk = 1 - Math.exp(-2.2 * dt), lead = this._framePoint ? 0 : this.lookAhead;
     this._lead.x += (this.velocity.x * lead - this._lead.x) * lk;
     this._lead.z += (this.velocity.z * lead - this._lead.z) * lk;
-    const k = this._snapped ? 1 - Math.exp(-this.sharpness * dt) : 1;
-    this._aim.x += (want.x + this._lead.x - this._aim.x) * k;
-    this._aim.y += (want.y + this.height - this._aim.y) * k;
-    this._aim.z += (want.z + this._lead.z - this._aim.z) * k;
-    this._dist += (dist - this._dist) * (this._snapped ? 1 - Math.exp(-3 * dt) : 1);
-    this._pitchNow += (pitch - this._pitchNow) * (this._snapped ? 1 - Math.exp(-3 * dt) : 1);
+    const tw = this._snapped ? this._tween : null;
+    if (tw) {
+      // a timed shot: smoothstep from where the camera was
+      tw.t += dt;
+      const u = Math.min(1, tw.t / tw.dur), s = u * u * (3 - 2 * u);
+      this._aim.x = tw.ax + (want.x - tw.ax) * s;
+      this._aim.y = tw.ay + (want.y + this.height - tw.ay) * s;
+      this._aim.z = tw.az + (want.z - tw.az) * s;
+      this._dist = tw.dist + (dist - tw.dist) * s;
+      this._pitchNow = tw.pitch + (pitch - tw.pitch) * s;
+      this.yaw = tw.yaw + (this._yawWant - tw.yaw) * s;
+      if (u >= 1) this._tween = null;
+    } else {
+      const k = this._snapped ? 1 - Math.exp(-this.sharpness * dt) : 1;
+      this._aim.x += (want.x + this._lead.x - this._aim.x) * k;
+      this._aim.y += (want.y + this.height - this._aim.y) * k;
+      this._aim.z += (want.z + this._lead.z - this._aim.z) * k;
+      const k3 = this._snapped ? 1 - Math.exp(-3 * dt) : 1;
+      this._dist += (dist - this._dist) * k3;
+      this._pitchNow += (pitch - this._pitchNow) * k3;
+      this.yaw += (this._yawWant - this.yaw) * k3;
+    }
     this._snapped = true;
     const p = (this._pitchNow * Math.PI) / 180, y = (this.yaw * Math.PI) / 180;
     let sx = 0, sy = 0;

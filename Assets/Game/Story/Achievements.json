@@ -1,0 +1,36 @@
+{
+  "achievements": [
+    { "id": "first_light", "name": "First Light", "desc": "Set out from Thornbury with the Sacred Lantern.", "icon": "🏮", "when": ["step:main>=1"] },
+    { "id": "fellowship", "name": "Fellowship of the Lantern", "desc": "Gather all four companions.", "icon": "🤝", "when": ["member:mira", "member:kael", "member:vivienne"] },
+    { "id": "seal", "name": "The Broken Seal", "desc": "Open the gate of Emberhold.", "icon": "🔓", "when": ["flag:seal_broken"] },
+    { "id": "seasons_end", "name": "Season's End", "desc": "Rekindle the Sacred Lantern and see the journey's end.", "icon": "🌅", "when": ["flag:ending"], "hidden": true },
+    { "id": "hollow", "name": "The Year Turns", "desc": "Defeat the Hollow Season beneath Emberhold.", "icon": "🍂", "when": ["flag:lair:hollowseason"], "hidden": true },
+    { "id": "once_more", "name": "Once More, With Feeling", "desc": "Begin a New Journey+.", "icon": "🔁", "when": ["stat:ngplus>=1"] },
+
+    { "id": "harbour", "name": "Salt on the Wind", "desc": "Reach Saltmere Harbour.", "icon": "⚓", "when": ["flag:saltmere_seen"] },
+    { "id": "frost", "name": "Above the Snowline", "desc": "Cross into Frostpeak Pass.", "icon": "🏔", "when": ["flag:frost_seen"] },
+    { "id": "undercroft", "name": "Down Among the Dead", "desc": "Descend into the Emberhold Undercroft.", "icon": "🕯", "when": ["flag:undercroft_seen"] },
+    { "id": "lamplighter", "name": "Lamplighter", "desc": "Light the lighthouse of Brinewatch Isle again.", "icon": "🗼", "when": ["flag:lighthouse_lit"] },
+    { "id": "puzzles", "name": "Dawn and Dusk", "desc": "Open both the Door of Dawn and the Door of Dusk.", "icon": "🪞", "when": ["flag:uc_braziers", "flag:uc_mirrors"] },
+    { "id": "ultimates", "name": "Hearts Laid Bare", "desc": "Learn all four ultimate arts through your companions' own stories.", "icon": "✨", "when": ["stat:ultimates>=4"] },
+    { "id": "helping_hand", "name": "A Helping Hand", "desc": "Finish 5 side quests.", "icon": "📜", "when": ["stat:quests>=5"] },
+    { "id": "valley_friend", "name": "Friend of the Valley", "desc": "Finish 15 side quests.", "icon": "🏡", "when": ["stat:quests>=15"] },
+
+    { "id": "first_blood", "name": "Steel and Lanternlight", "desc": "Win your first battle.", "icon": "⚔", "when": ["stat:kills>=1"] },
+    { "id": "slayer", "name": "Monster Slayer", "desc": "Defeat 300 monsters.", "icon": "💀", "when": ["stat:kills>=300"] },
+    { "id": "lairs", "name": "Lair Breaker", "desc": "Defeat the seven mini-bosses in their lairs.", "icon": "🐉", "when": ["flag:lair:silvergill", "flag:lair:galecrest", "flag:lair:weaver", "flag:lair:hollowhelm", "flag:lair:brinescale", "flag:lair:rimewyrm", "flag:lair:keeper"] },
+    { "id": "naturalist", "name": "Naturalist", "desc": "Complete 10 pages of the Monster Notes.", "icon": "📖", "when": ["stat:notes>=10"] },
+    { "id": "bestiary", "name": "Keeper of Notes", "desc": "Complete 30 pages of the Monster Notes.", "icon": "📚", "when": ["stat:notes>=30"] },
+    { "id": "crests", "name": "Crest Keeper", "desc": "Find all six Lantern Crests.", "icon": "🛡", "when": ["stat:crests>=6"] },
+    { "id": "seasoned", "name": "Seasoned", "desc": "Raise a companion to level 30.", "icon": "⭐", "when": ["stat:level>=30"] },
+    { "id": "master_smith", "name": "Master Smith", "desc": "Temper a weapon to +5 at the forge.", "icon": "🔨", "when": ["stat:forge>=5"] },
+
+    { "id": "pilgrim", "name": "Pilgrim", "desc": "Visit all ten lantern shrines.", "icon": "⛩", "when": ["stat:shrines>=10"] },
+    { "id": "treasure", "name": "Treasure Hunter", "desc": "Open 20 treasure chests.", "icon": "🗝", "when": ["stat:chests>=20"] },
+    { "id": "full_purse", "name": "Full Purse", "desc": "Carry 10,000 gold at once.", "icon": "💰", "when": ["stat:gold>=10000"] },
+    { "id": "angler", "name": "Angler", "desc": "Catch 10 kinds of fish.", "icon": "🎣", "when": ["stat:fish_kinds>=10"] },
+    { "id": "master_angler", "name": "Master Angler", "desc": "Catch every kind of fish — river, deep, sea and ice.", "icon": "🐟", "when": ["stat:fish_kinds>=18"] },
+    { "id": "sky_lantern", "name": "Wishes on the Wind", "desc": "Release a sky lantern at the Lantern Festival.", "icon": "🎐", "when": ["flag:festival_lantern"] },
+    { "id": "long_road", "name": "The Long Road", "desc": "Travel for 60 days.", "icon": "📅", "when": ["stat:days>=60"] }
+  ]
+}

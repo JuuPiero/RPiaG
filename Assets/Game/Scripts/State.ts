@@ -95,6 +95,8 @@ export interface Settings {
   minimap: boolean;
   /** lower the graphics by itself while the game runs slowly (Perf.ts AutoQuality) */
   autoQuality: boolean;
+  /** the on-screen stick and buttons (Touch.ts): 'Auto' = on touch screens */
+  touch: 'Auto' | 'On' | 'Off';
 }
 
 export type Difficulty = 'Story' | 'Normal' | 'Hard';
@@ -340,6 +342,7 @@ export class GameState {
     const def: Settings = {
       music: 0.55, sfx: 0.7, textSpeed: 1, tiltShift: true, encounterRate: 1, questGuide: true, shadows: 'High',
       difficulty: 'Normal', battleSpeed: 1, autoSave: true, grass: 1, renderScale: 1, post: true, minimap: true, autoQuality: true,
+      touch: 'Auto',
     };
     try {
       const saved = PlayerPrefs.getString(`${PREFIX}settings`, '');

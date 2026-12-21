@@ -204,6 +204,28 @@ Tham khảo: Octopath Traveler (HD-2D, Break / Boost), Dragon Quest (làng, quá
 - **Cân bằng**: `REGION_SCALE` cho vùng 7–14, kiểm bằng `Tools~/battle-sim.mjs` (trận thường ≤ ~5 hiệp,
   mini-boss 6–8 hiệp, trùm cuối ~15 hiệp, tỉ lệ thắng ≥ 93 %).
 
+## Phát hành (giai đoạn 5)
+
+- **Nền tảng**: web, desktop (com.pia.desktop: Electron, fullscreen trong Settings, Quit Game ở màn tiêu đề — chỉ hiện
+  trên bản desktop / Android, nơi `Application.quit()` có tác dụng) và Android (com.pia.mobile: APK, màn hình luôn sáng).
+- **Cảm ứng**: Gamepad ảo "Touch Controls" (com.pia.inputsystem) điều khiển bởi các phần tử DOM của `Touch.ts` — cùng
+  cách OnScreenStick / OnScreenButton của package, nên Controls.ts không cần biết tới cảm ứng ngoài tên gợi ý.
+  - Cần analog động (vùng 46 % bên trái, bán kính 64 px của panel), ≥ 92 % = chạy (giữ RT).
+  - Nút theo chế độ (field / battle / khác; ẩn ở màn tiêu đề); một cú chạm được giữ ít nhất 2 frame game, nếu không
+    nhấn và nhả rơi vào cùng một lần cập nhật Input System và mất.
+  - UI Toolkit mặc định `pointer-events: none` cho mọi phần tử: dòng danh sách và hộp thoại phải bật lại
+    (`pointer-events: auto`) mới chạm / click được.
+- **Thành tựu**: `Story/Achievements.json` (id, tên, mô tả, icon, điều kiện `when`, `hidden`); điều kiện cùng ngôn
+  ngữ với Quests / Cast cộng `stat:<id>` (`Achievements.ts statOf`). Kiểm mỗi 1.5 s ngoài bản đồ, sau mỗi sự kiện
+  và trước credits. Lưu theo máy, không theo ô save.
+- **Âm thanh**: nhạc theo vùng (`REGION_MUSIC`), nhạc trùm phase 2 (`Battle.checkPhase2`: trùm dưới 50 % HP, rung
+  máy quay), bước chân theo `World.surfaceAt` (lớp terrain mạnh nhất, sàn gỗ, dưới mực nước) + tuyết / mưa của mùa.
+- **Máy quay cutscene**: `CameraRig.shot` (smoothstep tới khoảng cách / góc nghiêng / góc xoay, `orbit` quay 360°),
+  lệnh ink `> camera`; `follow()` trả máy quay về sau lưng nhóm khi sự kiện xong.
+- **Bot toàn game**: chạy build web từ New Journey tới credits theo mục tiêu của dải chỉ đường (dịch chuyển tới mục
+  tiêu, Space để nói chuyện / mở / xác nhận, Auto trong trận), rồi làm từng nhiệm vụ phụ; báo lỗi khi một bước
+  không tiến triển.
+
 ## Dữ liệu cốt truyện
 
 Cốt truyện, nhiệm vụ, lời NPC và cutscene đều là **dữ liệu**. Code chỉ là bộ chạy chung (`StoryRunner.ts`).
@@ -240,6 +262,8 @@ Cốt truyện, nhiệm vụ, lời NPC và cutscene đều là **dữ liệu**.
 | `CameraRig.ts` / `PlayerController.ts` / `World.ts` / `Entities.ts` | Camera, điều khiển, lưới đi / độ cao / vùng, component NPC / rương / trigger |
 | `State.ts` / `Data.ts` | Trạng thái lưu, dữ liệu nhân vật / kỹ năng / quái / đồ |
 | `Controls.ts` | Hành động + binding bàn phím / tay cầm (com.pia.inputsystem), đổi phím, tên phím cho gợi ý UI |
+| `Touch.ts` | Điều khiển cảm ứng: cần analog + nút trên một Gamepad ảo |
+| `Achievements.ts` | Thành tựu: chỉ số (`statOf`), mở khóa, lưu trong PlayerPrefs |
 | `MapView.ts` | Ảnh bản đồ vẽ từ terrain, minimap, bản đồ thế giới + dấu |
 | `Life.ts` / `Seasons.ts` | Lịch, mùa, lịch dân làng, câu cá, rèn, món ăn (không import engine, test trong Node) / áp mùa + ướt + tuyết lên terrain, cỏ, lá |
 | `QuestGuide.ts` / `GuidePath.ts` | Dải sáng chỉ đường: mesh dải sáng + cột sáng; tìm đường A* (không import engine, test được trong Node) |

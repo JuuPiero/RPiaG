@@ -26,7 +26,9 @@ Snow to the knees, wind like a knife, and the smoke of a single chimney far up t
 > banner 12
 > frame place:summit 26 26
 > wait 1
+> camera wide place:summit 3 -40
 A ring of standing stones crowns the peak, white with rime. In its centre, something long and pale lies coiled — and breathing.
+> camera close hero:kael 1
 {member("kael"): kael: The Rimewyrm. Sigrun's old quarry. It took her eye, and it took my courage. Not today.}
 > follow
 -> END

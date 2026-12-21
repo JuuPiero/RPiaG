@@ -485,6 +485,19 @@ export class Ui {
     b.style.animation = '';
   }
 
+  /** The gold "Achievement unlocked" card (top right, a few seconds). */
+  achievement(icon: string, name: string, desc: string) {
+    const t = document.createElement('div');
+    t.className = 'ach-pop';
+    t.innerHTML = `<div class="ach-icon">${esc(icon)}</div><div><div class="ach-head">Achievement Unlocked</div><div class="ach-name">${esc(name)}</div><div class="ach-desc">${esc(desc)}</div></div>`;
+    const box = this.q('#popups');
+    // several at once stack downwards
+    t.style.top = `${140 + box.querySelectorAll('.ach-pop').length * 92}px`;
+    box.appendChild(t);
+    Sfx.play('chest');
+    setTimeout(() => t.remove(), 5200);
+  }
+
   toast(html: string) {
     const t = document.createElement('div');
     t.className = 'toast';

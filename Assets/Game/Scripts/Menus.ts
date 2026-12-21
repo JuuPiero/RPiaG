@@ -1,5 +1,6 @@
 // Pause menu (status, items, skills, equipment, quests, map, monster notes, save, settings + graphics + controls),
 // save slots, shops.
+import { Screen } from '@pia/core';
 import { Sfx } from './Audio';
 import { type ActionId, controls } from './Controls';
 import { CRESTS, ENEMIES, FISH, FORGE_RECIPES, HEROES, ITEMS, type ItemDef, MAX_FORGE, MEALS, PASSIVES, SHOPS, SKILLS, type StatKey, TYPE_ICONS, TYPE_NAMES, passiveSlots, xpToNext } from './Data';
@@ -51,11 +52,11 @@ export class Menus {
         title: 'Menu', x: 40, y: 70, width: 230, index,
         items: [
           { label: 'Status' }, { label: 'Items' }, { label: 'Skills' }, { label: 'Equipment' }, { label: 'Crests & Passives' }, { label: 'Quests' },
-          { label: 'Map' }, { label: 'Monster Notes' }, { label: 'Save Journey' }, { label: 'Settings' }, { label: 'Return to Title' }, { label: 'Close' },
+          { label: 'Map' }, { label: 'Monster Notes' }, { label: 'Achievements' }, { label: 'Save Journey' }, { label: 'Settings' }, { label: 'Return to Title' }, { label: 'Close' },
         ],
       });
       info.remove();
-      if (i < 0 || i === 11) return false;
+      if (i < 0 || i === 12) return false;
       index = i;
       if (i === 0) await this.statusMenu();
       if (i === 1) await this.itemMenu();
@@ -65,9 +66,10 @@ export class Menus {
       if (i === 5) await this.questMenu();
       if (i === 6 && (await this.g.openMap())) return false;
       if (i === 7) await this.monsterNotes();
-      if (i === 8) await this.saveMenu();
-      if (i === 9) await this.settingsMenu(640, 360);
-      if (i === 10) {
+      if (i === 8) await this.achievementsMenu();
+      if (i === 9) await this.saveMenu();
+      if (i === 10) await this.settingsMenu(640, 360);
+      if (i === 11) {
         const c = await this.ui.list({ title: 'Return to title?', items: [{ label: 'No' }, { label: 'Yes (unsaved progress is lost)' }], x: 640, y: 360, anchor: 'c', width: 320 });
         if (c === 1) return true;
       }
@@ -417,7 +419,7 @@ export class Menus {
     for (;;) {
       let handle: { setItems(items: ListItem[]): void } | null = null;
       const h = this.ui.listHandle({
-        title, x, y, anchor: 'c', width, showDesc: true, items: rows(), index: idx, rows: 13,
+        title, x, y, anchor: 'c', width, showDesc: true, items: rows(), index: idx, rows: 14,
         onSide: (i, dir) => {
           const r = change(i, dir);
           if (r === true) {
@@ -455,6 +457,8 @@ export class Menus {
       { label: 'Quest Guide', right: s.questGuide ? 'On' : 'Off', desc: 'A trail of lantern light on the ground toward the tracked quest (Menu ▸ Quests picks which).' },
       { label: 'Minimap', right: s.minimap ? 'On' : 'Off', desc: `The round map in the corner. ${controls().hint('map')} opens the world map.` },
       { label: 'Auto-Save', right: s.autoSave ? 'On' : 'Off', desc: 'Saves into the Auto slot when you enter a region, before a boss and after resting at a shrine.' },
+      { label: 'Touch Controls', right: s.touch, desc: 'The on-screen stick and buttons. Auto = on phones and tablets.' },
+      { label: 'Fullscreen', right: Screen.fullScreen ? 'On' : 'Off', desc: 'Fills the whole screen (F11 in a browser does too).' },
       { label: 'Graphics…', desc: 'Shadows, grass, render scale, post-processing.' },
       { label: 'Controls…', desc: 'Keyboard keys and gamepad buttons.' },
       { label: 'Done' },
@@ -469,10 +473,12 @@ export class Menus {
       else if (i === 6) s.questGuide = !s.questGuide;
       else if (i === 7) s.minimap = !s.minimap;
       else if (i === 8) s.autoSave = !s.autoSave;
-      else if (i === 9 || i === 10) return 'open';
+      else if (i === 9) s.touch = cycle<Settings['touch']>(['Auto', 'On', 'Off'], s.touch, dir);
+      else if (i === 10) Screen.fullScreen = !Screen.fullScreen;
+      else if (i === 11 || i === 12) return 'open';
       else return false;
       return true;
-    }, (i) => (i === 9 ? this.graphicsMenu() : this.controlsMenu()));
+    }, (i) => (i === 11 ? this.graphicsMenu() : this.controlsMenu()));
   }
 
   /** Settings ▸ Graphics: a preset row + each option. */
@@ -537,6 +543,24 @@ export class Menus {
   }
 
   // ---------------------------------------------------------------- monster notes
+  /** Achievements: unlocked ones with their date, hidden ones as ??? until then. */
+  async achievementsMenu() {
+    const book = this.g.achievements;
+    if (!book) return;
+    book.check();
+    const items: ListItem[] = book.defs.map((a) => {
+      const at = book.unlocked[a.id];
+      const secret = a.hidden && !at;
+      return {
+        label: `${secret ? '❔' : a.icon}  ${secret ? '???' : a.name}`,
+        right: at ? '✓' : '',
+        desc: secret ? 'A secret of the journey.' : `${a.desc}${at ? ` · unlocked ${new Date(at).toLocaleDateString('en-GB')}` : ''}`,
+        disabled: !at,
+      };
+    });
+    await this.ui.list({ title: `Achievements · ${book.count}/${book.defs.length}`, x: 640, y: 360, anchor: 'c', width: 560, showDesc: true, items, rows: 12 });
+  }
+
   /** Every foe met: weaknesses found, defeats, where it lives; a reward for full pages. */
   async monsterNotes() {
     const ids = Object.keys(ENEMIES);

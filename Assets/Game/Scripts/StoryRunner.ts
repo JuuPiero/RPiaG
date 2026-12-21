@@ -4,13 +4,14 @@
 // (camera, actors, battles, fades...) and EXTERNAL functions read / change the GameState. No story text here.
 import { Vector3 } from '@pia/core';
 import { Story as InkStory } from 'inkjs';
+import { statOf } from './Achievements';
 import { Sfx } from './Audio';
 import { ENEMIES, HEROES, REGION_MUSIC, SKILLS } from './Data';
 import type { FxKind } from './Fx';
 import type { GameManager } from './GameManager';
 import type { Pose, PixelActor } from './PixelActor';
 import type { QuestBook } from './Quests';
-import { type CastFile, type Command, EXTERNALS, type WorldFile, compare, parseCond, parseLine } from './StorySpec';
+import { type CastFile, type Command, EXTERNALS, SHOTS, type StatId, type WorldFile, compare, parseCond, parseLine } from './StorySpec';
 import { type Blocker, World } from './World';
 
 export class StoryRunner {
@@ -76,6 +77,7 @@ export class StoryRunner {
       case 'flag': v = compare(st.flag(c.id), c.op, c.value); break;
       case 'step': v = compare(this.quests.step(c.id), c.op || '>=', c.op ? c.value : 0); break;
       case 'done': v = this.quests.done(c.id); break;
+      case 'stat': v = compare(statOf(st.data, c.id as StatId), c.op || '>=', c.op ? c.value : 1); break;
     }
     return c.not ? !v : v;
   }
@@ -233,6 +235,13 @@ export class StoryRunner {
         return;
       case 'frame': return g.rig.frame(this.at(a[0], n(3), n(4)), n(1), n(2));
       case 'follow': return g.rig.follow(g.player.transform);
+      case 'camera': {
+        const sh = SHOTS[a[0]];
+        const p = this.at(a[1], 0, 0, a[0] === 'close' || a[0] === 'over' ? 0.4 : 0);
+        const secs = n(2, a[0] === 'orbit' ? 8 : 1.2);
+        if (a[0] === 'pan') return g.rig.shot(p, g.rig.frameDistance, g.rig.framePitch, g.rig.yaw, secs);
+        return g.rig.shot(p, sh.dist, sh.pitch, a[3] === undefined ? sh.yaw : n(3), secs);
+      }
       case 'shake': return g.rig.shake(n(0));
       case 'sfx': return Sfx.play(a[0] as never);
       case 'music': return Sfx.music(a[0] === 'none' ? '' : a[0] === 'region' ? REGION_MUSIC[World.region(g.player.transform.position.x, g.player.transform.position.z)] ?? 'field' : a[0]);
@@ -244,7 +253,11 @@ export class StoryRunner {
         return;
       }
       case 'join': return g.join(a[0]);
-      case 'shop': return g.menus.shop(a[0], this.tr(c.text));
+      case 'shop':
+        await g.menus.shop(a[0], this.tr(c.text));
+        // bought items count for "collect" objectives at once
+        g.quests.refresh();
+        return;
       case 'walk': {
         const t = this.target(a[0]).actor ?? g.player;
         const p = t.transform.position;
@@ -259,6 +272,7 @@ export class StoryRunner {
       case 'toast': return g.ui.toast(this.tr(c.text));
       case 'sleep': return g.sleep();
       case 'credits':
+        g.achievements?.check();
         await g.ui.credits(this.creditsHtml());
         g.ui.show('#ending', false);
         return;
@@ -272,7 +286,7 @@ export class StoryRunner {
       }
       case 'title':
         this.aborted = true;
-        void g.title();
+        g.requestTitle();
         return;
       default:
         console.warn(`[story] unknown command '${c.name}'`);

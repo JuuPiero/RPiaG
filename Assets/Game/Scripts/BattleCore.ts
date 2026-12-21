@@ -293,7 +293,8 @@ export class BattleCore {
     for (const s of TICKING) {
       const n = f.status.get(s);
       if (!n) continue;
-      const share = s === 'poison' ? 0.07 : s === 'burn' ? 0.06 : -0.06;
+      // a boss's Regen (the Hollow Season's Thaw Bloom) restores 2 %: 6 % of 36 000 HP outran a party out of SP
+      const share = s === 'poison' ? 0.07 : s === 'burn' ? 0.06 : f.def?.boss ? -0.02 : -0.06;
       let dmg = Math.max(1, Math.round(f.maxHp * Math.abs(share))) * Math.sign(share);
       if (dmg > 0) dmg = Math.min(dmg, f.hp - 1);
       if (dmg !== 0) {

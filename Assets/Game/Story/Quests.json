@@ -143,7 +143,7 @@
       "title": "A Taste of Home",
       "giver": "finn",
       "steps": [
-        { "text": "Catch a Snow Trout through the ice of the Mirrorfrost Lake.", "objective": { "collect": "snowtrout", "count": 1 }, "target": "place:frostlake" },
+        { "text": "Catch a Snow Trout through the ice of the Mirrorfrost Lake.", "objective": { "collect": "snowtrout", "count": 1 }, "target": "fishing:ice" },
         { "text": "Bring the Snow Trout to Finn on the Saltmere pier.", "target": "npc:finn" }
       ],
       "rewards": { "gold": 300, "items": { "sailorsale": 2 } }
@@ -152,7 +152,8 @@
       "title": "Lost on the Pass",
       "giver": "hale",
       "steps": [
-        { "text": "Bring a Lodge Broth to Hale by the Mirrorfrost Lake.", "target": "npc:hale" }
+        { "text": "Buy a Lodge Broth from Brann at Frosthollow Lodge.", "objective": { "collect": "warmbroth", "count": 1 }, "target": "npc:brann" },
+        { "text": "Bring the Lodge Broth to Hale by the Mirrorfrost Lake.", "target": "npc:hale" }
       ],
       "rewards": { "items": { "icepick": 1 } }
     },
@@ -170,7 +171,8 @@
       "giver": "maribel",
       "steps": [
         { "text": "Hear Sister Maribel out.", "target": "npc:maribel" },
-        { "text": "Find the old bell clapper on the cliffs of the Gullwing Coast and bring it to Sister Maribel.", "target": ["chest:c_salt2", "npc:maribel"] }
+        { "text": "Find the old bell clapper on the cliffs of the Gullwing Coast.", "objective": { "collect": "bell", "count": 1 }, "target": "chest:c_salt2" },
+        { "text": "Bring the bell clapper to Sister Maribel.", "target": "npc:maribel" }
       ],
       "rewards": { "gold": 300, "items": { "remedy": 3 } }
     },

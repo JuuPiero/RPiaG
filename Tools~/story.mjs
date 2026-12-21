@@ -74,7 +74,7 @@ if (!json) {
 }
 if (!checkOnly) {
   fs.writeFileSync(path.join(storyDir, 'Story.ink.json'), json);
-  for (const f of ['Story.ink.json', 'Quests.json', 'Cast.json', 'World.json', ...inkFiles]) if (fs.existsSync(path.join(storyDir, f))) ensureMeta(`Story/${f}`);
+  for (const f of ['Story.ink.json', 'Quests.json', 'Cast.json', 'World.json', 'Achievements.json', ...inkFiles]) if (fs.existsSync(path.join(storyDir, f))) ensureMeta(`Story/${f}`);
 }
 
 // ---- data
@@ -121,6 +121,7 @@ const knownArg = (kind, v) => {
     case 'hero': return known.hero(v);
     case 'shop': return v in Data.SHOPS;
     case 'place': return known.place(v);
+    case 'shot': return v in Spec.SHOTS;
     case 'facing': return Spec.FACINGS.includes(v);
     case 'pose': return Spec.POSES.includes(v);
     case 'sfx': return Spec.SFX.includes(v);
@@ -219,6 +220,18 @@ for (const k of knots) {
 }
 for (const f of gateFlags) if (f && !known.flag(f)) err(`Gate flag '${f}' of the scene is not declared in Quests.json flags`);
 
+// ---- ink conditions that a "collect" objective makes unreachable: once the items are in the bag the quest moves on
+// to the next step by itself (QuestBook.refresh), so `step("q") == N && count("item")` for step N collecting that
+// item is true for a moment at most (Sister Maribel never took the Tidebloom)
+for (const f of inkFiles) {
+  fs.readFileSync(path.join(storyDir, f), 'utf8').split(/\r?\n/).forEach((raw, i) => {
+    for (const m of raw.matchAll(/step\("(\w+)"\)\s*==\s*(\d+)\s*&&\s*count\("(\w+)"\)/g)) {
+      const o = quests.quests[m[1]]?.steps[Number(m[2])]?.objective;
+      if (o?.collect === m[3]) err(`${f}:${i + 1}: step("${m[1]}") == ${m[2]} && count("${m[3]}") — that step collects ${m[3]}, so the quest is already on step ${Number(m[2]) + 1} when it is true (use >= ${m[2]})`);
+    }
+  });
+}
+
 // ---- Quests.json / Cast.json / World.json
 for (const [id, q] of Object.entries(quests.quests)) {
   addText(q.title, `quest ${id}`);
@@ -240,12 +253,26 @@ for (const [id, q] of Object.entries(quests.quests)) {
 const checkCond = (c, where) => {
   const p = Spec.parseCond(c);
   if (!p) return err(`${where}: bad condition '${c}'`);
-  const ok = { member: known.hero, flag: known.flag, step: known.quest, done: known.quest }[p.kind](p.id);
+  const ok = { member: known.hero, flag: known.flag, step: known.quest, done: known.quest, stat: (v) => Spec.STATS.includes(v) }[p.kind](p.id);
+  if (p.kind === 'stat' && !p.op) err(`${where}: stat condition '${c}' needs a comparison (stat:x>=n)`);
   if (!ok) err(`${where}: unknown ${p.kind} '${p.id}'`);
 };
 for (const [id, s] of Object.entries(cast.speakers)) {
   addText(s.name, `speaker ${id}`);
   if (s.portrait && !sheetIds.has(s.portrait)) err(`speaker ${id}: no portrait art '${s.portrait}'`);
+}
+// Achievements.json: ids, English texts, conditions
+{
+  const ach = readJson('Story/Achievements.json');
+  const ids = new Set();
+  for (const a of ach.achievements) {
+    if (ids.has(a.id)) err(`achievement '${a.id}' twice`);
+    ids.add(a.id);
+    addText(a.name, `achievement ${a.id}`);
+    addText(a.desc, `achievement ${a.id}`);
+    if (!a.icon || !a.when?.length) err(`achievement ${a.id}: needs an icon and conditions`);
+    for (const c of a.when ?? []) checkCond(c, `achievement ${a.id}`);
+  }
 }
 for (const [id, n] of Object.entries(cast.npcs)) {
   if (!npcIds.includes(id)) err(`Cast.json npcs: no Npc '${id}' in the scene`);

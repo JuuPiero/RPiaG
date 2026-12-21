@@ -121,7 +121,7 @@ export const STATUS_DESC: Record<StatusId, string> = {
   poison: 'Loses 7% HP each turn.', atkUp: 'Deals 30% more damage.', defUp: 'Takes 35% less damage.', atkDown: 'Deals 25% less damage.', defDown: 'Takes 30% more damage.',
   sleep: 'Skips turns until hit or it wears off.', blind: 'Physical attacks miss half the time.', silence: 'Cannot use skills.',
   burn: 'Loses 6% HP each turn; rain puts it out.', frost: 'Speed −40%; storms make it last longer.', stun: 'Loses the next turn.', webbed: 'Caught in a web: cannot act.',
-  taunt: 'Foes aim their single attacks at this hero.', regen: 'Restores 6% HP each turn.', haste: 'Speed +40%.',
+  taunt: 'Foes aim their single attacks at this hero.', regen: 'Restores 6% HP each turn (a boss: 2%).', haste: 'Speed +40%.',
 };
 
 export const SKILLS: Record<string, SkillDef> = {
@@ -707,6 +707,12 @@ export const ENCOUNTERS: Record<string, string[][]> = {
   deep: [['stonewarden', 'lostsoldier'], ['gravewisp', 'gravewisp', 'cryptbat'], ['lostsoldier', 'lostsoldier', 'gravewisp'], ['glaciergolem', 'gravewisp'], ['seaserpent', 'drownedsailor'], ['stonewarden', 'stonewarden']],
 };
 /** The table a battle is drawn from: night replaces the region's, the weather's table wins half of the time. */
+/** True when `enemy` can appear at spawns of `region` (any time of day, any weather). */
+export function livesIn(region: string, enemy: string): boolean {
+  for (const k in ENCOUNTERS) if ((k === region || k.startsWith(`${region}_`)) && ENCOUNTERS[k].some((g) => g.includes(enemy))) return true;
+  return false;
+}
+
 export function encounterTable(region: string, night: boolean, weather: string, roll: number): string[][] {
   const w = ENCOUNTERS[`${region}_${weather}`];
   if (w && roll < 0.5) return w;
@@ -753,7 +759,7 @@ export const CHESTS: Record<string, string> = {
 };
 
 
-export const REGION_MUSIC: Record<number, string> = { 1: 'village', 2: 'field', 3: 'field', 4: 'forest', 5: 'ruins', 6: 'ruins', 7: 'village', 8: 'field', 9: 'field', 10: 'forest', 11: 'forest', 12: 'ruins', 13: 'ruins', 14: 'ruins' };
+export const REGION_MUSIC: Record<number, string> = { 1: 'village', 2: 'field', 3: 'hills', 4: 'forest', 5: 'ruins', 6: 'emberhold', 7: 'harbour', 8: 'coast', 9: 'coast', 10: 'frost', 11: 'frost', 12: 'summit', 13: 'crypt', 14: 'deep' };
 export const REGION_ENCOUNTER: Record<number, string> = { 2: 'riverside', 3: 'meadow', 4: 'forest', 5: 'ruins', 6: 'ruins', 8: 'coast', 9: 'isle', 10: 'frostroad', 11: 'frostlake', 12: 'summit', 13: 'undercroft', 14: 'deep' };
 /**
  * Field foes grow with the region they are met in: the tables are shared (the meadow's slimes meet a Lv 2 pair in
