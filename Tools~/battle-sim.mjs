@@ -9,6 +9,7 @@
 //   node Tools~/battle-sim.mjs --no-crests     the party without Lantern Crests
 //   node Tools~/battle-sim.mjs --weather storm the weather of every battle (clear, rain, storm, mist, ashfall...)
 //   node Tools~/battle-sim.mjs --night         night battles
+//   node Tools~/battle-sim.mjs --party alden,mira --levels 1,1,1   other members / levels on arrival (every region)
 //
 // Rerun after every change to Data.ts (stats, skills, enemies, encounter tables) or BattleCore.ts.
 // Columns: win % · rounds (mean) · party HP lost (mean % of the party's max HP, wins only) · KOs per battle
@@ -126,17 +127,21 @@ console.log(failures ? `data checks: ${failures} problem(s)` : 'data checks: ok'
 
 // ---------------------------------------------------------------- the party per region
 /**
- * Party level, members, gear and crest JP on arrival in each region: the levels come from the EXP of ~14 field
- * battles per region plus quest rewards (a player who fights what crosses their path), the gear from the shops /
- * chests reachable by then.
+ * Party level, members, gear and crest JP on ARRIVAL in each region, along the main road: Thornbury (1, no field
+ * foes) → over the bridge into the Windmere Hills (3) with Mira only, both Lv 1 → Kael joins on the hills (forced
+ * battle) → the riverbank (2, a side strip) → Glimmerwood (4) as three, Vivienne joins after Grimfang → the castle
+ * ruins (5) → the sanctum (6). Levels: every member gets the battle's full EXP (Data.xpToNext), ~10-14 field battles
+ * per region plus quest rewards (a player who fights what crosses their path); gear = the shops / chests reachable by
+ * then. Before 2026-12 this table assumed the hills came after the forest (Lv 6 party of four): the first battles of
+ * a new game were lost by a Lv 1 pair.
  */
 const PROGRESS = {
-  1: { level: 2, party: ['alden', 'mira'], gear: 0, crestJp: 0 },
-  2: { level: 4, party: ['alden', 'mira', 'kael'], gear: 0, crestJp: 20 },
-  3: { level: 6, party: ['alden', 'mira', 'kael', 'vivienne'], gear: 1, crestJp: 60 },
-  4: { level: 7, party: ['alden', 'mira', 'kael', 'vivienne'], gear: 1, crestJp: 120 },
-  5: { level: 9, party: ['alden', 'mira', 'kael', 'vivienne'], gear: 1, crestJp: 220 },
-  6: { level: 11, party: ['alden', 'mira', 'kael', 'vivienne'], gear: 2, crestJp: 300 },
+  1: { level: 1, party: ['alden', 'mira'], gear: 0, crestJp: 0 },
+  2: { level: 3, party: ['alden', 'mira', 'kael'], gear: 0, crestJp: 20 },
+  3: { level: 1, party: ['alden', 'mira'], gear: 0, crestJp: 0 },
+  4: { level: 4, party: ['alden', 'mira', 'kael'], gear: 1, crestJp: 60 },
+  5: { level: 7, party: ['alden', 'mira', 'kael', 'vivienne'], gear: 1, crestJp: 160 },
+  6: { level: 9, party: ['alden', 'mira', 'kael', 'vivienne'], gear: 2, crestJp: 250 },
   // phase 4: the Harbour Road, the Frostpeak Trail and the Undercroft open around the middle of the main road;
   // players reach them after the castle at the earliest (region 7 = Saltmere town has no battles)
   7: { level: 11, party: ['alden', 'mira', 'kael', 'vivienne'], gear: 2, crestJp: 300 },
@@ -176,9 +181,27 @@ for (const part of (opt('boss', '') ?? '').split(',').filter(Boolean)) {
   if (atk) (s.atk = Math.round(s.atk * Number(atk))), (s.mag = Math.round(s.mag * Number(atk)));
 }
 if (LEVELS) LEVELS.forEach((lv, i) => PROGRESS[i + 1] && (PROGRESS[i + 1].level = lv));
+const PARTY = opt('party', null)?.split(',');
 
-function party(region) {
-  const p = PROGRESS[region];
+/** the story battles and optional mini-bosses: who fights them, at which level (overrides of PROGRESS) */
+const STORY = {
+  // trigger_meet_kael: right after the first field battles of the hills, Kael joins at the pair's level
+  kael: { level: 2, party: ['alden', 'mira', 'kael'], gear: 0, crestJp: 0 },
+  // trigger_forest_clearing: Grimfang and two of his wolves at the end of Glimmerwood, before Vivienne joins
+  grimfang: { level: 6, party: ['alden', 'mira', 'kael'], gear: 1, crestJp: 100 },
+  // trigger_sanctum: Morcant at the end of the castle
+  morcant: { level: 10, party: ['alden', 'mira', 'kael', 'vivienne'], gear: 2, crestJp: 300 },
+};
+/** mini-boss lairs are optional (come back stronger): the party a few levels past the region's arrival */
+const MINI = {
+  2: { level: 5, party: ['alden', 'mira', 'kael'], gear: 1, crestJp: 60 },
+  3: { level: 6, party: ['alden', 'mira', 'kael', 'vivienne'], gear: 1, crestJp: 60 },
+  4: { level: 8, party: ['alden', 'mira', 'kael', 'vivienne'], gear: 1, crestJp: 160 },
+  5: { level: 10, party: ['alden', 'mira', 'kael', 'vivienne'], gear: 2, crestJp: 250 },
+};
+
+function party(region, over) {
+  const p = { ...PROGRESS[region], ...(over ?? {}), ...(PARTY ? { party: PARTY } : {}) };
   return p.party.map((id) => {
     const m = State.GameState.newMember(id, p.level);
     const g = GEAR[p.gear]?.[id];
@@ -256,14 +279,16 @@ const TARGETS = {
   normal: { win: 0.9, rounds: [1, 5.5], lost: [0, 0.4] },
   mini: { win: 0.8, rounds: [5, 14], lost: [0.05, 0.7] },
   boss: { win: 0.75, rounds: [5, 16], lost: [0.05, 0.8] },
+  // a forced, no-escape battle of the main road with a fresh party
+  story: { win: 0.97, rounds: [1, 8], lost: [0, 0.6] },
 };
 const rows = [];
-async function row(label, region, enemies, kind) {
+async function row(label, region, enemies, kind, over) {
   const acc = { wins: 0, rounds: 0, lost: 0, kos: 0, breaks: 0, links: 0, charges: 0, cancelled: 0, n: 0 };
   let members = null;
   for (let i = 0; i < RUNS; i++) {
     // bosses are fought fresh (a shrine stands before each); field groups in streaks
-    if (kind !== 'normal' || i % STREAK === 0) members = party(region);
+    if (kind !== 'normal' || i % STREAK === 0) members = party(region, over);
     const r = await fight(region, enemies, 1000 + i * 7919 + region * 31, members);
     acc.n++;
     acc.rounds += r.rounds;
@@ -292,9 +317,10 @@ for (const r of regions) {
   const groups = new Map();
   for (const key of [table, `${table}_night`, `${table}_${WEATHER}`]) for (const g of ENCOUNTERS[key] ?? []) groups.set(g.join('+'), g);
   for (const g of groups.values()) await row(g.join(' + '), r, g, 'normal');
-  for (const [id, l] of Object.entries(LAIRS)) if (l.region === r && ENEMIES[id].mini) await row(`★ ${ENEMIES[id].name}`, r, [id], 'mini');
-  if (r === 4) await row('☠ Grimfang', r, ['alphawolf'], 'boss');
-  if (r === 6) await row('☠ Morcant', r, ['warden'], 'boss');
+  for (const [id, l] of Object.entries(LAIRS)) if (l.region === r && ENEMIES[id].mini) await row(`★ ${ENEMIES[id].name}`, r, [id], 'mini', MINI[r]);
+  if (r === 3) await row('⚔ Kael\'s ambush', r, ['ashcap', 'dewslime', 'ashcap'], 'story', STORY.kael);
+  if (r === 4) await row('☠ Grimfang', r, ['thornwolf', 'alphawolf', 'thornwolf'], 'boss', STORY.grimfang);
+  if (r === 6) await row('☠ Morcant', r, ['warden'], 'boss', STORY.morcant);
   if (r === 14) await row('☠ The Hollow Season', r, ['hollowseason'], 'boss');
 }
 
@@ -320,6 +346,6 @@ for (const reg of regions) {
   const m = (k) => n.reduce((s, r) => s + r[k], 0) / n.length;
   console.log(`  region ${reg}: ${m('rounds').toFixed(2)} rounds · ${Math.round(m('lost') * 100)}% HP · win ≥ ${Math.round(Math.min(...n.map((r) => r.win)) * 100)}%`);
 }
-console.log(`\n${rows.length} rows, ${off.length} outside their target range (normal: win ≥ 90%, ≤ 5.5 rounds, ≤ 40% HP; mini-boss: win ≥ 80%, 5-14 rounds; boss: win ≥ 75%, 5-16 rounds)`);
+console.log(`\n${rows.length} rows, ${off.length} outside their target range (normal: win ≥ 90%, ≤ 5.5 rounds, ≤ 40% HP; mini-boss: win ≥ 80%, 5-14 rounds; boss: win ≥ 75%, 5-16 rounds; story: win ≥ 97%, ≤ 8 rounds)`);
 if (CHECK && (off.length || failures)) process.exit(1);
 if (failures) process.exit(1);

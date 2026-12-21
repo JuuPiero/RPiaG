@@ -52,6 +52,8 @@ của game): bỏ qua khi `Material._version` không đổi. ✅ PiaEngine 36737
 Đã làm hết 2.1–2.7. Khác kế hoạch: crest nằm ở 6 cột đá ngoài trời (không phải đền ẩn) và dữ liệu ở `Data.ts`
 (`CRESTS`, `PASSIVES`, `LINKS`, `LAIRS`) thay vì `Crests.json`; lời thoại crest / hang ổ ở `Story/Crests.ink`.
 `Tools~/battle-sim.mjs --check`: 77 trận mẫu, 0 trận lệch mục tiêu.
+(2026-12-21: vùng 3–6 chỉnh lại theo đội thật của đường cốt truyện — đồi Windmere với Alden + Mira cấp 1 trước
+đó thua gần như chắc; xem DESIGN.md ▸ Cân bằng.)
 
 **Hiệu năng máy yếu (làm cùng đợt):** preset Lite + tự chọn preset theo máy + Auto-Adjust (Perf.ts). Phía engine
 (PiaEngine 1153f79): cỏ terrain gộp theo ô 40 m (97 → 28 draw call), particle ngoài màn hình tạm dừng (Culling

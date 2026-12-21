@@ -593,8 +593,8 @@ export const ENEMIES: Record<string, EnemyDef> = {
   emberslime: { id: 'emberslime', name: 'Ember Slime', sheet: 'emberslime', size: 40, stats: { hp: 150, sp: 0, atk: 20, def: 10, mag: 22, spd: 8 }, shields: 3, weak: ['ice', 'staff'], xp: 30, gold: 18, drops: [['tea', 0.2], ['emberstone', 0.35]], moves: [['attack', 1], ['ember', 2]] },
   wisp: { id: 'wisp', name: 'Will-o-Wisp', sheet: 'wisp', size: 40, stats: { hp: 170, sp: 0, atk: 18, def: 12, mag: 22, spd: 16 }, shields: 4, weak: ['light', 'wind'], xp: 42, gold: 22, drops: [['dew', 0.35], ['wispmote', 0.35]], moves: [['drain', 2], ['ember', 1]] },
   sentinel: { id: 'sentinel', name: 'Stone Sentinel', sheet: 'sentinel', size: 48, stats: { hp: 380, sp: 0, atk: 34, def: 24, mag: 10, spd: 6 }, shields: 6, weak: ['staff', 'wind', 'book'], xp: 80, gold: 40, drops: [['tea', 0.4], ['ironore', 0.35]], moves: [['attack', 2], ['quake', 1]], charge: { skill: 'landslide', chance: 0.2, text: 'The Stone Sentinel is gathering stone...' } },
-  alphawolf: { id: 'alphawolf', name: 'Grimfang', sheet: 'alphawolf', size: 48, stats: { hp: 7150, sp: 0, atk: 65, def: 13, mag: 24, spd: 16 }, shields: 7, weak: ['fire', 'staff', 'bow'], xp: 260, gold: 160, moves: [['attack', 3], ['bite', 2], ['howl', 1]], boss: true },
-  warden: { id: 'warden', name: 'Morcant', sheet: 'warden', size: 96, stats: { hp: 10920, sp: 0, atk: 60, def: 22, mag: 54, spd: 13 }, shields: 10, weak: ['light', 'ice', 'sword', 'bow'], xp: 0, gold: 0, moves: [['attack', 2], ['ashblade', 2], ['ashstorm', 1], ['cinder', 1]], boss: true, charge: { skill: 'ashnova', chance: 0.18, text: 'Morcant\'s lantern swells with ash and fire...' } },
+  alphawolf: { id: 'alphawolf', name: 'Grimfang', sheet: 'alphawolf', size: 48, stats: { hp: 3575, sp: 0, atk: 46, def: 13, mag: 17, spd: 16 }, shields: 7, weak: ['fire', 'staff', 'bow'], xp: 260, gold: 160, moves: [['attack', 3], ['bite', 2], ['howl', 1]], boss: true },
+  warden: { id: 'warden', name: 'Morcant', sheet: 'warden', size: 96, stats: { hp: 9828, sp: 0, atk: 55, def: 22, mag: 50, spd: 13 }, shields: 10, weak: ['light', 'ice', 'sword', 'bow'], xp: 0, gold: 0, moves: [['attack', 2], ['ashblade', 2], ['ashstorm', 1], ['cinder', 1]], boss: true, charge: { skill: 'ashnova', chance: 0.18, text: 'Morcant\'s lantern swells with ash and fire...' } },
   // ---- v1.2: meadow / hills
   thornbeetle: { id: 'thornbeetle', name: 'Thornback Beetle', sheet: 'thornbeetle', size: 40, stats: { hp: 90, sp: 0, atk: 16, def: 12, mag: 4, spd: 5 }, shields: 3, weak: ['staff', 'fire'], xp: 14, gold: 9, drops: [['antidote', 0.3], ['shell', 0.5]], moves: [['attack', 2], ['slam', 1]] },
   galehawk: { id: 'galehawk', name: 'Galehawk', sheet: 'galehawk', size: 40, stats: { hp: 70, sp: 0, atk: 17, def: 6, mag: 8, spd: 19 }, shields: 2, weak: ['bow', 'ice'], xp: 15, gold: 8, drops: [['ricecake', 0.3], ['feather', 0.5]], moves: [['attack', 2], ['dive', 1], ['blinddust', 1]] },
@@ -675,7 +675,7 @@ export const ENCOUNTERS: Record<string, string[][]> = {
   // after dark (Data/Clock.json nightFrom..nightTo) these replace the region's table
   meadow_night: [['shadebat'], ['shadebat', 'dewslime'], ['wisp'], ['shadebat', 'shadebat'], ['galehawk', 'shadebat']],
   riverside_night: [['shadebat', 'shadebat'], ['wisp', 'dewslime'], ['shadebat', 'ashcap'], ['reedviper', 'shadebat'], ['bogtoad', 'wisp']],
-  forest_night: [['wisp'], ['thornwolf', 'shadebat'], ['shadebat', 'shadebat', 'shadebat'], ['wisp', 'thornwolf'], ['duskwolf'], ['duskwolf', 'shadebat'], ['duskwolf', 'duskwolf']],
+  forest_night: [['wisp'], ['thornwolf', 'shadebat'], ['shadebat', 'shadebat', 'shadebat'], ['wisp', 'shadebat'], ['duskwolf'], ['duskwolf', 'shadebat'], ['duskwolf', 'duskwolf']],
   ruins: [['wisp', 'wisp'], ['sentinel'], ['emberslime', 'wisp'], ['sentinel', 'wisp'], ['emberslime', 'emberslime', 'wisp'], ['cinderimp', 'wisp'], ['ashsoldier'], ['cinderbat', 'cinderimp'], ['ironsentinel'], ['ashsoldier', 'cinderbat']],
   // weather: half of the battles come from these while the weather holds (Data/Weather.json state ids)
   meadow_storm: [['stormslime'], ['stormslime', 'stormslime'], ['stormslime', 'galehawk']],
@@ -762,17 +762,18 @@ export const CHESTS: Record<string, string> = {
 export const REGION_MUSIC: Record<number, string> = { 1: 'village', 2: 'field', 3: 'hills', 4: 'forest', 5: 'ruins', 6: 'emberhold', 7: 'harbour', 8: 'coast', 9: 'coast', 10: 'frost', 11: 'frost', 12: 'summit', 13: 'crypt', 14: 'deep' };
 export const REGION_ENCOUNTER: Record<number, string> = { 2: 'riverside', 3: 'meadow', 4: 'forest', 5: 'ruins', 6: 'ruins', 8: 'coast', 9: 'isle', 10: 'frostroad', 11: 'frostlake', 12: 'summit', 13: 'undercroft', 14: 'deep' };
 /**
- * Field foes grow with the region they are met in: the tables are shared (the meadow's slimes meet a Lv 2 pair in
- * Thornbury and a Lv 6 party of four in the Windmere Hills). Bosses and mini-bosses keep their own numbers.
- * Tuned with Tools~/battle-sim.mjs.
+ * Field foes grow with the region they are met in: the tables are shared (the meadow's slimes meet the Lv 1 pair of
+ * a new game in the Windmere Hills, the forest's bats a Lv 4 trio in Glimmerwood). Bosses and mini-bosses keep their
+ * own numbers. Tuned with Tools~/battle-sim.mjs along the main road (its PROGRESS table: the party on arrival).
  */
 export const REGION_SCALE: Record<number, { hp: number; atk: number; def: number; xp: number; gold: number }> = {
-  1: { hp: 0.75, atk: 0.85, def: 1, xp: 1, gold: 1 },
+  1: { hp: 0.75, atk: 0.8, def: 0.95, xp: 1, gold: 1 },
   2: { hp: 1.35, atk: 1.25, def: 1.1, xp: 1, gold: 1 },
-  3: { hp: 5, atk: 3, def: 2.2, xp: 1.3, gold: 1.3 },
-  4: { hp: 4.5, atk: 2.4, def: 2, xp: 1.3, gold: 1.3 },
-  5: { hp: 3.5, atk: 2, def: 1.7, xp: 1.2, gold: 1.2 },
-  6: { hp: 4.5, atk: 2.3, def: 1.9, xp: 1.2, gold: 1.2 },
+  // the first field battles of a new game (Alden + Mira, Lv 1): until 2026-12 these were 5 / 3 / 2.2, tuned for a Lv 6 party of four
+  3: { hp: 0.8, atk: 0.8, def: 0.95, xp: 1.3, gold: 1.3 },
+  4: { hp: 2.3, atk: 1.45, def: 1.4, xp: 1.3, gold: 1.3 },
+  5: { hp: 2.8, atk: 1.7, def: 1.55, xp: 1.2, gold: 1.2 },
+  6: { hp: 4, atk: 2.1, def: 1.8, xp: 1.2, gold: 1.2 },
   // phase 4 (Saltmere, Frostpeak, the Undercroft: Lv 11-15 · the Deep Sanctum: post-game, Lv 24)
   7: { hp: 8, atk: 2.8, def: 2.3, xp: 1.2, gold: 1.2 },
   8: { hp: 8, atk: 2.8, def: 2.3, xp: 1.2, gold: 1.2 },
