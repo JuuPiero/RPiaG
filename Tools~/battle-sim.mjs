@@ -187,9 +187,10 @@ const PARTY = opt('party', null)?.split(',');
 const STORY = {
   // trigger_meet_kael: right after the first field battles of the hills, Kael joins at the pair's level
   kael: { level: 2, party: ['alden', 'mira', 'kael'], gear: 0, crestJp: 0 },
-  // trigger_forest_clearing: Grimfang and two of his wolves at the end of Glimmerwood, before Vivienne joins
-  grimfang: { level: 6, party: ['alden', 'mira', 'kael'], gear: 1, crestJp: 100 },
-  // trigger_sanctum: Morcant at the end of the castle
+  // trigger_forest_clearing: Grimfang and one of his wolves at the end of Glimmerwood, before Vivienne joins — the trio
+  // of the forest's arrival plus a few field battles (at Lv 4 it should still be winnable: ~85 %)
+  grimfang: { level: 5, party: ['alden', 'mira', 'kael'], gear: 1, crestJp: 80 },
+  // trigger_sanctum: Morcant at the end of the castle (at Lv 9, the castle's arrival level: ~85 %)
   morcant: { level: 10, party: ['alden', 'mira', 'kael', 'vivienne'], gear: 2, crestJp: 300 },
 };
 /** mini-boss lairs are optional (come back stronger): the party a few levels past the region's arrival */
@@ -319,7 +320,7 @@ for (const r of regions) {
   for (const g of groups.values()) await row(g.join(' + '), r, g, 'normal');
   for (const [id, l] of Object.entries(LAIRS)) if (l.region === r && ENEMIES[id].mini) await row(`★ ${ENEMIES[id].name}`, r, [id], 'mini', MINI[r]);
   if (r === 3) await row('⚔ Kael\'s ambush', r, ['ashcap', 'dewslime', 'ashcap'], 'story', STORY.kael);
-  if (r === 4) await row('☠ Grimfang', r, ['thornwolf', 'alphawolf', 'thornwolf'], 'boss', STORY.grimfang);
+  if (r === 4) await row('☠ Grimfang', r, ['thornwolf', 'alphawolf'], 'boss', STORY.grimfang);
   if (r === 6) await row('☠ Morcant', r, ['warden'], 'boss', STORY.morcant);
   if (r === 14) await row('☠ The Hollow Season', r, ['hollowseason'], 'boss');
 }

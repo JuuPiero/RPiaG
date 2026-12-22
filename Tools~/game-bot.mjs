@@ -183,8 +183,9 @@ const AVOID = /^(Buy|Sell|Temper|Forge|Cook|Rest|Stay|Sleep|Never ?mind|Leave|Go
 const shot = (n) => page.screenshot({ path: OUT + n + '.png' });
 
 /** the party's level floor for the story's progress (the bot skips random battles) */
-// steps 0-2 (before Kael): a new game's Lv 1 pair, so the forced battle with Kael is played at the real level
-const FLOOR = [1, 1, 1, 12, 15, 18, 20, 20];
+// steps 0-2 (before Kael): a new game's Lv 1 pair, so the forced battle with Kael is played at the real level;
+// Grimfang (step 3) and Morcant (step 5) about one level above battle-sim's STORY parties (the bot has no crests / gear)
+const FLOOR = [1, 1, 1, 6, 9, 11, 20, 20];
 async function levelFloor(lv) {
   await ev((lv) => {
     const g = globalThis.__cloudvale;

@@ -45,7 +45,6 @@ Kael fights with a *Bow*, and knows *Venom Arrow* and *Arrow Rain*. His *Hunter'
 }
 > spawn alpha alphawolf 48 npc:vivienne_npc 0 -3.6
 > spawn wolf1 thornwolf 48 npc:vivienne_npc -2.8 -1.6 flip
-> spawn wolf2 thornwolf 48 npc:vivienne_npc 2.8 -1.6
 > face npc:vivienne_npc up
 > pose npc:vivienne_npc battle
 > frame npc:vivienne_npc 15 34
@@ -59,7 +58,7 @@ alphawolf: GRRRAAAOOO!!
 kael: Grimfang, the pack leader! That's the beast I've chased for three days!
 alden: She's in danger. Charge!
 > despawn *
-> battle thornwolf,alphawolf,thornwolf boss noescape :: Grimfang, the Pack Leader, attacks!
+> battle thornwolf,alphawolf boss noescape :: Grimfang, the Pack Leader, attacks!
 > follow
 vivienne: You... you're good. I am *Vivienne*, the last pupil of the *Lamplighters' Order*.
 vivienne: I came into the woods for the *Lantern Seal* my master hid here. The ash drove the wolves mad; they have hunted me since yesterday.
